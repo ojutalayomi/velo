@@ -3,7 +3,7 @@ import { POST } from "@/app/api/logout/route";
 
 import { clearSessionCache, isSessionActive } from "../sessions";
 
-import { createFakeTokens } from "./helpers/fakeTokens";
+import { createFakeTokens, hashedRow, legacyRow } from "./helpers/fakeTokens";
 
 let tokens: ReturnType<typeof createFakeTokens>;
 let cookie: string | undefined;
@@ -20,10 +20,7 @@ jest.mock("@/lib/mongodb", () => ({
 
 beforeEach(() => {
   cookie = "mine";
-  tokens = createFakeTokens([
-    { _id: { toString: () => "1" }, token: "mine", userId: "u1" },
-    { _id: { toString: () => "2" }, token: "other", userId: "u1" },
-  ]);
+  tokens = createFakeTokens([hashedRow(1, "mine", "u1"), hashedRow(2, "other", "u1")]);
   clearSessionCache();
 });
 
@@ -42,4 +39,11 @@ it("leaves the user's other devices signed in", async () => {
 it("answers 400 without a cookie", async () => {
   cookie = undefined;
   expect((await POST({} as never)).status).toBe(400);
+});
+
+it("also signs out a session stored before hashing", async () => {
+  tokens = createFakeTokens([legacyRow(1, "mine", "u1"), legacyRow(2, "other", "u1")]);
+  await POST({} as never);
+  expect(tokens.rows.map((r) => r.token)).toEqual(["other"]);
+  expect(await isSessionActive("mine", "u1")).toBe(false);
 });

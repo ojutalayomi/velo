@@ -1,9 +1,11 @@
 /** @jest-environment node */
 import handle from "@/pages/api/user/devices";
 
+import { hashSecret } from "@/lib/accountTokens";
+
 import { clearSessionCache, isSessionActive } from "../sessions";
 
-import { createFakeTokens } from "./helpers/fakeTokens";
+import { createFakeTokens, hashedRow, legacyRow } from "./helpers/fakeTokens";
 
 const closeUserSockets = jest.fn();
 let tokens: ReturnType<typeof createFakeTokens>;
@@ -30,7 +32,9 @@ jest.mock("@/lib/mongodb", () => ({
 }));
 
 const id = (n: number) => String(n).padStart(24, "0");
-const row = (n: number, token: string, userId: string) => ({ _id: { toString: () => id(n) }, token, userId, deviceInfo: {}, createdAt: "2026-01-01" });
+const withId = <T extends { _id: unknown }>(n: number, row: T): T => ({ ...row, _id: { toString: () => id(n) }, deviceInfo: {}, createdAt: "2026-01-01" });
+const row = (n: number, token: string, userId: string) => withId(n, hashedRow(n, token, userId));
+const oldRow = (n: number, token: string, userId: string) => withId(n, legacyRow(n, token, userId));
 const CURRENT = "current-token";
 
 function call(method: string, body?: unknown) {
@@ -44,6 +48,40 @@ beforeEach(() => {
   tokens = createFakeTokens([row(1, CURRENT, "u1"), row(2, "phone", "u1"), row(3, "laptop", "u1"), row(4, "someone-elses", "u2")]);
   closeUserSockets.mockReset().mockResolvedValue(true);
   clearSessionCache();
+});
+
+describe("GET devices", () => {
+  it("marks the current device, and sends neither the token nor its hash to the browser", async () => {
+    const res = await call("GET");
+    const { data } = res.json.mock.calls[0][0];
+    expect(data.map((d: { isCurrent: boolean }) => d.isCurrent)).toEqual([true, false, false]);
+    const sent = JSON.stringify(data);
+    for (const secret of [CURRENT, "phone", hashSecret(CURRENT), hashSecret("phone")]) expect(sent).not.toContain(secret);
+  });
+
+  it("does the same for rows from before hashing", async () => {
+    tokens = createFakeTokens([oldRow(1, CURRENT, "u1"), oldRow(2, "phone", "u1")]);
+    const { data } = (await call("GET")).json.mock.calls[0][0];
+    expect(data.map((d: { isCurrent: boolean }) => d.isCurrent)).toEqual([true, false]);
+    expect(JSON.stringify(data)).not.toContain("phone");
+  });
+});
+
+describe("rows from before hashing", () => {
+  beforeEach(() => {
+    tokens = createFakeTokens([oldRow(1, CURRENT, "u1"), oldRow(2, "phone", "u1")]);
+  });
+
+  it("can be removed one by one, but not the current one", async () => {
+    expect((await call("DELETE", { tokenId: id(1) })).status).toHaveBeenCalledWith(400);
+    expect((await call("DELETE", { tokenId: id(2) })).status).toHaveBeenCalledWith(200);
+    expect(await isSessionActive("phone", "u1")).toBe(false);
+  });
+
+  it("are ended by 'sign out of other devices', which keeps this one", async () => {
+    await call("DELETE", { all: true });
+    expect(tokens.rows.map((r) => r.token)).toEqual([CURRENT]);
+  });
 });
 
 describe("DELETE one device", () => {
@@ -75,7 +113,7 @@ describe("DELETE all other devices", () => {
     const res = await call("DELETE", { all: true });
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ended: 2 }));
-    expect(tokens.rows.map((r) => r.token).sort()).toEqual([CURRENT, "someone-elses"].sort());
+    expect(tokens.rows.map((r) => r.tokenHash).sort()).toEqual([hashSecret(CURRENT), hashSecret("someone-elses")].sort());
     expect(await isSessionActive("phone", "u1")).toBe(false);
     expect(await isSessionActive(CURRENT, "u1")).toBe(true);
   });

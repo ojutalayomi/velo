@@ -34,7 +34,10 @@ export interface FollowersSchema {
 export interface TokensSchema {
   _id: ObjectId;
   userId: string;
-  token: string;
+  /** SHA-256 of the session token. The token itself is never stored. */
+  tokenHash?: string;
+  /** Rows from before hashing carry the raw token until they are used or migrated. */
+  token?: string;
   deviceInfo: IResult;
   createdAt: string;
   expiresAt: string;

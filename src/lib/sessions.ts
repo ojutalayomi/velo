@@ -1,11 +1,11 @@
-import { createHash } from "node:crypto";
-
-import { MongoDBClient } from "@/lib/mongodb";
+import { hashSecret } from "@/lib/accountTokens";
+import { MongoDBClient, TokensSchema } from "@/lib/mongodb";
 import { closeUserSockets } from "@/lib/socket";
 
 /*
  * A session is a signed token in the `velo_12` cookie plus a row in `Tokens` made when it was
- * issued. The signature alone cannot be taken back (it stays valid for 15 days), so a token only
+ * issued. The row holds only the SHA-256 of the token, so a copy of the database cannot be used to
+ * sign in as anyone (the token is 256 bits of signature, so a plain hash is enough). The signature alone cannot be taken back (it stays valid for 15 days), so a token only
  * works while its row exists: deleting the row ends the session. Sign-out, "remove this device",
  * a password reset and an admin suspension all work by deleting rows.
  *
@@ -16,11 +16,34 @@ import { closeUserSockets } from "@/lib/socket";
 export const SESSION_CACHE_MS = 30_000;
 
 const known = new Map<string, { userId: string; at: number }>();
-const keyOf = (token: string) => createHash("sha256").update(token).digest("hex");
+export const sessionKey = (token: string) => hashSecret(token);
+const keyOf = sessionKey;
+
+/** The hash a row is known by, whether it was stored hashed or is a legacy row with the raw token. */
+export const rowKey = (row: Pick<TokensSchema, "tokenHash" | "token">): string =>
+  row.tokenHash ?? (row.token ? sessionKey(row.token) : "");
+
+/** Does this row belong to this token (hashed, or legacy raw)? */
+export const isRowOf = (row: Pick<TokensSchema, "tokenHash" | "token">, token: string): boolean =>
+  rowKey(row) === sessionKey(token);
+
+/** A query for the row of a token. Legacy rows are found by the raw token until they are migrated. */
+export const rowOf = (token: string) => ({ $or: [{ tokenHash: sessionKey(token) }, { token }] });
+
+/** Replaces a legacy row's raw token with its hash. Used when one is met and by the migration script. */
+export function legacyRowUpgrade(row: Pick<TokensSchema, "_id" | "token">) {
+  return {
+    // The raw token is in the filter so a row that changed in the meantime is left alone.
+    filter: { _id: row._id, token: row.token },
+    update: { $set: { tokenHash: sessionKey(row.token ?? "") }, $unset: { token: "" as const } },
+  };
+}
 
 let indexesReady: Promise<unknown> | null = null;
 function ensureIndexes(db: MongoDBClient) {
   indexesReady ??= Promise.all([
+    db.tokens().createIndex({ tokenHash: 1 }, { name: "session_token_hash" }),
+    // Legacy rows only. Drop this index once the migration has run everywhere.
     db.tokens().createIndex({ token: 1 }, { name: "session_token" }),
     db.tokens().createIndex({ userId: 1 }, { name: "session_user" }),
   ]).catch((error) => {
@@ -41,10 +64,15 @@ export async function isSessionActive(token: string, userId: string): Promise<bo
   try {
     const db = await new MongoDBClient().init();
     await ensureIndexes(db);
-    const row = await db.tokens().findOne({ token, userId }, { projection: { _id: 1 } });
+    const row = await db.tokens().findOne({ ...rowOf(token), userId }, { projection: { _id: 1, token: 1 } });
     if (!row) {
       known.delete(key);
       return false;
+    }
+    if (row.token) {
+      // A row from before hashing: swap the raw token for its hash now, so it does not wait for the script.
+      const { filter, update } = legacyRowUpgrade({ _id: row._id, token: row.token });
+      await db.tokens().updateOne(filter, update).catch((error) => console.error("Could not hash a session token:", error));
     }
     known.set(key, { userId, at: Date.now() });
     return true;
@@ -57,6 +85,11 @@ export async function isSessionActive(token: string, userId: string): Promise<bo
 /** Stop trusting one token on this instance (after its row was deleted). */
 export function forgetSession(token: string) {
   known.delete(keyOf(token));
+}
+
+/** The same, for a row seen in the database (only its hash is known). */
+export function forgetSessionRow(row: Pick<TokensSchema, "tokenHash" | "token">) {
+  known.delete(rowKey(row));
 }
 
 export function forgetUserSessions(userId: string) {
@@ -73,7 +106,10 @@ export function clearSessionCache() {
  */
 export async function revokeUserSessions(userId: string, options: { exceptToken?: string } = {}): Promise<number> {
   const db = await new MongoDBClient().init();
-  const filter = options.exceptToken ? { userId, token: { $ne: options.exceptToken } } : { userId };
+  // The device that asked is matched both ways: hashed, or a legacy row that still has the raw token.
+  const filter = options.exceptToken
+    ? { userId, tokenHash: { $ne: sessionKey(options.exceptToken) }, token: { $ne: options.exceptToken } }
+    : { userId };
   const { deletedCount } = await db.tokens().deleteMany(filter);
   forgetUserSessions(userId);
   if (options.exceptToken) {

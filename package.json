@@ -34,6 +34,7 @@
     "seed:feed-demo": "npx --yes tsx src/scripts/seed-feed-demo-posts.ts",
     "report:post-analytics": "npx --yes tsx src/scripts/post-analytics-report.ts",
     "backfill:post-counts": "npx --yes tsx --env-file=.env.local src/scripts/update-post-counts.ts",
+    "migrate:session-tokens": "npx --yes tsx --env-file=.env.local src/scripts/hash-session-tokens.ts",
     "backfill:trends": "npx --yes tsx --env-file=.env.local src/scripts/backfill-post-trends.ts",
     "migration": "node ./playground/play.js"
   },

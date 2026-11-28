@@ -1,10 +1,12 @@
 /** @jest-environment node */
 
 import { verifyToken, verifyTokenIgnoringSuspension } from "../auth";
-import { clearSessionCache, forgetSession, isSessionActive, revokeUserSessions, SESSION_CACHE_MS } from "../sessions";
+import { clearSessionCache, forgetSession, isSessionActive, legacyRowUpgrade, revokeUserSessions, SESSION_CACHE_MS } from "../sessions";
 import { clearSuspensionCache } from "../suspension";
 
-import { createFakeTokens } from "./helpers/fakeTokens";
+import { hashSecret } from "@/lib/accountTokens";
+
+import { createFakeTokens, hashedRow, legacyRow } from "./helpers/fakeTokens";
 
 const closeUserSockets = jest.fn();
 let tokens: ReturnType<typeof createFakeTokens>;
@@ -38,11 +40,10 @@ const A2 = "valid:aaaaaaaaaaaaaaaaaaaaaaaa#2";
 const B1 = "valid:bbbbbbbbbbbbbbbbbbbbbbbb#1";
 const UA = "aaaaaaaaaaaaaaaaaaaaaaaa";
 const UB = "bbbbbbbbbbbbbbbbbbbbbbbb";
-const row = (token: string, userId: string, n: number) => ({ _id: { toString: () => `t${n}` }, token, userId });
 
 beforeEach(() => {
   process.env.JWT_SECRET = "test-secret";
-  tokens = createFakeTokens([row(A1, UA, 1), row(A2, UA, 2), row(B1, UB, 3)]);
+  tokens = createFakeTokens([hashedRow(1, A1, UA), hashedRow(2, A2, UA), hashedRow(3, B1, UB)]);
   closeUserSockets.mockReset().mockResolvedValue(true);
   clearSessionCache();
   clearSuspensionCache();
@@ -127,6 +128,75 @@ describe("revokeUserSessions", () => {
     expect(await revokeUserSessions(UA, { exceptToken: A1 })).toBe(1);
     expect(await verifyToken(A1)).not.toBeNull();
     expect(await verifyToken(A2)).toBeNull();
-    expect(tokens.rows.map((r) => r.token).sort()).toEqual([A1, B1].sort());
+    expect(tokens.rows.map((r) => r.tokenHash).sort()).toEqual([hashSecret(A1), hashSecret(B1)].sort());
+  });
+});
+
+describe("what the database holds", () => {
+  it("is found by the hash of the token, never by the token itself", async () => {
+    await verifyToken(A1);
+    const filter = JSON.stringify(tokens.collection.findOne.mock.calls[0][0]);
+    expect(filter).toContain(hashSecret(A1));
+  });
+
+  it("a row made now has no raw token to find", async () => {
+    expect(JSON.stringify(tokens.rows)).not.toContain("valid:");
+  });
+});
+
+describe("rows from before hashing", () => {
+  beforeEach(() => {
+    tokens = createFakeTokens([legacyRow(1, A1, UA), legacyRow(2, A2, UA), legacyRow(3, B1, UB)]);
+  });
+
+  it("still sign in, and nobody is logged out by the change", async () => {
+    expect(await verifyToken(A1)).toMatchObject({ _id: UA });
+    expect(await verifyToken(B1)).toMatchObject({ _id: UB });
+  });
+
+  it("have the raw token replaced by its hash the first time they are used", async () => {
+    await verifyToken(A1);
+    expect(tokens.rows[0]).toEqual(expect.objectContaining({ tokenHash: hashSecret(A1) }));
+    expect(tokens.rows[0].token).toBeUndefined();
+    expect(tokens.rows[1].token).toBe(A2); // not used yet, still raw
+  });
+
+  it("keep working after they are hashed", async () => {
+    await verifyToken(A1);
+    clearSessionCache();
+    expect(await verifyToken(A1)).toMatchObject({ _id: UA });
+  });
+
+  it("are still ended by a revoke, and the current device is still kept", async () => {
+    expect(await revokeUserSessions(UA, { exceptToken: A1 })).toBe(1);
+    expect(tokens.rows.map((r) => r.token ?? r.tokenHash)).toEqual([A1, B1]);
+    clearSessionCache();
+    expect(await verifyToken(A1)).not.toBeNull();
+    expect(await verifyToken(A2)).toBeNull();
+  });
+
+  it("are still ended by a full revoke", async () => {
+    await revokeUserSessions(UA);
+    clearSessionCache();
+    expect(await verifyToken(A1)).toBeNull();
+    expect(await verifyToken(A2)).toBeNull();
+    expect(await verifyToken(B1)).not.toBeNull();
+  });
+
+  it("a failed upgrade does not sign the person out", async () => {
+    tokens.collection.updateOne.mockRejectedValueOnce(new Error("write failed"));
+    expect(await verifyToken(A1)).toMatchObject({ _id: UA });
+  });
+});
+
+describe("legacyRowUpgrade", () => {
+  it("swaps the raw token for its hash, and only touches the row if it is unchanged", () => {
+    const { filter, update } = legacyRowUpgrade({ _id: "id1" as never, token: "raw" });
+    expect(filter).toEqual({ _id: "id1", token: "raw" });
+    expect(update).toEqual({ $set: { tokenHash: hashSecret("raw") }, $unset: { token: "" } });
+  });
+
+  it("gives the same hash that sign-in stores", () => {
+    expect(legacyRowUpgrade({ _id: "x" as never, token: A1 }).update.$set.tokenHash).toBe(hashSecret(A1));
   });
 });

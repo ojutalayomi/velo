@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { NextApiResponse } from "next";
 import { UAParser } from "ua-parser-js";
 
+import { hashSecret } from "../accountTokens";
 import { hasBotHandle } from "../botAccount";
 import { MongoDBClient } from "../mongodb";
 import { AccountSuspendedError, isUserSuspended } from "../suspension";
@@ -330,7 +331,8 @@ export class SocialMediaUser implements UserSchema {
     await tokenCollection.insertOne({
       _id: new ObjectId(),
       userId: this._id.toString(),
-      token,
+      // Only the hash is kept: the database must not hold anything that can be used to sign in.
+      tokenHash: hashSecret(token),
       deviceInfo,
       createdAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),

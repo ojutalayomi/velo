@@ -3,7 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
-import { forgetSession, revokeUserSessions } from "@/lib/sessions";
+import { forgetSessionRow, isRowOf, revokeUserSessions } from "@/lib/sessions";
 import type { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -31,10 +31,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       .sort({ createdAt: -1 })
       .toArray();
 
-    const devices = allTokens.map(({ token, _id, ...rest }) => ({
+    // Never send the token or its hash to the browser.
+    const devices = allTokens.map(({ token, tokenHash, _id, ...rest }) => ({
       ...rest,
       id: _id.toString(),
-      isCurrent: token === cookie,
+      isCurrent: isRowOf({ token, tokenHash }, cookie),
     }));
 
     return res.status(200).json({ data: devices });
@@ -67,12 +68,12 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return res.status(404).json({ message: "Session not found" });
     }
 
-    if (target.token === cookie) {
+    if (isRowOf(target, cookie)) {
       return res.status(400).json({ message: "Cannot remove the current session" });
     }
 
     await db.tokens().deleteOne({ _id: objectId });
-    forgetSession(target.token);
+    forgetSessionRow(target);
     return res.status(200).json({ message: "Session removed" });
   }
 

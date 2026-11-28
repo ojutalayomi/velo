@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { AudioPlayer, audioNameFromUrl, isAudioUrl } from "@/components/audio/AudioPlayer";
+import { resetGlobalAudio } from "@/lib/globalAudio";
 
 const mockCacheMedia = jest.fn().mockResolvedValue(null);
 jest.mock("@/lib/mediaCache", () => ({
@@ -24,6 +25,7 @@ beforeAll(() => {
     this.dispatchEvent(new Event("play"));
     return Promise.resolve();
   };
+  HTMLMediaElement.prototype.load = function () {};
   HTMLMediaElement.prototype.pause = function (this: FakeMedia) {
     if (this._paused === false) {
       this._paused = true;
@@ -32,7 +34,10 @@ beforeAll(() => {
   };
 });
 
-beforeEach(() => mockCacheMedia.mockClear());
+beforeEach(() => {
+  mockCacheMedia.mockClear();
+  resetGlobalAudio();
+});
 
 describe("AudioPlayer", () => {
   it("plays and pauses", async () => {
@@ -68,6 +73,22 @@ describe("AudioPlayer", () => {
     render(<AudioPlayer url="https://s3/secret.mp3" cache={false} />);
     await userEvent.click(screen.getByRole("button", { name: "Play audio" }));
     expect(mockCacheMedia).not.toHaveBeenCalled();
+  });
+
+  it("keeps playing after its player leaves the screen, and a new player picks it up", async () => {
+    const { unmount } = render(<AudioPlayer url="https://s3/a.mp3" name="a.mp3" />);
+    await userEvent.click(screen.getByRole("button", { name: "Play audio" }));
+    unmount();
+    render(<AudioPlayer url="https://s3/a.mp3" name="a.mp3" />);
+    expect(screen.getByRole("button", { name: "Pause audio" })).toBeInTheDocument();
+  });
+
+  it("an ephemeral player stops when it goes away", async () => {
+    const { unmount } = render(<AudioPlayer url="https://s3/s.mp3" ephemeral cache={false} />);
+    await userEvent.click(screen.getByRole("button", { name: "Play audio" }));
+    unmount();
+    render(<AudioPlayer url="https://s3/s.mp3" ephemeral cache={false} />);
+    expect(screen.getByRole("button", { name: "Play audio" })).toBeInTheDocument();
   });
 
   it("offers a download only when asked, and names the file", async () => {

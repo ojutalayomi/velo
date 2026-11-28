@@ -8,5 +8,5 @@ import { AudioPlayer } from "@/components/audio/AudioPlayer";
 export function LocalAudioPreview({ file }: { file: File }) {
   const [url] = useState(() => URL.createObjectURL(file));
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return <AudioPlayer variant="post" url={url} name={file.name} size={file.size} cache={false} />;
+  return <AudioPlayer variant="post" url={url} name={file.name} size={file.size} cache={false} ephemeral />;
 }

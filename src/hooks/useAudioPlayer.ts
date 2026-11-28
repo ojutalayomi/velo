@@ -1,89 +1,101 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useCachedMedia } from "@/hooks/useCachedMedia";
-import { usePlaybackRate } from "@/hooks/usePlaybackRate";
-import { claimPlayback, releasePlayback } from "@/lib/audioRegistry";
+import {
+  isTrackLoaded,
+  isTrackPlaying,
+  playTrack,
+  probeDuration,
+  seekAudio,
+  stopIfEphemeral,
+  subscribeAudio,
+  toggleAudio,
+  trackDuration,
+  trackTime,
+} from "@/lib/globalAudio";
 import { voiceNoteSeconds } from "@/lib/voiceNote";
 
 /**
- * Everything an audio player needs: play/pause, seek, the shared playback speed, the offline copy,
- * and "only one plays at a time". The caller draws the controls and renders `<audio {...audioProps}>`.
+ * A remote control for the app's one audio player (`lib/globalAudio.ts`). The player on screen
+ * draws the controls; the sound itself keeps going when it leaves the screen.
  */
 export function useAudioPlayer({
   url,
   name,
+  title,
   durationHint,
   cache = true,
+  ephemeral = false,
+  probe = true,
+  autoPlay = false,
+  onError,
 }: {
   url: string;
   name?: string;
+  /** Shown on the mini player and lock screen. */
+  title: string;
   /** Length in seconds when the file itself doesn't report one (fresh recordings). */
   durationHint?: number;
   /** Play from, and save to, the offline copy. Off for things that must never be kept (view once). */
   cache?: boolean;
+  /** Stops when this player goes away, and is kept off the mini player and lock screen. */
+  ephemeral?: boolean;
+  /** Read the file's length before it is played. */
+  probe?: boolean;
+  autoPlay?: boolean;
+  onError?: () => void;
 }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const rate = usePlaybackRate();
   const cached = useCachedMedia(cache ? url : undefined, "audio");
   const src = cache ? cached.src : url;
-  const [playing, setPlaying] = useState(false);
-  const [time, setTime] = useState(0);
-  const [loadedDuration, setLoadedDuration] = useState(0);
+  const playing = useSyncExternalStore(subscribeAudio, () => isTrackPlaying(url), () => false);
+  const time = useSyncExternalStore(subscribeAudio, () => trackTime(url), () => 0);
+  const loaded = useSyncExternalStore(subscribeAudio, () => trackDuration(url), () => 0);
+  const [probed, setProbed] = useState(0);
   // Freshly recorded files often report an infinite length, so the hint and the name's copy are the fallback.
-  const duration = loadedDuration || durationHint || voiceNoteSeconds(name) || 0;
+  const knownLength = durationHint || voiceNoteSeconds(name) || 0;
 
   useEffect(() => {
-    const element = audioRef.current;
+    if (!probe || knownLength || !url) return;
+    let cancelled = false;
+    void probeDuration(url).then((seconds) => {
+      if (!cancelled && seconds) setProbed(seconds);
+    });
     return () => {
-      if (element) releasePlayback(element);
+      cancelled = true;
     };
-  }, []);
+  }, [probe, knownLength, url]);
+
+  useEffect(() => () => stopIfEphemeral(url), [url]);
+
+  const latest = useRef({ src, title, ephemeral, onError, cacheInBackground: cached.cacheInBackground, cache });
+  useEffect(() => {
+    latest.current = { src, title, ephemeral, onError, cacheInBackground: cached.cacheInBackground, cache };
+  });
 
   const toggle = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) void audio.play().catch(() => setPlaying(false));
-    else audio.pause();
-  }, []);
+    if (isTrackLoaded(url)) return toggleAudio();
+    const current = latest.current;
+    playTrack({ id: url, src: current.src, title: current.title, ephemeral: current.ephemeral, onError: current.onError });
+    if (current.cache) current.cacheInBackground();
+  }, [url]);
 
-  const seek = useCallback((seconds: number) => {
-    const audio = audioRef.current;
-    if (audio) audio.currentTime = seconds;
-    setTime(seconds);
-  }, []);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoPlay || started.current) return;
+    started.current = true;
+    const current = latest.current;
+    playTrack({ id: url, src: current.src, title: current.title, ephemeral: current.ephemeral, onError: current.onError });
+  }, [autoPlay, url]);
 
-  const audioProps = {
-    ref: audioRef,
-    src,
-    preload: "metadata" as const,
-    onPlay: (event: SyntheticEvent<HTMLAudioElement>) => {
-      event.currentTarget.playbackRate = rate;
-      claimPlayback(event.currentTarget);
-      setPlaying(true);
-      if (cache) cached.cacheInBackground();
+  const seek = useCallback(
+    (seconds: number) => {
+      // Only the loaded track can be moved; an unstarted one starts from the beginning.
+      if (isTrackLoaded(url)) seekAudio(seconds);
     },
-    onPause: (event: SyntheticEvent<HTMLAudioElement>) => {
-      releasePlayback(event.currentTarget);
-      setPlaying(false);
-    },
-    onEnded: (event: SyntheticEvent<HTMLAudioElement>) => {
-      releasePlayback(event.currentTarget);
-      setPlaying(false);
-      setTime(0);
-    },
-    onTimeUpdate: (event: SyntheticEvent<HTMLAudioElement>) => {
-      // Keep a playing clip in step with a speed change made on any other player.
-      if (event.currentTarget.playbackRate !== rate) event.currentTarget.playbackRate = rate;
-      setTime(event.currentTarget.currentTime);
-    },
-    onLoadedMetadata: (event: SyntheticEvent<HTMLAudioElement>) => {
-      event.currentTarget.playbackRate = rate;
-      const d = event.currentTarget.duration;
-      if (Number.isFinite(d)) setLoadedDuration(d);
-    },
-  };
+    [url]
+  );
 
-  return { playing, time, duration, toggle, seek, audioProps };
+  return { playing, time, duration: loaded || probed || knownLength, toggle, seek };
 }

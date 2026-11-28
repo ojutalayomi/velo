@@ -2,6 +2,7 @@
 import React, { ReactNode } from "react";
 import { Provider } from "react-redux";
 
+import { MiniPlayer } from "@/components/audio/MiniPlayer";
 import NotificationLiveSync from "@/components/NotificationLiveSync";
 import { Toaster } from "@/components/ui/toast";
 import { store } from "@/redux/store";
@@ -28,6 +29,7 @@ const Providers: React.FC<{ children: ReactNode }> = ({ children }) => {
                     <NotificationLiveSync />
                     {children}
                     <Toaster />
+                    <MiniPlayer />
                   </ThemeProvider>
                 </StatusProvider>
               </PostsProvider>

@@ -3,6 +3,7 @@ import { LogIn } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearChatCache } from "@/lib/chatCache";
+import { stopAudio } from "@/lib/globalAudio";
 import { clearMediaCache } from "@/lib/mediaCache";
 import { clearOfflineShell } from "@/lib/serviceWorker";
 import { clearFeedCache } from "@/lib/feedCache";
@@ -51,6 +52,7 @@ export default function Logout() {
 
       resetChatPersistence(); // stop the live writer before the cache is emptied
       void clearChatCache(); // cached messages must not outlive the session
+      stopAudio(); // and nothing keeps playing for someone who signed out
       void clearMediaCache(); // nor the files that came with them
       void clearOfflineShell(); // nor the pages and images saved for offline use
       void clearFeedCache(); // nor the saved home feeds

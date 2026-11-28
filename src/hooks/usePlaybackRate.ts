@@ -28,6 +28,17 @@ export function setPlaybackRate(next: number) {
   listeners.forEach((listener) => listener());
 }
 
+/** Current speed, for code outside React (the global audio player). */
+export const getPlaybackRate = () => rate;
+
+/** Hear about speed changes outside React. */
+export function subscribePlaybackRate(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /**
  * The listener's speed for voice notes and audio. One shared value, so changing it on one
  * message changes it for every message already in the chat.

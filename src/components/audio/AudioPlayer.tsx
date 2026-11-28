@@ -18,6 +18,10 @@ export type AudioPlayerProps = {
   onDownload?: () => void;
   /** Play from, and save to, the offline copy. Off for view once. */
   cache?: boolean;
+  /** Stops when this player leaves the screen and stays off the mini player and lock screen (view once, a preview). */
+  ephemeral?: boolean;
+  /** Read the file's length before it is played (off for view once: nothing is fetched until it is opened). */
+  probe?: boolean;
   /** Start playing as soon as it is on screen (view once). */
   autoPlay?: boolean;
   /** The file couldn't be loaded. */
@@ -39,14 +43,25 @@ export function AudioPlayer({
   durationHint,
   onDownload,
   cache = true,
+  ephemeral = false,
+  probe = true,
   autoPlay,
   onError,
   onContextMenu,
   className,
 }: AudioPlayerProps) {
-  const { playing, time, duration, toggle, seek, audioProps } = useAudioPlayer({ url, name, durationHint, cache });
   const noun = variant === "voice" ? "voice note" : "audio";
-  const audio = <audio {...audioProps} autoPlay={autoPlay} onError={onError} onContextMenu={onContextMenu} />;
+  const { playing, time, duration, toggle, seek } = useAudioPlayer({
+    url,
+    name,
+    title: variant === "voice" ? "Voice note" : name || "Audio",
+    durationHint,
+    cache,
+    ephemeral,
+    probe,
+    autoPlay,
+    onError,
+  });
 
   if (variant === "voice") {
     return (
@@ -76,7 +91,6 @@ export function AudioPlayer({
           </div>
         </div>
         <PlaybackSpeedButton />
-        {audio}
       </div>
     );
   }
@@ -134,7 +148,6 @@ export function AudioPlayer({
         </span>
         <PlaybackSpeedButton />
       </div>
-      {audio}
     </div>
   );
 }

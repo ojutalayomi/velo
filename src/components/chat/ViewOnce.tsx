@@ -188,6 +188,8 @@ export function ViewOnceViewer({
             variant="voice"
             url={url}
             cache={false}
+            ephemeral
+            probe={false}
             autoPlay
             onContextMenu={block}
             onError={() => setFailed(true)}

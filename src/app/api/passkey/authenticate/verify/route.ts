@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 
 import { setCookie } from "@/lib/auth";
+import { clientAddress, consumeThrottles, passkeyThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser } from "@/lib/class/User";
 import { MongoDBClient } from "@/lib/mongodb";
 import { verifyPasskeyAuthentication } from "@/lib/webauthn";
@@ -14,15 +15,27 @@ import { verifyPasskeyAuthentication } from "@/lib/webauthn";
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { response } = body as { response: AuthenticationResponseJSON };
+    const body = await request.json().catch(() => null);
+    const { response } = (body ?? {}) as { response?: AuthenticationResponseJSON };
 
-    if (!response || !response.id) {
+    // `response.id` goes into a query: it must be a plain string, not an operator object.
+    if (!response || typeof response.id !== "string" || !response.id || response.id.length > 1024) {
       return NextResponse.json({ message: "Invalid request" }, { status: 400 });
     }
 
     const db = await new MongoDBClient().init();
     const database = await db.getDb();
+
+    const throttle = await consumeThrottles(
+      database,
+      passkeyThrottleRules("verify", clientAddress(Object.fromEntries(request.headers)))
+    );
+    if (!throttle.allowed) {
+      return NextResponse.json(
+        { message: "Too many attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(throttle.retryAfterSeconds) } }
+      );
+    }
 
     // Find the user with this credential
     const userDoc = await db.users().findOne({

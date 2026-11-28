@@ -1,8 +1,12 @@
+import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
+import { consumeThrottles } from "@/lib/authThrottle";
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
-import { REPORT_REASONS, ReportDoc } from "@/lib/reports";
+import { canViewerReadThread, isPostHidden } from "@/lib/postAudience";
+import { ReportDoc } from "@/lib/reports";
+import { reportThrottleRules, validateReportBody } from "@/lib/reportRules";
 import type { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -13,36 +17,56 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
   try {
     const cookie = decodeURIComponent(req.cookies.velo_12 || "").replace(/"/g, "");
-    const payload = cookie ? ((await verifyToken(cookie)) as unknown as Payload | null) : null;
+    const payload = cookie
+      ? ((await verifyToken(cookie).catch(() => null)) as unknown as Payload | null)
+      : null;
     if (!payload?._id) return res.status(401).json({ message: "Unauthorized" });
     const reporterId = String(payload._id);
 
-    const { type, targetId, targetUserId, reason, details } = req.body || {};
-    if (type !== "post" && type !== "user" && type !== "group") {
-      return res.status(400).json({ message: "Invalid report type" });
-    }
-    if (typeof targetId !== "string" || !targetId || targetId.length > 100) {
-      return res.status(400).json({ message: "Invalid target" });
-    }
-    if (!REPORT_REASONS.some((r) => r.value === reason)) {
-      return res.status(400).json({ message: "Invalid reason" });
-    }
-    if (details !== undefined && (typeof details !== "string" || details.length > 500)) {
-      return res.status(400).json({ message: "Details too long" });
-    }
-    if (type === "user" && targetId === reporterId) {
-      return res.status(400).json({ message: "You cannot report yourself" });
-    }
+    const input = validateReportBody(req.body, reporterId);
+    if (!input.ok) return res.status(400).json({ message: input.error });
+    const { type, targetId, reason, details } = input;
 
     const db = await new MongoDBClient().init();
+    const mongo = await db.getDb();
 
-    // A group can only be reported by someone who is in it.
-    if (type === "group") {
-      const member = await db.chatParticipants().findOne({ chatId: targetId, userId: reporterId }, { projection: { _id: 1 } });
-      if (!member) return res.status(403).json({ message: "You can only report a group you are in" });
+    // Enough to file real reports, too little to flood the moderators' queue.
+    const throttle = await consumeThrottles(mongo, reportThrottleRules(reporterId));
+    if (!throttle.allowed) {
+      res.setHeader("Retry-After", String(throttle.retryAfterSeconds));
+      return res.status(429).json({ message: "You've sent a lot of reports. Please try again later." });
     }
 
-    const reports = (await db.getDb()).collection<ReportDoc>("Reports");
+    // The account a report is about comes from our own records, never from the request: the admin
+    // queue shows it, and a made-up value would put an innocent person's name next to the report.
+    let targetUserId: string | undefined;
+
+    if (type === "post") {
+      const post =
+        (await db.posts().findOne({ PostID: targetId })) ||
+        (await db.postsComments().findOne({ PostID: targetId })) ||
+        (await db.postsShares().findOne({ PostID: targetId }));
+      // A post you cannot read, or that is already hidden, reads as missing.
+      if (!post || (await isPostHidden(db, targetId)) || !(await canViewerReadThread(db, post, reporterId))) {
+        return res.status(404).json({ message: "That post is no longer available" });
+      }
+      if (post.UserId === reporterId) {
+        return res.status(400).json({ message: "You cannot report your own post" });
+      }
+      targetUserId = typeof post.UserId === "string" ? post.UserId : undefined;
+    } else if (type === "user") {
+      const user = await db.users().findOne({ _id: new ObjectId(targetId) }, { projection: { _id: 1 } });
+      if (!user) return res.status(404).json({ message: "That account no longer exists" });
+      targetUserId = targetId;
+    } else {
+      // A group can only be reported by someone who is in it.
+      const member = await db.chatParticipants().findOne({ chatId: targetId, userId: reporterId }, { projection: { _id: 1 } });
+      if (!member) return res.status(403).json({ message: "You can only report a group you are in" });
+      const group = await db.chats().findOne({ _id: new ObjectId(targetId), chatType: "Group" }, { projection: { _id: 1 } });
+      if (!group) return res.status(404).json({ message: "That group no longer exists" });
+    }
+
+    const reports = mongo.collection<ReportDoc>("Reports");
 
     // One report per reporter per target.
     const existing = await reports.findOne({ reporterId, type, targetId });
@@ -51,10 +75,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     await reports.insertOne({
       type,
       targetId,
-      targetUserId: typeof targetUserId === "string" ? targetUserId : undefined,
+      targetUserId,
       reporterId,
       reason,
-      details: details?.trim() || undefined,
+      details,
       status: "open",
       time: new Date().toISOString(),
     });

@@ -1,13 +1,29 @@
 "use server";
+import { headers } from "next/headers";
+
+import { clientAddress, confirmationThrottleRules, consumeThrottles } from "@/lib/authThrottle";
 import { MongoDBClient } from "@/lib/mongodb";
 import { confirmationEmail } from "@/lib/email";
 import { SignJWT } from "jose";
 
 export async function generateCode(data: { email: string }) {
-  const { email } = data;
+  const email = data?.email;
+  // A server action takes whatever the caller sends; the address is used in a query and an email.
+  if (typeof email !== "string" || !email || email.length > 254) {
+    return { message: "Enter a valid email address" };
+  }
 
   try {
     const db = await new MongoDBClient().init();
+
+    // Each call sends an email, so it is counted first.
+    const throttle = await consumeThrottles(
+      await db.getDb(),
+      confirmationThrottleRules(email, clientAddress(Object.fromEntries(await headers())))
+    );
+    if (!throttle.allowed) {
+      return { message: "Too many requests. Please try again later." };
+    }
 
     const user = await db.users().findOne({ email });
 

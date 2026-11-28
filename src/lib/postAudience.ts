@@ -70,3 +70,14 @@ export async function canViewerReadPostId(db: MongoDBClient, postId: string, vie
   const post = await findPostAnywhere(db, postId);
   return !!post && (await canViewerReadThread(db, post, viewerId));
 }
+
+/** Whether an admin has hidden this post, reply or quote. Hidden content reads as if it were gone. */
+export async function isPostHidden(db: MongoDBClient, postId: string): Promise<boolean> {
+  const filter = { PostID: postId, hidden: true };
+  const options = { projection: { _id: 1 } };
+  return !!(
+    (await db.posts().findOne(filter, options)) ||
+    (await db.postsComments().findOne(filter, options)) ||
+    (await db.postsShares().findOne(filter, options))
+  );
+}

@@ -1,7 +1,15 @@
 /** @jest-environment node */
 import type { Db } from "mongodb";
 
-import { clientAddress, consumeThrottles, loginThrottleRules, type ThrottleRule } from "@/lib/authThrottle";
+import {
+  clientAddress,
+  confirmationThrottleRules,
+  consumeThrottles,
+  loginThrottleRules,
+  passkeyThrottleRules,
+  signupThrottleRules,
+  type ThrottleRule,
+} from "@/lib/authThrottle";
 
 /** Mimics the one Mongo behaviour the limiter relies on: a full bucket no longer matches, so the upsert collides on _id. */
 function fakeDb() {
@@ -110,5 +118,32 @@ describe("clientAddress", () => {
     expect(clientAddress(headers, "10.0.0.1", false)).toBe("10.0.0.1");
     expect(clientAddress(headers, "10.0.0.1", true)).toBe("1.2.3.4");
     expect(clientAddress({}, undefined, true)).toBe("unknown");
+  });
+});
+
+describe("per-flow rules", () => {
+  const names = (rules: ThrottleRule[]) => rules.map((r) => r.name);
+
+  it("limits sign-up by address and, more tightly, by the inbox it writes to", () => {
+    const rules = signupThrottleRules("  Ada@Example.com ", "203.0.113.9");
+    expect(names(rules)).toEqual(["signup-address", "signup-email-hour", "signup-email-day"]);
+    expect(rules[1].subject).toBe("ada@example.com");
+    expect(rules[1].limit).toBeLessThan(rules[0].limit);
+  });
+
+  it("limits resending a confirmation by address and by inbox", () => {
+    expect(names(confirmationThrottleRules("a@b.co", "203.0.113.9"))).toEqual(["confirm-address", "confirm-email-hour", "confirm-email-day"]);
+  });
+
+  it("counts the two passkey steps separately", () => {
+    expect(names(passkeyThrottleRules("options", "1.2.3.4"))).toEqual(["passkey-options-address"]);
+    expect(names(passkeyThrottleRules("verify", "1.2.3.4"))).toEqual(["passkey-verify-address"]);
+  });
+
+  it("never pools everyone under an unknown address", () => {
+    expect(names(signupThrottleRules("a@b.co", "unknown"))).toEqual(["signup-email-hour", "signup-email-day"]);
+    expect(names(confirmationThrottleRules("a@b.co", "unknown"))).toEqual(["confirm-email-hour", "confirm-email-day"]);
+    expect(passkeyThrottleRules("options", "unknown")).toEqual([]);
+    expect(names(loginThrottleRules("ada", "unknown"))).toEqual(["login-account"]);
   });
 });

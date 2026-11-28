@@ -6,7 +6,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { v4 as uuidv4 } from "uuid";
 import validator from "validator";
 
+import { clientAddress, consumeThrottles, signupThrottleRules } from "@/lib/authThrottle";
 import { confirmationEmail } from "@/lib/email";
+import { parseSignupBody } from "@/lib/signupRules";
 import { MongoDBClient } from "@/lib/mongodb";
 
 import { ObjectId } from "mongodb";
@@ -23,9 +25,12 @@ export async function POST(request: NextRequest) {
     const host = (await headersList).get("host");
     const BaseUrl = `${protocol}://${host}/`;
 
-    const body = await request.json();
+    const input = parseSignupBody(await request.json().catch(() => null));
+    if (!input) {
+      return NextResponse.json({ error: "Please fill in every field" }, { status: 400 });
+    }
     const time = new Date().toISOString();
-    const { firstname, lastname, email, username, password, displayPicture } = body;
+    const { firstname, lastname, email, username, password, displayPicture } = input;
     const userId = uuidv4();
     const saltRounds = 10;
     const db = await new MongoDBClient().init();
@@ -33,6 +38,18 @@ export async function POST(request: NextRequest) {
     if (!validator.isEmail(email)) {
       // console.log(`Received an invalid email: ${email}`);
       return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
+    }
+
+    // Counted before the password is hashed or an email is sent, so a flood costs us nothing.
+    const throttle = await consumeThrottles(
+      await db.getDb(),
+      signupThrottleRules(email, clientAddress(Object.fromEntries(request.headers)))
+    );
+    if (!throttle.allowed) {
+      return NextResponse.json(
+        { error: "Too many sign-up attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(throttle.retryAfterSeconds) } }
+      );
     }
 
     if (!password || typeof password !== "string") {

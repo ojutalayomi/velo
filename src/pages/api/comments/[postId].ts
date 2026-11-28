@@ -1,5 +1,6 @@
 import { addInteractionFlags } from "@/lib/apiUtils";
-import { canViewerReadPostId } from "@/lib/postAudience";
+import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
+import { canViewerReadPostId, isPostHidden } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import { pagingMeta, DEFAULT_COMMENT_LIMIT, MAX_API_LIMIT, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
@@ -37,12 +38,15 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const fetchLimit = pageLimit + 1;
 
     // The replies of a post you can't read are not yours to read either.
-    if (!(await canViewerReadPostId(db, postId, payload?._id))) {
+    if (!(await canViewerReadPostId(db, postId, payload?._id)) || (await isPostHidden(db, postId))) {
       return res.status(404).json({ error: "Post not found" });
     }
 
+    // Replies an admin hid stay hidden, and so do replies by anyone this viewer blocked or muted.
+    const hiddenIds = payload?._id ? await getHiddenAuthorIds(db, payload._id) : [];
+
     const docs = await commentsCollection
-      .find({ ParentId: postId })
+      .find({ ParentId: postId, hidden: { $ne: true }, ...excludeAuthors(hiddenIds) })
       .sort({ TimeOfPost: -1 })
       .skip(skip)
       .limit(fetchLimit)

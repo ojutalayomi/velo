@@ -1,6 +1,7 @@
 import { Db } from "mongodb";
 import { NextRequest, NextResponse } from "next/server";
 
+import { clientAddress, consumeThrottles, passkeyThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser } from "@/lib/class/User";
 import { MongoDBClient } from "@/lib/mongodb";
 import { generatePasskeyAuthenticationOptions } from "@/lib/webauthn";
@@ -25,10 +26,26 @@ function ensureChallengeIndex(database: Db) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { username } = body;
+    const body = await request.json().catch(() => null);
+    const username = body && typeof body === "object" ? (body as { username?: unknown }).username : undefined;
+    // Used in a database query below: only a plain string (or nothing, for a discoverable passkey).
+    if (username !== undefined && username !== null && (typeof username !== "string" || username.length > 254)) {
+      return NextResponse.json({ message: "Invalid request" }, { status: 400 });
+    }
 
     const db = await new MongoDBClient().init();
+
+    // Every call stores a challenge, so unthrottled it is a way to fill the collection.
+    const throttle = await consumeThrottles(
+      await db.getDb(),
+      passkeyThrottleRules("options", clientAddress(Object.fromEntries(request.headers)))
+    );
+    if (!throttle.allowed) {
+      return NextResponse.json(
+        { message: "Too many attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(throttle.retryAfterSeconds) } }
+      );
+    }
 
     let credentials: any[] = [];
 

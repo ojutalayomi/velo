@@ -24,6 +24,17 @@ export type ThrottleResult = { allowed: true } | { allowed: false; retryAfterSec
 
 type Bucket = { _id: string; count: number; expiresAt: Date };
 
+/** Where the address could not be worked out (no trusted header, no socket). */
+export const UNKNOWN_ADDRESS = "unknown";
+
+/**
+ * Per-address rules only make sense when there is an address: counting everyone under "unknown"
+ * would make one shared bucket and throttle all users together.
+ */
+const whenKnown = (address: string, rules: ThrottleRule[]) => (address === UNKNOWN_ADDRESS ? [] : rules);
+
+const normalize = (value: string) => value.trim().toLowerCase();
+
 /**
  * Three overlapping limits, so guessing is slowed from every direction without letting a stranger
  * lock someone else out:
@@ -32,12 +43,50 @@ type Bucket = { _id: string; count: number; expiresAt: Date };
  *  - per account, all addresses, at a higher ceiling: stops a spread-out guessing run.
  */
 export function loginThrottleRules(identifier: string, address: string): ThrottleRule[] {
-  const account = identifier.trim().toLowerCase();
+  const account = normalize(identifier);
   return [
-    { name: "login-address", subject: address, limit: 30, windowSeconds: 10 * 60 },
-    { name: "login-account-address", subject: `${account}|${address}`, limit: 8, windowSeconds: 15 * 60 },
+    ...whenKnown(address, [
+      { name: "login-address", subject: address, limit: 30, windowSeconds: 10 * 60 },
+      { name: "login-account-address", subject: `${account}|${address}`, limit: 8, windowSeconds: 15 * 60 },
+    ]),
     { name: "login-account", subject: account, limit: 50, windowSeconds: 60 * 60 },
   ];
+}
+
+/**
+ * Sign-up creates an account and sends an email, so it is limited by who is asking and, more
+ * tightly, by whose inbox it writes to (nobody can use it to flood one address):
+ *  - per address: a busy campus or office network still fits;
+ *  - per email address, hourly and daily.
+ */
+export function signupThrottleRules(email: string, address: string): ThrottleRule[] {
+  const target = normalize(email);
+  return [
+    ...whenKnown(address, [{ name: "signup-address", subject: address, limit: 20, windowSeconds: 60 * 60 }]),
+    { name: "signup-email-hour", subject: target, limit: 3, windowSeconds: 60 * 60 },
+    { name: "signup-email-day", subject: target, limit: 8, windowSeconds: 24 * 60 * 60 },
+  ];
+}
+
+/** "Send me the confirmation link again": each call sends an email. */
+export function confirmationThrottleRules(email: string, address: string): ThrottleRule[] {
+  const target = normalize(email);
+  return [
+    ...whenKnown(address, [{ name: "confirm-address", subject: address, limit: 10, windowSeconds: 60 * 60 }]),
+    { name: "confirm-email-hour", subject: target, limit: 3, windowSeconds: 60 * 60 },
+    { name: "confirm-email-day", subject: target, limit: 8, windowSeconds: 24 * 60 * 60 },
+  ];
+}
+
+/**
+ * Passkey sign-in. Each `options` call stores a challenge in the database, so unthrottled it is a
+ * way to fill the collection; `verify` costs a lookup and a signature check. Separate counters, so
+ * the two steps of one sign-in do not use each other's allowance.
+ */
+export function passkeyThrottleRules(step: "options" | "verify", address: string): ThrottleRule[] {
+  return whenKnown(address, [
+    { name: `passkey-${step}-address`, subject: address, limit: 30, windowSeconds: 10 * 60 },
+  ]);
 }
 
 /** The caller's address. Forwarded headers are only believed on Vercel, which overwrites them. */
@@ -50,7 +99,7 @@ export function clientAddress(
   if (trustForwarded && typeof forwarded === "string" && forwarded.trim()) {
     return forwarded.split(",")[0].trim();
   }
-  return remoteAddress || "unknown";
+  return remoteAddress || UNKNOWN_ADDRESS;
 }
 
 function bucketKey(rule: ThrottleRule, window: number): string {

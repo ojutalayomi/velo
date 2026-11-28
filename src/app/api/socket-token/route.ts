@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { createRateLimiter } from "@/lib/rateLimit";
 import { SOCKET_TOKEN_TTL_SECONDS, signSocketToken } from "@/lib/socketTokenServer";
-import { getAuthenticatedUserId } from "@/lib/statusServer";
+import { getSession } from "@/lib/auth";
 
 const limiter = createRateLimiter(30, 60_000);
 
@@ -12,8 +12,9 @@ const limiter = createRateLimiter(30, 60_000);
  * which the socket server shares.
  */
 export async function GET() {
-  const userId = await getAuthenticatedUserId();
-  if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const session = await getSession();
+  if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  const { userId, sid } = session;
 
   const limit = limiter(userId);
   if (!limit.allowed) {
@@ -23,7 +24,8 @@ export async function GET() {
     );
   }
 
-  const token = await signSocketToken(userId);
+  // Tied to this session: the socket server stops accepting it once the session is signed out.
+  const token = await signSocketToken(userId, SOCKET_TOKEN_TTL_SECONDS, sid);
   if (!token) {
     // Not configured: clients carry on without a token (the socket server decides if that is allowed).
     return NextResponse.json({ token: null }, { headers: { "Cache-Control": "private, no-store" } });

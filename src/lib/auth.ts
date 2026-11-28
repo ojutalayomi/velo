@@ -8,7 +8,7 @@ import GoogleProvider from "next-auth/providers/google";
 import { v4 as uuidv4 } from "uuid";
 
 import { MongoDBClient } from "@/lib/mongodb";
-import { isSessionActive } from "@/lib/sessions";
+import { isSessionActive, sessionKey } from "@/lib/sessions";
 import { isUserSuspended } from "@/lib/suspension";
 
 import { SocialMediaUser, UserSchema } from "./class/User";
@@ -45,6 +45,19 @@ export async function getSessionUserId(): Promise<string | null> {
 
   const payload = (await verifyToken(token)) as { _id?: unknown } | null;
   return typeof payload?._id === "string" && payload._id ? payload._id : null;
+}
+
+/**
+ * The signed-in user and which session they are using (`sid`: the hash that identifies this
+ * session's row in `Tokens`), or null when nobody is signed in.
+ */
+export async function getSession(): Promise<{ userId: string; sid: string } | null> {
+  const cookieStore = await cookies();
+  const token = decodeURIComponent(cookieStore.get("velo_12")?.value || "").replace(/"/g, "");
+  if (!token) return null;
+
+  const payload = (await verifyToken(token)) as { _id?: unknown } | null;
+  return typeof payload?._id === "string" && payload._id ? { userId: payload._id, sid: sessionKey(token) } : null;
 }
 
 export const authOptions: NextAuthOptions = {

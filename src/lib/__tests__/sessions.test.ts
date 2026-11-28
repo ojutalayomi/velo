@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-import { verifyToken, verifyTokenIgnoringSuspension } from "../auth";
+import { getSession, verifyToken, verifyTokenIgnoringSuspension } from "../auth";
 import { clearSessionCache, forgetSession, isSessionActive, legacyRowUpgrade, revokeUserSessions, SESSION_CACHE_MS } from "../sessions";
 import { clearSuspensionCache } from "../suspension";
 
@@ -19,7 +19,8 @@ jest.mock("jose", () => ({
   },
 }));
 jest.mock("bson", () => ({ ObjectId: class {} }));
-jest.mock("next/headers", () => ({ cookies: jest.fn(), headers: jest.fn() }));
+const mockCookies = jest.fn();
+jest.mock("next/headers", () => ({ cookies: (...a: unknown[]) => mockCookies(...a), headers: jest.fn() }));
 jest.mock("next-auth/providers/google", () => jest.fn());
 jest.mock("next-auth/providers/facebook", () => jest.fn());
 jest.mock("uuid", () => ({ v4: () => "id" }));
@@ -123,6 +124,11 @@ describe("revokeUserSessions", () => {
     expect(closeUserSockets).toHaveBeenCalledWith(UA);
   });
 
+  it("closes everyone's connections but the device that asked, which keeps its own", async () => {
+    await revokeUserSessions(UA, { exceptToken: A1 });
+    expect(closeUserSockets).toHaveBeenCalledWith(UA, { exceptSid: hashSecret(A1) });
+  });
+
   it("can keep the device that asked", async () => {
     await verifyToken(A1);
     expect(await revokeUserSessions(UA, { exceptToken: A1 })).toBe(1);
@@ -198,5 +204,30 @@ describe("legacyRowUpgrade", () => {
 
   it("gives the same hash that sign-in stores", () => {
     expect(legacyRowUpgrade({ _id: "x" as never, token: A1 }).update.$set.tokenHash).toBe(hashSecret(A1));
+  });
+});
+
+describe("getSession", () => {
+  const cookie = (value?: string) => mockCookies.mockResolvedValue({ get: () => (value ? { value } : undefined) });
+
+  it("names the user and the session, as the hash that identifies its row", async () => {
+    cookie(A1);
+    expect(await getSession()).toEqual({ userId: UA, sid: hashSecret(A1) });
+    expect(tokens.rows.some((r) => r.tokenHash === hashSecret(A1))).toBe(true);
+  });
+
+  it("reads a cookie the way the rest of the app does (URL-encoded, quoted)", async () => {
+    cookie(encodeURIComponent(`"${A1}"`));
+    expect(await getSession()).toEqual({ userId: UA, sid: hashSecret(A1) });
+  });
+
+  it("is null with no cookie, an unsigned token, or a session that has been ended", async () => {
+    cookie(undefined);
+    expect(await getSession()).toBeNull();
+    cookie("forged");
+    expect(await getSession()).toBeNull();
+    cookie(A1);
+    await revokeUserSessions(UA);
+    expect(await getSession()).toBeNull();
   });
 });

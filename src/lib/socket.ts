@@ -192,11 +192,21 @@ export async function broadcastAnnouncementEvent(
 }
 
 /**
- * Tells the socket server to close every live connection of a user whose sessions were just ended.
+ * Tells the socket server to close the live connections of a user whose sessions were just ended
+ * (all of them, one session's, or all but one session's).
  * Plain HTTPS with the shared secret, so it needs no socket handshake and does not touch the user's
  * presence. Best effort and never throws: the sessions are already gone, so nobody can reconnect.
  */
-export async function closeUserSockets(userId: string, options?: { timeoutMs?: number }): Promise<boolean> {
+export async function closeUserSockets(
+  userId: string,
+  options?: {
+    timeoutMs?: number;
+    /** Close only the connections of this session (its `sessionKey`). */
+    sid?: string;
+    /** Close every connection except those of this session. */
+    exceptSid?: string;
+  }
+): Promise<boolean> {
   try {
     const baseUrl = getSocketServerUrl().replace(/^ws(s?):\/\//i, "http$1://");
     const secret = process.env.SOCKET_BROADCAST_SECRET;
@@ -204,7 +214,7 @@ export async function closeUserSockets(userId: string, options?: { timeoutMs?: n
     const res = await fetch(`${baseUrl}/api/sessions/revoked`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ userId, ...(options?.sid ? { sid: options.sid } : {}), ...(options?.exceptSid ? { exceptSid: options.exceptSid } : {}) }),
       signal: AbortSignal.timeout(options?.timeoutMs ?? 5000),
     });
     return res.ok;

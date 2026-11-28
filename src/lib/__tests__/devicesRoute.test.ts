@@ -92,6 +92,18 @@ describe("DELETE one device", () => {
     expect(await isSessionActive("phone", "u1")).toBe(false);
   });
 
+  it("closes only that device's connections", async () => {
+    await call("DELETE", { tokenId: id(2) });
+    expect(closeUserSockets).toHaveBeenCalledTimes(1);
+    expect(closeUserSockets).toHaveBeenCalledWith("u1", { sid: hashSecret("phone") });
+  });
+
+  it("closes nothing when the removal is refused", async () => {
+    await call("DELETE", { tokenId: id(1) });
+    await call("DELETE", { tokenId: id(4) });
+    expect(closeUserSockets).not.toHaveBeenCalled();
+  });
+
   it("refuses to end the current session, another user's session, or a bad id", async () => {
     expect((await call("DELETE", { tokenId: id(1) })).status).toHaveBeenCalledWith(400);
     expect((await call("DELETE", { tokenId: id(4) })).status).toHaveBeenCalledWith(404);
@@ -116,6 +128,7 @@ describe("DELETE all other devices", () => {
     expect(tokens.rows.map((r) => r.tokenHash).sort()).toEqual([hashSecret(CURRENT), hashSecret("someone-elses")].sort());
     expect(await isSessionActive("phone", "u1")).toBe(false);
     expect(await isSessionActive(CURRENT, "u1")).toBe(true);
+    expect(closeUserSockets).toHaveBeenCalledWith("u1", { exceptSid: hashSecret(CURRENT) });
   });
 
   it("only counts the literal true", async () => {

@@ -4,7 +4,7 @@ import io, { Socket } from "socket.io-client";
 import { useUser } from "@/app/providers/UserProvider";
 import { announceSuspended } from "@/lib/suspendedEvent";
 import { networkMonitor, NetworkStatus } from "@/lib/network";
-import { getSocketToken } from "@/lib/socketToken";
+import { clearSocketToken, getSocketToken } from "@/lib/socketToken";
 import { useAppDispatch } from "@/redux/hooks";
 import { updateSettings } from "@/redux/userSlice";
 import { addOnlineUser, removeOnlineUser, setOnlineUsers } from "@/redux/utilsSlice";
@@ -96,6 +96,18 @@ const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =
       if (err?.data?.code === "suspended") {
         socketIo.disconnect();
         announceSuspended();
+        return;
+      }
+      // Refused for a bad or outdated token. Forget the cached one so the next attempt gets a new
+      // token, and if the web app no longer knows this session (signed out elsewhere, password
+      // reset), stop retrying: it would never be let in.
+      if (err?.message === "Authentication error") {
+        clearSocketToken();
+        fetch("/api/socket-token", { cache: "no-store" })
+          .then((res) => {
+            if (res.status === 401) socketIo.disconnect();
+          })
+          .catch(() => {});
         return;
       }
       // console.error('Connection Error:', err);

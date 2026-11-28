@@ -3,7 +3,8 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
-import { forgetSessionRow, isRowOf, revokeUserSessions } from "@/lib/sessions";
+import { closeUserSockets } from "@/lib/socket";
+import { forgetSessionRow, isRowOf, revokeUserSessions, rowKey } from "@/lib/sessions";
 import type { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -74,6 +75,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     await db.tokens().deleteOne({ _id: objectId });
     forgetSessionRow(target);
+    // Best effort: the session is gone, so this device cannot open a new connection either way.
+    await closeUserSockets(payload._id, { sid: rowKey(target) });
     return res.status(200).json({ message: "Session removed" });
   }
 

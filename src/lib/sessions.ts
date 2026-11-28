@@ -116,6 +116,8 @@ export async function revokeUserSessions(userId: string, options: { exceptToken?
     // The device that asked stays signed in: keep trusting it.
     known.set(keyOf(options.exceptToken), { userId, at: Date.now() });
   }
-  await closeUserSockets(userId);
+  // Close the connections that belonged to the sessions just ended; the device that asked keeps its own.
+  if (options.exceptToken) await closeUserSockets(userId, { exceptSid: sessionKey(options.exceptToken) });
+  else await closeUserSockets(userId);
   return deletedCount;
 }

@@ -33,3 +33,13 @@ it("does nothing when the shared secret is not configured", async () => {
   expect(await closeUserSockets("u1")).toBe(false);
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it("can ask for one session's connections only, or everyone's but one", async () => {
+  const sid = "a".repeat(64);
+  await closeUserSockets("u1", { sid });
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ userId: "u1", sid });
+  await closeUserSockets("u1", { exceptSid: sid });
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ userId: "u1", exceptSid: sid });
+  await closeUserSockets("u1");
+  expect(JSON.parse(fetchMock.mock.calls[2][1].body)).toEqual({ userId: "u1" });
+});

@@ -1,5 +1,6 @@
 "use server";
 import { headers } from "next/headers";
+import { after } from "next/server";
 
 import { clientAddress, confirmationThrottleRules, consumeThrottles } from "@/lib/authThrottle";
 import { MongoDBClient } from "@/lib/mongodb";
@@ -25,31 +26,34 @@ export async function generateCode(data: { email: string }) {
       return { message: "Too many requests. Please try again later." };
     }
 
-    const user = await db.users().findOne({ email });
+    // The same answer for every address, and the work is done after replying, so this cannot be
+    // used to find out who has an account.
+    after(async () => {
+      try {
+        const user = await db.users().findOne({ email });
+        if (!user || user.isEmailConfirmed) return;
 
-    if (user) {
-      if (user.isEmailConfirmed) {
-        return { message: "Email already confirmed" };
+        // Same 1-hour JWT as /api/signup so the link expires
+        const secret = new TextEncoder().encode(process.env.JWT_SECRET);
+        const confirmationToken = await new SignJWT({ _id: user.userId })
+          .setProtectedHeader({ alg: "HS256" })
+          .setExpirationTime("1h")
+          .sign(secret);
+
+        // No browser secret: whoever opens this link must choose a password, so a password that
+        // someone else set when signing up with this address cannot survive.
+        await db
+          .users()
+          .updateOne({ _id: user._id }, { $set: { confirmationToken }, $unset: { signupNonceHash: "" } });
+
+        // Must match the route at app/accounts/confirm-email/[token]
+        const base = (process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "");
+        await confirmationEmail(email, user.firstname, user.lastname, `${base}/accounts/confirm-email/${confirmationToken}`);
+      } catch (error) {
+        console.error("Failed to resend confirmation:", error);
       }
-      // Same 1-hour JWT as /api/signup so the link expires
-      const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-      const confirmationToken = await new SignJWT({ _id: user.userId })
-        .setProtectedHeader({ alg: "HS256" })
-        .setExpirationTime("1h")
-        .sign(secret);
-
-      // Store the confirmation token in the database
-      await db.users().updateOne({ email }, { $set: { confirmationToken } });
-
-      // Must match the route at app/accounts/confirm-email/[token]
-      const base = (process.env.NEXT_PUBLIC_BASE_URL || "").replace(/\/+$/, "");
-      const confirmationLink = `${base}/accounts/confirm-email/${confirmationToken}`;
-
-      // Send the confirmation link through email
-      await confirmationEmail(email, user.firstname, user.lastname, confirmationLink);
-      return { message: "Confirmation link sent" };
-    }
-    return { message: "User not found" };
+    });
+    return { message: "If that address is waiting for confirmation, we have sent a new link." };
   } catch (error) {
     console.error(error);
     return { message: "An error occurred" };

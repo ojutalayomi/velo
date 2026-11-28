@@ -78,6 +78,21 @@ export function confirmationThrottleRules(email: string, address: string): Throt
   ];
 }
 
+/** "Email me a reset link": each call may send an email, to an inbox that is not the caller's. */
+export function resetRequestThrottleRules(email: string, address: string): ThrottleRule[] {
+  const target = normalize(email);
+  return [
+    ...whenKnown(address, [{ name: "reset-request-address", subject: address, limit: 10, windowSeconds: 60 * 60 }]),
+    { name: "reset-request-email-hour", subject: target, limit: 3, windowSeconds: 60 * 60 },
+    { name: "reset-request-email-day", subject: target, limit: 8, windowSeconds: 24 * 60 * 60 },
+  ];
+}
+
+/** Using a reset link (or guessing one): each call costs a password hash. */
+export function resetSubmitThrottleRules(address: string): ThrottleRule[] {
+  return whenKnown(address, [{ name: "reset-submit-address", subject: address, limit: 20, windowSeconds: 60 * 60 }]);
+}
+
 /**
  * Passkey sign-in. Each `options` call stores a challenge in the database, so unthrottled it is a
  * way to fill the collection; `verify` costs a lookup and a signature check. Separate counters, so

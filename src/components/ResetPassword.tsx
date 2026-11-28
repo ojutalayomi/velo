@@ -1,146 +1,117 @@
 "use client";
 import Link from "next/link";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import "./fontAwesomeLibrary";
-import { /*useEffect,*/ useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 
-interface FormData {
-  prePassword: string;
-  password: string;
-}
+import Wrapper from "./AccountComponentWrapper";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 
-const form: FormData = {
-  prePassword: "",
-  password: "",
-};
-
-const url: string = `/api/reset-password`;
-const postData = async (data: FormData): Promise<void> => {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ password: data.password }),
-  });
-  if (!response.ok) {
-    const errorText = await response.text();
-    // Try to parse the response to see if it contains a custom error message
-    const errorJson = JSON.parse(errorText);
-    throw new Error(errorJson.error || "Network response was not ok");
-  }
-};
+import { isValidPassword, PASSWORD_RULE_MESSAGE } from "@/lib/passwordPolicy";
 
 const ResetPassword: React.FC = () => {
-  const [formData, setFormData] = useState<FormData>(form);
-  const [isEye, setIsEye] = useState(true);
-  const [isEye1, setIsEye1] = useState(true);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<boolean>(false);
-  const [passwordsMatch, setPasswordsMatch] = useState<boolean>(true);
+  const params = useSearchParams();
+  const token = params?.get("token") ?? "";
+  const welcome = params?.get("welcome") === "1";
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prevData) => ({ ...prevData, [name]: value }));
-  };
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!passwordsMatch) {
-      return;
-    }
+    if (password !== again) return setError("Passwords do not match");
+    if (!isValidPassword(password)) return setError(PASSWORD_RULE_MESSAGE);
     setLoading(true);
     setError(null);
     try {
-      await postData(formData);
-      setSuccess(true);
-    } catch (error: any) {
-      setError(error.message);
+      const response = await fetch("/api/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, password }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+      setDone(data.message || "Your password has been changed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleInput = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-
-    if (name === "password" || name === "prePassword") {
-      setPasswordsMatch(formData.prePassword === value);
-    }
-  };
-
   return (
-    <div className="child">
-      <div className="item">
-        <h1>Fill in your new password.</h1>
-        <h2>
-          Don&apos;t have an account?
-          <Link className="link tom" href="/signup">
-            {" "}
-            Sign Up
-          </Link>
-        </h2>
-      </div>
-      <div className="item">
-        <form onSubmit={handleSubmit}>
-          <div className="input-tags">
-            <label className="w-600">Enter Password.</label>
-            <div className="input2">
-              <input
-                className="inps w-600"
-                name="prePassword"
-                type={isEye ? "password" : "text"}
-                id="pass-word"
-                value={formData.prePassword}
-                placeholder="Password.."
-                onChange={handleInputChange}
+    <Wrapper
+      header={
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-bold tracking-tight">
+            {welcome ? "Email confirmed. Choose a password" : "Choose a new password"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {welcome
+              ? "Pick the password you will sign in with."
+              : "Use a password you have not used elsewhere."}
+          </p>
+        </div>
+      }
+      body={
+        done ? (
+          <div className="space-y-3">
+            <p className="text-sm" role="status">{done}</p>
+            <Button
+              render={<Link href="/accounts/login" />}
+              className="h-10 w-full bg-brand font-semibold text-white hover:bg-brand/90"
+            >
+              Sign in
+            </Button>
+          </div>
+        ) : !token ? (
+          <p className="text-sm text-destructive">
+            This link is incomplete.{" "}
+            <Link className="font-medium text-brand hover:underline" href="/accounts/forgot-password">
+              Request a new one
+            </Link>
+          </p>
+        ) : (
+          <form className="space-y-3" onSubmit={handleSubmit}>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium" htmlFor="new-password">New password</label>
+              <Input
+                id="new-password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={loading}
                 required
               />
-              <FontAwesomeIcon
-                onClick={() => setIsEye(!isEye)}
-                icon={isEye ? "eye-slash" : "eye"}
-                className="icon-eye"
-                size="lg"
-              />
             </div>
-          </div>
-          <div className="input-tags">
-            <label className="w-600">Enter password again.</label>
-            <div className="input2">
-              <input
-                className="inps w-600"
-                name="password"
-                type={isEye1 ? "password" : "text"}
-                id="password"
-                value={formData.password}
-                onInput={handleInput}
-                placeholder="Password..."
-                onChange={handleInputChange}
+            <div className="flex flex-col gap-1.5">
+              <label className="text-sm font-medium" htmlFor="new-password-again">Enter it again</label>
+              <Input
+                id="new-password-again"
+                type="password"
+                autoComplete="new-password"
+                value={again}
+                onChange={(e) => setAgain(e.target.value)}
+                disabled={loading}
                 required
               />
-              <FontAwesomeIcon
-                onClick={() => setIsEye(!isEye1)}
-                icon={isEye1 ? "eye-slash" : "eye"}
-                className="icon-eye"
-                size="lg"
-              />
+              {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
             </div>
-            {!passwordsMatch && <div className="warning">Passwords do not match</div>}
-            {error && <div className="error">{error}</div>}
-          </div>
-          <button className="submit" disabled={loading}>
-            {loading ? (
-              <div className="loader show"></div>
-            ) : success ? (
-              <span>Password changed!</span>
-            ) : (
-              <span>Change your Password</span>
-            )}
-          </button>
-        </form>
-      </div>
-    </div>
+            <Button
+              type="submit"
+              className="h-10 w-full bg-brand font-semibold text-white shadow-xs hover:bg-brand/90 active:scale-[0.98] transition-all"
+              disabled={loading}
+            >
+              {loading ? <div className="loader show"></div> : <span>Change password</span>}
+            </Button>
+          </form>
+        )
+      }
+    />
   );
 };
 

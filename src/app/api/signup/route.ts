@@ -2,28 +2,27 @@
 import bcrypt from "bcrypt";
 import { SignJWT } from "jose";
 import { headers } from "next/headers";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { v4 as uuidv4 } from "uuid";
 import validator from "validator";
 
+import { hashSecret, newSecret, signupCookie } from "@/lib/accountTokens";
 import { clientAddress, consumeThrottles, signupThrottleRules } from "@/lib/authThrottle";
-import { confirmationEmail } from "@/lib/email";
-import { parseSignupBody } from "@/lib/signupRules";
+import { accountExistsEmail, confirmationEmail } from "@/lib/email";
+import { isAllowedProfilePicture, parseSignupBody } from "@/lib/signupRules";
+import { siteUrl } from "@/lib/siteUrl";
+import { usernameError } from "@/lib/usernameRules";
 import { MongoDBClient } from "@/lib/mongodb";
 
 import { ObjectId } from "mongodb";
 
 import { SocialMediaUser } from "@/lib/class/User";
 import { AccountType } from "@/lib/types/user";
-import { setCookie } from "@/lib/auth";
 import { isValidPassword, PASSWORD_RULE_MESSAGE } from "@/lib/passwordPolicy";
 
 export async function POST(request: NextRequest) {
   try {
-    const headersList = headers();
-    const protocol = (await headersList).get("x-forwarded-proto");
-    const host = (await headersList).get("host");
-    const BaseUrl = `${protocol}://${host}/`;
+    const BaseUrl = siteUrl(await headers());
 
     const input = parseSignupBody(await request.json().catch(() => null));
     if (!input) {
@@ -33,12 +32,22 @@ export async function POST(request: NextRequest) {
     const { firstname, lastname, email, username, password, displayPicture } = input;
     const userId = uuidv4();
     const saltRounds = 10;
-    const db = await new MongoDBClient().init();
 
     if (!validator.isEmail(email)) {
-      // console.log(`Received an invalid email: ${email}`);
       return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
     }
+    const nameProblem = usernameError(username);
+    if (nameProblem) {
+      return NextResponse.json({ error: nameProblem }, { status: 400 });
+    }
+    if (!isAllowedProfilePicture(displayPicture)) {
+      return NextResponse.json({ error: "Invalid profile picture" }, { status: 400 });
+    }
+    if (!isValidPassword(password)) {
+      return NextResponse.json({ error: PASSWORD_RULE_MESSAGE }, { status: 400 });
+    }
+
+    const db = await new MongoDBClient().init();
 
     // Counted before the password is hashed or an email is sent, so a flood costs us nothing.
     const throttle = await consumeThrottles(
@@ -52,13 +61,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!password || typeof password !== "string") {
-      return NextResponse.json({ error: "Password is required" }, { status: 400 });
-    }
-    if (!isValidPassword(password)) {
-      return NextResponse.json({ error: PASSWORD_RULE_MESSAGE }, { status: 400 });
-    }
-    // Hash the password
     const hashedPassword = await bcrypt.hash(password, saltRounds);
 
     const secret = new TextEncoder().encode(process.env.JWT_SECRET);
@@ -67,74 +69,68 @@ export async function POST(request: NextRequest) {
       .setProtectedHeader({ alg: "HS256" })
       .setExpirationTime("1h")
       .sign(secret);
+    const confirmationLink = BaseUrl + "accounts/confirm-email/" + confirmationToken;
 
-    // Check if the username or email already exists in the collection
-    const result = await db.users().findOne({ $or: [{ username }, { email }] });
+    // The confirmation link only signs a person in when it is opened in the browser that signed up
+    // (this secret rides along as a cookie). Anyone else who opens it, such as the owner of an
+    // address someone else typed in, has to choose a password first.
+    const browserSecret = newSecret();
+    const signupNonceHash = hashSecret(browserSecret);
 
-    // If a matching document is found
-    if (result) {
-      if (
-        result &&
-        result.isEmailConfirmed &&
-        result.username === username &&
-        result.email === email
-      ) {
-        // Email is confirmed, prevent account creation
+    // Usernames are public (they are profile URLs), so saying one is taken reveals nothing.
+    const [byEmail, byUsername] = await Promise.all([
+      db.users().findOne({ email }),
+      db.users().findOne({ username }),
+    ]);
+    if (byUsername && byUsername.email !== email) {
+      return NextResponse.json({ error: "Username is not available." }, { status: 409 });
+    }
 
-        return NextResponse.json({ error: "An account with this email already exists." }, { status: 403 });
-      }
+    // Whether or not the address already has an account, the caller sees the same answer, and the
+    // email goes out after the response so the two cases take as long.
+    const answer = () => {
+      const response = NextResponse.json(
+        { message: "Confirmation email sent.", requiresEmailConfirmation: true, email },
+        { status: 200 }
+      );
+      const cookie = signupCookie(browserSecret);
+      response.cookies.set(cookie.name, cookie.value, cookie.options);
+      return response;
+    };
+    const sendLater = (job: () => Promise<unknown>) =>
+      after(async () => {
+        try {
+          await job();
+        } catch (error) {
+          console.error("Failed to send sign-up email:", error);
+        }
+      });
 
-      // Check if the account has exceeded the sign-up limit
-      const signUpLimitPerAccount = 5;
-      if (result.signUpCount && result.signUpCount >= signUpLimitPerAccount) {
-        // Return an error response indicating that sign-ups are not allowed for this account
+    if (byEmail?.isEmailConfirmed) {
+      sendLater(() => accountExistsEmail(email, byEmail.firstname, byEmail.lastname, BaseUrl + "accounts/login"));
+      return answer();
+    }
 
-        return NextResponse.json(
-          { error: "You have been barred from creating an account. Contact support to make complaints" },
-          { status: 409 }
-        );
-      }
-
-      if (!result.isEmailConfirmed) {
-        const updateFields = {
-          firstname,
-          lastname,
-          name: `${firstname} ${lastname}`,
-          password: hashedPassword,
-          displayPicture,
-          isEmailConfirmed: false, // Set to false to trigger email confirmation
-          confirmationToken,
-        };
-
-        // Only update the fields that need to be changed
-        await db.users().updateOne(
-          { email }, // Filter to find the existing document
-          { $set: updateFields, $inc: { signUpCount: 1 } }, // Increment signUpCount
-          { upsert: false }
-        );
-
-        await confirmationEmail(
-          email,
-          firstname,
-          lastname,
-          BaseUrl + "accounts/confirm-email/" + confirmationToken
-        );
-        return NextResponse.json(
-          { message: "Confirmation email sent.", requiresEmailConfirmation: true, email },
-          { status: 200 }
-        );
-      } else {
-        let error = {};
-        if (result.username === username) error = "Username is not available.";
-
-        if (result.email === email) error = "Email is not available";
-
-        if (result.username === username && result.email === email)
-          error = "Both Email and Username can't be used.";
-        // console.log(error);
-
-        return NextResponse.json({ error }, { status: 409 });
-      }
+    if (byEmail) {
+      // A sign-up that was never confirmed: the latest attempt replaces it. A new link is issued,
+      // and no earlier link can still be used.
+      await db.users().updateOne(
+        { _id: byEmail._id },
+        {
+          $set: {
+            firstname,
+            lastname,
+            username, // free, or already this account's (checked above)
+            name: `${firstname} ${lastname}`,
+            password: hashedPassword,
+            displayPicture,
+            isEmailConfirmed: false,
+            confirmationToken,
+            signupNonceHash,
+          },
+          $inc: { signUpCount: 1 },
+        }
+      );
     } else {
       const user = new SocialMediaUser({
         _id: new ObjectId(),
@@ -163,24 +159,15 @@ export async function POST(request: NextRequest) {
         providers: {},
         accountType: AccountType.HUMAN,
       });
-      // Insert the new user data into the collection
       await user.storeInDB(db);
-
+      await db.users().updateOne({ _id: user._id }, { $set: { signupNonceHash } });
       await user.createPersonalChatForUser(db);
-      // No session yet: it is issued when the user confirms their email
-      // (see app/accounts/confirm-email/[token]/route.ts).
-
-      await confirmationEmail(
-        email,
-        firstname,
-        lastname,
-        BaseUrl + "accounts/confirm-email/" + confirmationToken
-      );
-      return NextResponse.json(
-        { message: "Confirmation email sent.", requiresEmailConfirmation: true, email },
-        { status: 200 }
-      );
     }
+
+    // No session yet: it is issued when the user confirms their email
+    // (see app/accounts/confirm-email/[token]/route.ts).
+    sendLater(() => confirmationEmail(email, firstname, lastname, confirmationLink));
+    return answer();
   } catch (error) {
     console.error("An error occurred:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

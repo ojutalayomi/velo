@@ -289,3 +289,56 @@ export async function sendConfirmationEmail(
     }
   );
 }
+
+/** Sent when someone signs up with an address that already has an account, instead of telling them. */
+export const accountExistsEmail = async (
+  email: string,
+  firstname: string,
+  lastname: string,
+  signInLink: string
+) => {
+  await transporter.sendMail({
+    from: "Velo <no-reply@velo.com>",
+    to: email,
+    subject: "You already have a Velo account",
+    html: generateEmailHtml({
+      subject: "You already have a Velo account",
+      heading: "You already have a Velo account",
+      message:
+        "Someone just tried to sign up with this email address. If it was you, sign in instead (or reset your password if you have forgotten it). If it was not you, you can ignore this email: nothing has changed.",
+      firstname,
+      lastname,
+      display: "block",
+      imageAlt: "Account notice",
+      imageSrc: "https://velo-virid.vercel.app/velo11.png",
+      link: signInLink,
+      Click: "Sign in",
+    }),
+  });
+};
+
+export const passwordResetEmail = async (
+  email: string,
+  firstname: string,
+  lastname: string,
+  resetLink: string
+) => {
+  await transporter.sendMail({
+    from: "Velo <no-reply@velo.com>",
+    to: email,
+    subject: "Reset your Velo password",
+    html: generateEmailHtml({
+      subject: "Reset your Velo password",
+      heading: "Reset your password",
+      message:
+        "We received a request to reset your password. The link works once and expires in 1 hour. If you did not ask for this, ignore this email: your password stays as it is.",
+      firstname,
+      lastname,
+      display: "block",
+      imageAlt: "Password reset",
+      imageSrc: "https://velo-virid.vercel.app/velo11.png",
+      link: resetLink,
+      Click: "Choose a new password",
+    }),
+  });
+};

@@ -14,8 +14,8 @@ const initialFormData: FormData = {
   email: "",
 };
 
-const url: string = `${process.env.REACT_APP_LOCAL_DOMAIN}/forgot-password`;
-const postData = async (data: FormData): Promise<void> => {
+const url = "/api/forgot-password";
+const postData = async (data: FormData): Promise<string> => {
   const response = await fetch(url, {
     method: "POST",
     headers: {
@@ -24,18 +24,18 @@ const postData = async (data: FormData): Promise<void> => {
     body: JSON.stringify({ email: data.email }),
   });
   if (!response.ok) {
-    const errorText = await response.text();
-    // Try to parse the response to see if it contains a custom error message
-    const errorJson = JSON.parse(errorText);
-    throw new Error(errorJson.error || "Network response was not ok");
+    const errorJson = await response.json().catch(() => ({}));
+    throw new Error(errorJson.error || "Something went wrong. Please try again.");
   }
+  const { message } = await response.json().catch(() => ({ message: "" }));
+  return message || "If an account uses that email, we have sent a link to reset the password.";
 };
 
 const ForgotPassword: React.FC = () => {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<boolean>(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
@@ -50,8 +50,7 @@ const ForgotPassword: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      await postData(formData);
-      setSuccess(true);
+      setSuccess(await postData(formData));
     } catch (error: any) {
       setError(error.message);
     } finally {
@@ -87,8 +86,10 @@ const ForgotPassword: React.FC = () => {
               required
             />
             {error && <p className="text-xs text-destructive">{error}</p>}
+            {success && <p className="text-xs text-muted-foreground" role="status">{success}</p>}
           </div>
           <Button
+            type="submit"
             className="h-10 w-full bg-brand font-semibold text-white shadow-xs hover:bg-brand/90 active:scale-[0.98] transition-all"
             disabled={loading}
           >

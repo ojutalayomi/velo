@@ -3,14 +3,10 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { isReservedUsername, USERNAME_REGEX, USERNAME_RULE_MESSAGE } from "@/lib/usernameRules";
 import { Payload } from "@/lib/types/type";
 
-const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 const USERNAME_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
-const RESERVED_USERNAMES = new Set([
-  "home", "explore", "chats", "compose", "accounts", "general", "notifications",
-  "bookmarks", "api", "settings", "edit", "admin", "login", "signup", "logout", "status", "scheduled",
-]);
 
 type Validator = (_value: unknown) => string | null; // returns an error message or null
 
@@ -49,7 +45,7 @@ const validators: Record<string, Validator> = {
     v === "light" || v === "dark" || v === "system" ? null : "Invalid theme",
   username: (v) =>
     !isString(v) || !USERNAME_REGEX.test(v)
-      ? "Username must be 3-20 letters, numbers or underscores"
+      ? USERNAME_RULE_MESSAGE
       : null,
 };
 
@@ -105,7 +101,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     // Username changes: unique, not reserved, and rate-limited.
     if (typeof set.username === "string" && set.username !== currentUser.username) {
       const username = set.username as string;
-      if (RESERVED_USERNAMES.has(username.toLowerCase())) {
+      if (isReservedUsername(username)) {
         return res.status(400).json({ message: "That username is not available" });
       }
       const last = (currentUser as { usernameChangedAt?: string }).usernameChangedAt;

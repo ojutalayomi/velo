@@ -20,6 +20,32 @@ const MAX_USERNAME = 50;
 const MAX_PASSWORD = 256;
 const MAX_PICTURE = 1024;
 
+// Profile pictures at sign-up are only ever ones the app uploaded itself (the page uploads first).
+const PROFILE_PICTURE_HOST = /^profile-display-images\.s3([.-][a-z0-9-]+)*\.amazonaws\.com$/;
+
+/** "" (no picture) or an https link into our profile-picture bucket. */
+export function isAllowedProfilePicture(value: string): boolean {
+  if (value === "") return true;
+  // Looked at before parsing: `new URL` quietly resolves "/a/../b" and decodes nothing, so the
+  // dangerous spellings are only visible in the raw text.
+  if (/\s|\\|%2e|%2f|%5c|(^|\/)\.{1,2}(\/|$)/i.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      PROFILE_PICTURE_HOST.test(url.hostname) &&
+      !url.username &&
+      !url.password &&
+      !url.port &&
+      !url.search &&
+      !url.hash &&
+      url.pathname.length > 1
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function parseSignupBody(body: unknown): SignupInput | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const { firstname, lastname, email, username, password, displayPicture } = body as Record<string, unknown>;

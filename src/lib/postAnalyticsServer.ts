@@ -109,10 +109,12 @@ export async function consumePostAnalyticsRate(
 
 export async function canReadAnalyticsPost(
   db: MongoDBClient,
-  post: { Visibility?: unknown; UserId?: unknown },
+  post: { Visibility?: unknown; UserId?: unknown; scheduledFor?: unknown },
   userId?: string
 ): Promise<boolean> {
-  if (!["everyone", "friends", "none"].includes(post.Visibility as string)) return false;
+  if (!["everyone", "friends", "none", "me"].includes(post.Visibility as string)) return false;
+  // A post waiting for its publish time exists for its author alone.
+  if (post.scheduledFor && !(userId && post.UserId === userId)) return false;
   if (post.Visibility === "everyone") return true;
   if (!userId || typeof post.UserId !== "string" || !post.UserId) return false;
   if (post.UserId === userId) return true;

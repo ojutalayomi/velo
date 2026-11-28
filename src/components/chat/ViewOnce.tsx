@@ -4,6 +4,7 @@ import { Loader, Mic, Play } from "lucide-react";
 import { useState } from "react";
 
 import { useSocket } from "@/app/providers/SocketProvider";
+import { AudioPlayer } from "@/components/audio/AudioPlayer";
 import {
   FullscreenSheet,
   FullscreenSheetContent,
@@ -182,14 +183,15 @@ export function ViewOnceViewer({
             className="max-h-full max-w-full"
           />
         ) : messageType === "VoiceNote" ? (
-          <audio
-            src={url}
-            controls
+          // The same player as everywhere else, but it never saves a copy and has nothing to download.
+          <AudioPlayer
+            variant="voice"
+            url={url}
+            cache={false}
             autoPlay
-            controlsList="nodownload noremoteplayback"
             onContextMenu={block}
             onError={() => setFailed(true)}
-            className="w-[min(90vw,24rem)]"
+            className="w-[min(90vw,24rem)] rounded-xl bg-white/10 px-3 text-white"
           />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element

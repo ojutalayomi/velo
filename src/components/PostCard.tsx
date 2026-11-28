@@ -1,4 +1,5 @@
 "use client";
+import { PostGif } from "@/components/post/PostGif";
 import { PollCard } from "@/components/PollCard";
 import {
   Bookmark,
@@ -692,6 +693,8 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
             className="mt-3 rounded-xl border border-border/70 p-3"
           />
         )}
+
+        {data.Gif && showMedia && <PostGif gif={data.Gif} className="mt-3" />}
 
         {(data.Image?.length ?? 0) > 0 && showMedia && (
           <ThreadsSlide postData={data} className="mt-3 max-w-md" isLink />

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 // Adjust these import paths to match your project
 import { fetchCommentsPage } from "@/lib/getStatus";
+import { replyPolicy } from "@/lib/postVisibility";
 import { ClientPostSchema } from "@/lib/types/type";
 
 import { renderTextWithLinks } from "./RenderTextWithLinks";
@@ -181,7 +182,10 @@ export default function CommentsDrawer({
 
   if (!post) return null;
 
-  const commentsDisabled = post.WhoCanComment === "none";
+  // The server decides; this only avoids showing a box that would be refused.
+  const policy = replyPolicy(post);
+  const isAuthor = !!userdata._id && String(post.UserId) === String(userdata._id);
+  const commentsDisabled = policy === "none" && !isAuthor;
 
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Comments">
@@ -260,7 +264,7 @@ export default function CommentsDrawer({
         )}
           {commentsDisabled ? (
             <p className="px-4 py-10 text-center text-sm text-gray-500">
-              Comments are turned off for this post.
+              {post.Visibility === "me" ? "Only the author can see and reply to this post." : "Comments are turned off for this post."}
             </p>
           ) : (
             <>

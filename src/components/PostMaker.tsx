@@ -1,6 +1,13 @@
 /* eslint-disable react/jsx-handler-names */
 /* eslint-disable @next/next/no-img-element */
 import { LocationPicker } from "@/components/LocationPicker";
+import { ExpressionPicker, type ExpressionPick } from "@/components/chat/ExpressionPicker";
+import { GifMessage } from "@/components/chat/GifMessage";
+import { klipyEnabled, reportKlipyShare } from "@/lib/klipy";
+import { LocalAudioPreview } from "@/components/audio/LocalAudioPreview";
+import { ScheduledPostsDialog, ScheduledTrigger } from "@/components/post/ScheduledPostsDialog";
+import { SchedulePostDialog } from "@/components/post/SchedulePostDialog";
+import { formatScheduled } from "@/lib/scheduleInput";
 import { PollCreator } from "@/components/PollCreator";
 import type { PollData } from "@/lib/polls";
 import { TextAreaBox } from "@ojutalayomi/react-textarea-enhanced";
@@ -8,9 +15,12 @@ import {
   X,
   Paintbrush,
   CircleAlert,
-  Images,
-  ChartBarDecreasing,
+  ImagePlus,
+  AudioLines,
+  Sticker,
+  ChartBar,
   Smile,
+  CalendarClock,
   Clock4,
   MapPin,
   Loader2,
@@ -59,7 +69,14 @@ import { Skeleton } from "./ui/skeleton";
 import { usePostDrafts } from "@/hooks/usePostDrafts";
 import { PostDraftsDialog, DraftsTrigger } from "@/components/PostDraftsDialog";
 import { draftChanged, isDraftEmpty, type PostDraft } from "@/lib/postDrafts";
+import { normalizeVisibility, resolveAudience, type PostVisibility } from "@/lib/postVisibility";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+
+const VISIBILITY_NOTE: Record<PostVisibility, string> = {
+  everyone: "Everyone can see and reply",
+  friends: "Only friends (people you follow who follow you back) can see and reply",
+  me: "Only you can see this post",
+};
 
 interface PostMakerClientProps {
   children?: ReactNode;
@@ -86,7 +103,7 @@ function PostMakerClient({
   const { userdata } = useUser();
   const socket = useSocket();
   const { files, clearFiles, setFiles } = useGlobalFileStorage();
-  const [visibility, setVisibility] = useState("everyone");
+  const [visibility, setVisibility] = useState<PostVisibility>("everyone");
   // const [errors, setErrors] = useState([""]);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
@@ -100,41 +117,70 @@ function PostMakerClient({
   const [pollDialogOpen, setPollDialogOpen] = useState(false);
   const [location, setLocation] = useState<PostLocation | null>(null);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
+  const [gif, setGif] = useState<ExpressionPick | null>(null);
+  const [scheduledFor, setScheduledFor] = useState<string | null>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduledListOpen, setScheduledListOpen] = useState(false);
   const textLimit = userdata.verified ? 10000 : 1000; // 10000 for verified users, 1000 for others
-  const isButtonDisabled = text.length > textLimit || (!files.length && !text.length && !poll);
+  const isButtonDisabled = text.length > textLimit || (!files.length && !text.length && !poll && !gif);
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
 
+  // A GIF or sticker stands alone: it can't share a post with photos, video, audio or a poll.
   const buttons = [
     {
       id: "media",
-      icon: Images,
-      label: "Add Images or Videos",
-      action: () => null,
-      disable: false
+      icon: ImagePlus,
+      label: "Add photos or videos",
+      action: () => document.getElementById("mediaInput")?.click(),
+      disable: !!gif,
     },
+    {
+      id: "audio",
+      icon: AudioLines,
+      label: "Add audio",
+      action: () => document.getElementById("audioInput")?.click(),
+      disable: !!gif,
+    },
+    {
+      id: "gif",
+      icon: Sticker,
+      label: "Add a GIF or sticker",
+      action: () => {},
+      disable: !klipyEnabled(),
+    },
+    { id: "emoji", icon: Smile, label: "Add emoji", action: () => {}, disable: false },
     {
       id: "poll",
-      icon: ChartBarDecreasing,
-      label: "Add Poll",
+      icon: ChartBar,
+      label: "Add poll",
       action: () => setPollDialogOpen(true),
-      disable: type !== "post"
+      disable: type !== "post" || !!gif,
     },
-    { id: "emoji", icon: Smile, label: "Add Emoji", action: () => {} },
     {
       id: "schedule",
-      icon: Clock4,
-      label: "Schedule Post",
-      action: () => console.log("Schedule Post"),
-      disable: true
+      icon: CalendarClock,
+      label: "Schedule post",
+      action: () => setScheduleOpen(true),
+      disable: type !== "post",
     },
     {
       id: "location",
       icon: MapPin,
-      label: "Add Location",
+      label: "Add location",
       action: () => setLocationDialogOpen(true),
-      disable: type === "comment"
+      disable: type === "comment",
     },
   ];
+
+  const pickGif = (pick: ExpressionPick) => {
+    if (files.length > 0 || poll) {
+      toast.warning("Warning", {
+        description: "A GIF or sticker can't be combined with photos, videos, audio or a poll.",
+      });
+      return;
+    }
+    setGif(pick);
+  };
 
   const handleImageClick = (file: File) => {
     setFullscreenImage(URL.createObjectURL(file));
@@ -149,6 +195,12 @@ function PostMakerClient({
 
     const mediaFiles = e.target.files;
     if (!mediaFiles) return;
+
+    if (gif) {
+      toast.warning("Warning", { description: "Remove the GIF or sticker to add photos, videos or audio." });
+      e.target.value = "";
+      return;
+    }
 
     const newFiles = Array.from(mediaFiles);
     const validationErrors: string[] = [];
@@ -237,7 +289,7 @@ function PostMakerClient({
     flushDraft(); // keep what is currently being written
     setDraftId(draft.id);
     setText(draft.text);
-    setVisibility(draft.visibility);
+    setVisibility(normalizeVisibility(draft.visibility));
     setPoll(draft.poll);
     setLocation(draft.location);
     setDraftsOpen(false);
@@ -255,9 +307,26 @@ function PostMakerClient({
 
   const handlePost = async () => {
     if (!socket) return;
+    if (scheduledFor && poll?.expiresAt && new Date(poll.expiresAt).getTime() <= new Date(scheduledFor).getTime()) {
+      toast.error("The poll closes before the post is published.");
+      return;
+    }
     setIsPosting(true);
 
     try {
+      // Replies take the audience of the post they answer; the server decides, this is only the default.
+      const audience = resolveAudience({ Visibility: type === "comment" ? "everyone" : visibility });
+      const gifPayload = gif
+        ? {
+            provider: "klipy" as const,
+            kind: gif.kind,
+            slug: gif.item.slug,
+            url: gif.item.url,
+            title: gif.item.title,
+            width: gif.item.width,
+            height: gif.item.height,
+          }
+        : undefined;
       let media: string[] = [];
       if (files.length > 0) {
         media = await Promise.all(
@@ -303,11 +372,11 @@ function PostMakerClient({
       if (type === "quote") {
         if (!post) return;
         const quote: Partial<ClientPostSchema> = {
-          Visibility: visibility as ClientPostSchema["Visibility"],
+          ...audience,
           Caption: text,
           Image: media,
           Code: "",
-          WhoCanComment: visibility as ClientPostSchema["WhoCanComment"],
+          ...(gifPayload ? { Gif: gifPayload } : {}),
           OriginalPostId: post.PostID,
         };
 
@@ -325,7 +394,7 @@ function PostMakerClient({
           NameOfPoster: "",
           Verified: false,
           TimeOfPost: new Date().toISOString(),
-          Visibility: visibility as ClientPostSchema["WhoCanComment"],
+          Visibility: audience.Visibility,
           Caption: text,
           Image: media,
           IsFollowing: false,
@@ -338,12 +407,14 @@ function PostMakerClient({
           Username: "",
           PostID: "",
           Code: "",
-          WhoCanComment: visibility as ClientPostSchema["WhoCanComment"],
+          WhoCanComment: audience.WhoCanComment,
           Shared: false,
           Type: type,
           ParentId: post ? post.PostID : "",
           ...(poll ? { Poll: poll } : {}),
           ...(location ? { Location: location } : {}),
+          ...(scheduledFor && type === "post" ? { scheduledFor } : {}),
+          ...(gifPayload ? { Gif: gifPayload } : {}),
         };
         socket.emit("post", Post);
       }
@@ -354,6 +425,10 @@ function PostMakerClient({
       setText("");
       setPoll(null);
       setLocation(null);
+      setScheduledFor(null);
+      // KLIPY asks to be told when one of its GIFs is shared.
+      if (gif) reportKlipyShare(gif.kind, gif.item.slug, gif.customerId, gif.query);
+      setGif(null);
       onPosted?.(type);
     } catch (error: any) {
       console.log(error);
@@ -394,7 +469,10 @@ function PostMakerClient({
               <DialogClose className="transform rounded-full p-2 transition-all duration-200 hover:scale-110 hover:bg-gray-800 dark:text-white">
                 <X size={16} />
               </DialogClose>
-              <DraftsTrigger count={drafts.length} onClick={() => setDraftsOpen(true)} />
+              <span className="flex items-center gap-1">
+                {type === "post" && <ScheduledTrigger onClick={() => setScheduledListOpen(true)} />}
+                <DraftsTrigger count={drafts.length} onClick={() => setDraftsOpen(true)} />
+              </span>
             </span>
           </DialogDescription>
         </DialogHeader>
@@ -421,26 +499,37 @@ function PostMakerClient({
                 <Skeleton className="size-full object-cover" />
               )}
             </div>
-            <Select
-              onValueChange={(v) => v && setVisibility(v)}
-              value={visibility}
-              items={{ everyone: "Everyone", none: "None", friends: "Friends" }}
-            >
-              <SelectTrigger className="h-8 max-w-[120px] rounded-2xl">
-                <SelectValue placeholder="Everyone" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="everyone">Everyone</SelectItem>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="friends">Friends</SelectItem>
-              </SelectContent>
-            </Select>
+            {type !== "comment" && (
+              <Select
+                onValueChange={(v) => v && setVisibility(normalizeVisibility(v))}
+                value={visibility}
+                items={{ everyone: "Everyone", friends: "Friends", me: "Only me" }}
+              >
+                <SelectTrigger aria-label="Who can see this post" className="h-8 max-w-[140px] rounded-2xl">
+                  <SelectValue placeholder="Everyone" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="everyone">Everyone</SelectItem>
+                  <SelectItem value="friends">Friends</SelectItem>
+                  <SelectItem value="me">Only me</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           <Input
             accept=".jpg, .jpeg, .png, .gif, .mp4, .mov, .webm, .mp3, .wav, .ogg"
             id="mediaInput"
             ref={imageInputRef}
+            type="file"
+            multiple
+            onChange={handleFiles}
+            className="hidden"
+          />
+
+          <Input
+            accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac"
+            id="audioInput"
             type="file"
             multiple
             onChange={handleFiles}
@@ -504,6 +593,19 @@ function PostMakerClient({
               </p>
             </div>
           )}
+          {gif && (
+            <div className="relative mt-2 inline-block">
+              <GifMessage item={gif.item} sticker={gif.kind === "stickers"} />
+              <button
+                type="button"
+                aria-label="Remove GIF or sticker"
+                onClick={() => setGif(null)}
+                className="absolute right-1 top-1 rounded-full bg-black/55 p-1 text-white hover:bg-black/70"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
           {location && (
             <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand/10 py-1 pl-2 pr-1 text-sm text-brand">
               <MapPin size={14} />
@@ -518,8 +620,29 @@ function PostMakerClient({
               </button>
             </div>
           )}
+          {scheduledFor && (
+            <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand/10 py-1 pl-2 pr-1 text-sm text-brand">
+              <Clock4 size={14} />
+              <span>Goes live {formatScheduled(scheduledFor)}</span>
+              <button
+                type="button"
+                aria-label="Remove schedule"
+                onClick={() => setScheduledFor(null)}
+                className="rounded-full p-0.5 hover:bg-brand/20"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+          <SchedulePostDialog
+            open={scheduleOpen}
+            onOpenChange={setScheduleOpen}
+            value={scheduledFor}
+            onSave={(iso) => setScheduledFor(iso)}
+          />
+          <ScheduledPostsDialog open={scheduledListOpen} onOpenChange={setScheduledListOpen} />
           <LocationPicker
-            key={locationDialogOpen ? "open" : "closed"}
+            key={locationDialogOpen ? "location-open" : "location-closed"}
             open={locationDialogOpen}
             onOpenChange={setLocationDialogOpen}
             onSelect={setLocation}
@@ -539,7 +662,7 @@ function PostMakerClient({
             }}
           />
           <PollCreator
-            key={pollDialogOpen ? "open" : "closed"}
+            key={pollDialogOpen ? "poll-open" : "poll-closed"}
             open={pollDialogOpen}
             onOpenChange={setPollDialogOpen}
             onCreate={setPoll}
@@ -551,7 +674,7 @@ function PostMakerClient({
             <div className="overflow-x-auto">
               <div className="status flex w-fit items-center justify-center gap-4 p-2">
                 {files.map((file, index) => (
-                  <div key={index} className="group relative w-52">
+                  <div key={index} className={`group relative ${file.type.startsWith("audio/") ? "w-72" : "w-52"}`}>
                     {file.type.startsWith("image/") ? (
                       <>
                         <img
@@ -572,6 +695,8 @@ function PostMakerClient({
                         className="h-40 w-full rounded-lg object-cover"
                         controls
                       />
+                    ) : file.type.startsWith("audio/") ? (
+                      <LocalAudioPreview file={file} />
                     ) : null}
                     <button
                       onClick={() => {
@@ -593,11 +718,13 @@ function PostMakerClient({
         </div>
 
         <div className="sticky bottom-0 space-y-2">
-          {/* Everyone Can Reply */}
-          <div className="flex items-center space-x-2 bg-white text-brand dark:bg-zinc-900">
-            <CircleAlert size={16} />
-            <span>{visibility[0].toUpperCase() + visibility.slice(1)} can reply</span>
-          </div>
+          {/* Who sees and replies */}
+          {type !== "comment" && (
+            <div className="flex items-center space-x-2 bg-white text-brand dark:bg-zinc-900">
+              <CircleAlert size={16} />
+              <span>{VISIBILITY_NOTE[visibility]}</span>
+            </div>
+          )}
 
           {/* Character Counter */}
           <div
@@ -617,7 +744,19 @@ function PostMakerClient({
                   {buttons.map((button, index) => (
                     <Tooltip key={button.label + index}>
                       <TooltipTrigger asChild>
-                        {button.id === "emoji" ? (
+                        {button.id === "gif" && !button.disable ? (
+                          <span className="inline-flex">
+                            <ExpressionPicker
+                              only="gif"
+                              userId={String(userdata._id)}
+                              triggerClassName="text-brand hover:bg-brand/90 group p-2 rounded-full transition-all duration-200"
+                              onEmoji={() => {}}
+                              onGif={pickGif}
+                            >
+                              <button.icon size={16} className="group-hover:text-white" />
+                            </ExpressionPicker>
+                          </span>
+                        ) : button.id === "emoji" ? (
                           <EmojiPicker
                             triggerClassName="text-brand hover:bg-brand/90 group p-2 rounded-full transition-all duration-200"
                             onChange={(emoji: string) => setText((prev) => prev + emoji)}
@@ -626,7 +765,8 @@ function PostMakerClient({
                           </EmojiPicker>
                         ) : (
                           <button
-                            onClick={button.id === "media" ? () => imageInputRef?.current?.click() : button.action}
+                            onClick={button.action}
+                            aria-label={button.label}
                             disabled={button.disable}
                             className={`group rounded-full p-2 transition-all duration-200 ${button.disable ? "pointer-events-none text-brand/15" : " text-brand"} hover:bg-brand/90`}
                           >
@@ -646,7 +786,7 @@ function PostMakerClient({
                   onClick={handlePost}
                   className="my-2 w-full transform rounded-full bg-brand px-6 py-2 font-bold text-white transition-all duration-200 hover:scale-105 hover:bg-brand/60 tablets:my-0 tablets:w-auto"
                 >
-                  {isPosting ? "Sending..." : (type === "post" ? "Post" : type === "comment" ? "Reply" : "Repost")}
+                  {isPosting ? "Sending..." : scheduledFor && type === "post" ? "Schedule" : type === "post" ? "Post" : type === "comment" ? "Reply" : "Repost"}
                   {isPosting && <Loader2 className="ml-2 animate-spin" size={16} />}
                 </Button>
               </div>

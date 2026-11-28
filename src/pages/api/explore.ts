@@ -8,6 +8,7 @@ import { buildRankingStages } from "@/lib/feedRanking";
 import { IMAGE_URL_PATTERN } from "@/lib/mediaType";
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient } from "@/lib/mongodb";
+import { readablePostsFilter } from "@/lib/postAudience";
 import type { Payload, PostSchema } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -31,7 +32,14 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     }
 
     const hiddenIds = payload?._id ? await getHiddenAuthorIds(db, payload._id) : [];
-    const { posts, hasMore } = await fetchExplorePosts(db, skip, pageLimit, filter, hiddenIds);
+    const { posts, hasMore } = await fetchExplorePosts(
+      db,
+      skip,
+      pageLimit,
+      filter,
+      hiddenIds,
+      await readablePostsFilter(db, payload?._id)
+    );
 
     if (payload?._id) {
       await addInteractionFlags(db, posts as any, payload._id);
@@ -61,7 +69,8 @@ async function fetchExplorePosts(
   skip: number,
   limit: number,
   filter: ExploreFilter,
-  hiddenIds: string[]
+  hiddenIds: string[],
+  readable: Record<string, unknown>
 ) {
   const fetchLimit = limit + 1;
 
@@ -70,6 +79,7 @@ async function fetchExplorePosts(
     "Image.0": { $exists: true },
     hidden: { $ne: true },
     ...excludeAuthors(hiddenIds),
+    ...readable,
   };
   if (filter === "photos") {
     match["Image.0"] = { $exists: true, $regex: IMAGE_URL_PATTERN, $options: "i" };

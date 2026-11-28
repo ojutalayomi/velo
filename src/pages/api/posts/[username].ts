@@ -5,6 +5,7 @@ import { withAuthors } from "@/lib/postAuthors";
 import { pagingMeta, DEFAULT_POST_LIMIT, MAX_API_LIMIT, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { readablePostsFilter } from "@/lib/postAudience";
 import type { Payload, PostSchema } from "@/lib/types/type";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -62,7 +63,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           pipeline: [{ $match: { UserId: userIdStr } }],
         },
       },
-      { $match: { hidden: { $ne: true } } }, // hidden by an admin
+      // Not hidden by an admin, published, and visible to this viewer (scheduled posts have their own list).
+      { $match: { hidden: { $ne: true }, ...(await readablePostsFilter(db, payload?._id)) } },
       { $sort: { TimeOfPost: -1 } },
       { $skip: skip },
       { $limit: fetchLimit },

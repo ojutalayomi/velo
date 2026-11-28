@@ -51,6 +51,7 @@ export function buildTrendsPipeline(now: Date): Document[] {
     {
       $match: {
         Visibility: "everyone",
+        scheduledFor: { $exists: false },
         Type: "post",
         TimeOfPost: { $gte: start.toISOString(), $lte: now.toISOString() },
         UserId: { $type: "string" },

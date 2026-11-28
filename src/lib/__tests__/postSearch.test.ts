@@ -50,6 +50,7 @@ describe("public-only caption queries", () => {
       const match = {
         $match: {
           Visibility: "everyone",
+          scheduledFor: { $exists: false }, // unpublished posts are never searchable
           hidden: { $ne: true }, // posts an admin hid are never searchable
           Caption: {
             $regex: buildCaptionRegex(kind, "velo"),

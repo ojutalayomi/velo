@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { addInteractionFlags } from "@/lib/apiUtils";
+import { canViewerReadThread } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import { MAX_API_LIMIT, pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
@@ -67,7 +68,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const db = await new MongoDBClient().init();
     const target = await searchPostFromMultipleCollections(db, id);
 
-    if (!target) {
+    if (!target || !(await canViewerReadThread(db, target, payload?._id))) {
       return res.status(404).json({ message: "Post not found" });
     }
 

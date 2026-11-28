@@ -7,6 +7,7 @@ import { buildRankingStages } from "@/lib/feedRanking";
 import { getFollowedIds } from "@/lib/followedIds";
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient } from "@/lib/mongodb";
+import { readablePostsFilter } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import type { Payload, PostSchema } from "@/lib/types/type";
 
@@ -33,10 +34,13 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     const hiddenIds = user ? await getHiddenAuthorIds(db, user._id.toString()) : [];
 
+    const readable = await readablePostsFilter(db, user?._id.toString());
+
     const { posts: pagePosts, hasMore } = await fetchPostsPage(db, skip, pageLimit, {
       ranked: !latest,
       followedIds,
       hiddenIds,
+      readable,
     });
 
     if (user) {
@@ -57,7 +61,7 @@ async function fetchPostsPage(
   db: MongoDBClient,
   skip: number,
   limit: number,
-  opts: { ranked: boolean; followedIds: string[]; hiddenIds: string[] }
+  opts: { ranked: boolean; followedIds: string[]; hiddenIds: string[]; readable: Record<string, unknown> }
 ) {
   const fetchLimit = limit + 1;
 
@@ -68,7 +72,8 @@ async function fetchPostsPage(
         pipeline: [],
       },
     },
-    { $match: { hidden: { $ne: true }, ...excludeAuthors(opts.hiddenIds) } }, // hidden by an admin, blocked or muted
+    // Not hidden by an admin, not blocked or muted, published, and visible to this viewer.
+    { $match: { hidden: { $ne: true }, ...excludeAuthors(opts.hiddenIds), ...opts.readable } },
     ...(opts.ranked
       ? buildRankingStages("forYou", { followedIds: opts.followedIds })
       : [{ $sort: { TimeOfPost: -1 } }]),

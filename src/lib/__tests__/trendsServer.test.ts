@@ -35,6 +35,7 @@ describe("trends aggregation invariants", () => {
     expect(buildTrendsPipeline(now)[0]).toEqual({
       $match: {
         Visibility: "everyone",
+        scheduledFor: { $exists: false },
         Type: "post",
         UserId: { $type: "string" },
         TimeOfPost: { $gte: "2026-11-01T12:00:00.000Z", $lte: now.toISOString() },

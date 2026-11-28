@@ -34,21 +34,24 @@ export function ExpressionPicker({
   onEmoji,
   onGif,
   triggerClassName,
+  only,
   children,
 }: {
   userId: string;
   onEmoji: (emoji: string) => void;
   onGif?: (pick: ExpressionPick) => void;
   triggerClassName?: string;
+  /** "gif": just the GIF and sticker tabs (no emoji), for a button of its own. */
+  only?: "gif";
   children?: React.ReactNode;
 }) {
   const { theme } = useTheme();
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<Tab>("emoji");
+  const [tab, setTab] = useState<Tab>(only === "gif" ? "gifs" : "emoji");
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: "emoji", label: "Emoji" },
+    ...(only === "gif" ? [] : [{ id: "emoji" as Tab, label: "Emoji" }]),
     ...(onGif
       ? ([
           { id: "gifs", label: "GIFs" },
@@ -56,7 +59,7 @@ export function ExpressionPicker({
         ] as { id: Tab; label: string }[])
       : []),
   ];
-  const active: Tab = tabs.some((t) => t.id === tab) ? tab : "emoji";
+  const active: Tab = tabs.some((t) => t.id === tab) ? tab : (tabs[0]?.id ?? "emoji");
 
   const body = (
     <div className="flex h-[min(70vh,420px)] w-full flex-col gap-2 p-2 sm:w-[350px]">

@@ -1,4 +1,5 @@
 import { addInteractionFlags } from "@/lib/apiUtils";
+import { canViewerReadPostId } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import { pagingMeta, DEFAULT_COMMENT_LIMIT, MAX_API_LIMIT, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
@@ -34,6 +35,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const collection = db.users();
     const commentsCollection = db.postsComments();
     const fetchLimit = pageLimit + 1;
+
+    // The replies of a post you can't read are not yours to read either.
+    if (!(await canViewerReadPostId(db, postId, payload?._id))) {
+      return res.status(404).json({ error: "Post not found" });
+    }
 
     const docs = await commentsCollection
       .find({ ParentId: postId })

@@ -13,6 +13,7 @@ import {
   CarouselPrevious,
   type CarouselApi,
 } from "@/components/ui/carousel";
+import { AudioPlayer, audioNameFromUrl, isAudioUrl } from "@/components/audio/AudioPlayer";
 import { ClientPostSchema } from "@/lib/types/type";
 import { cn } from "@/lib/utils";
 
@@ -210,6 +211,19 @@ function MediaFrame({
   const link = `/${postData.Username}/posts/${postData.PostID}/photo/${index}`;
   const [ratio, setRatio] = useState<number | undefined>(undefined);
   const { isTap, pointerProps } = useTapGuard();
+
+  // Audio is a player, not a picture: it keeps its own height and never starts a swipe or a link.
+  if (isAudioUrl(media)) {
+    return (
+      <div
+        className="w-full px-1 py-1"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <AudioPlayer variant="post" url={src} name={audioNameFromUrl(media)} />
+      </div>
+    );
+  }
 
   const image = (
     <Image

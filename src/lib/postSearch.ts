@@ -45,6 +45,7 @@ export async function fetchPostsByCaptionMatch(
   const publicMatch = {
     $match: {
       Visibility: "everyone",
+      scheduledFor: { $exists: false },
       hidden: { $ne: true },
       Caption: { $regex: pattern, $options: "i" },
       ...excludeAuthors(opts.excludeAuthorIds ?? []),

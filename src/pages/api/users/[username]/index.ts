@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { readablePostsFilter } from "@/lib/postAudience";
 import { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -55,9 +56,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       // comments or plain reposts, and not ones an admin hid. Counted here so the profile
       // doesn't have to guess it from however many posts happen to be loaded.
       const authorId = user._id.toString();
+      const readable = await readablePostsFilter(db, payload?._id);
       const [ownPosts, quotePosts] = await Promise.all([
-        db.posts().countDocuments({ UserId: authorId, Type: "post", hidden: { $ne: true } }),
-        db.postsShares().countDocuments({ UserId: authorId, Type: "quote", hidden: { $ne: true } }),
+        db.posts().countDocuments({ UserId: authorId, Type: "post", hidden: { $ne: true }, ...readable }),
+        db.postsShares().countDocuments({ UserId: authorId, Type: "quote", hidden: { $ne: true }, ...readable }),
       ]);
       const postCount = ownPosts + quotePosts;
 

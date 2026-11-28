@@ -559,7 +559,8 @@ export interface PostSchema {
   _id: string;
   UserId: string;
   TimeOfPost: string;
-  Visibility: "everyone" | "friends" | "none";
+  /** "none" only appears on posts saved before "me" existed: public, with replies off. */
+  Visibility: "everyone" | "friends" | "me" | "none";
   Caption: string;
   Image: string[];
   IsFollowing: boolean;
@@ -579,6 +580,20 @@ export interface PostSchema {
   OriginalPostId?: string;
   Poll?: PollData;
   Location?: PostLocation;
+  /** Set while the post waits for its publish time (author's list only). */
+  scheduledFor?: string;
+  /** A GIF or sticker picked from KLIPY. It stays a link to KLIPY (its terms forbid copies). */
+  Gif?: PostGif;
+}
+
+export interface PostGif {
+  provider: "klipy";
+  kind: "gifs" | "stickers";
+  slug: string;
+  url: string;
+  title?: string;
+  width?: number;
+  height?: number;
 }
 
 /** The author's profile as posts show it, read from their account. */

@@ -6,6 +6,7 @@ import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { buildRankingStages } from "@/lib/feedRanking";
 import { getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient, FollowersSchema } from "@/lib/mongodb";
+import { readablePostsFilter } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import type { Payload, PostSchema } from "@/lib/types/type";
 
@@ -47,12 +48,15 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       .map((d: FollowersSchema) => d.followedId)
       .filter((id) => !hiddenIds.includes(id));
 
+    const readable = await readablePostsFilter(db, payload._id);
+
     const { posts, hasMore } = await fetchFollowingPostsPage(
       db,
       followedIds,
       skip,
       pageLimit,
-      req.query.sort !== "latest"
+      req.query.sort !== "latest",
+      readable
     );
 
     const user = await db.users().findOne({ _id: new ObjectId(payload._id) });
@@ -75,7 +79,8 @@ async function fetchFollowingPostsPage(
   followedIds: string[],
   skip: number,
   limit: number,
-  ranked: boolean
+  ranked: boolean,
+  readable: Record<string, unknown>
 ) {
   const fetchLimit = limit + 1;
 
@@ -86,7 +91,7 @@ async function fetchFollowingPostsPage(
         pipeline: [],
       },
     },
-    { $match: { UserId: { $in: followedIds }, hidden: { $ne: true } } },
+    { $match: { UserId: { $in: followedIds }, hidden: { $ne: true }, ...readable } },
     ...(ranked ? buildRankingStages("following") : [{ $sort: { TimeOfPost: -1 } }]),
     { $skip: skip },
     { $limit: fetchLimit },

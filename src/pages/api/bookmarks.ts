@@ -8,6 +8,7 @@ import { withAuthors } from "@/lib/postAuthors";
 import { ensurePostBookmarkIndexes } from "@/lib/bookmarkIndexes";
 import { sanitizeMongoTextSearch } from "@/lib/bookmarkSearch";
 import { MongoDBClient } from "@/lib/mongodb";
+import { readablePostsFilter } from "@/lib/postAudience";
 import type { Payload, PostSchema } from "@/lib/types/type";
 
 const DEFAULT_LIMIT = 20;
@@ -100,7 +101,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
           },
         },
       },
-      { $match: { post: { $ne: null } } },
+      // A bookmarked post stays hidden if it is (or becomes) restricted for this person.
+      { $match: { post: { $ne: null }, ...(await readablePostsFilter(db, userId, "post")) } },
       { $sort: { _id: -1 } },
       { $limit: limit + 1 },
       {

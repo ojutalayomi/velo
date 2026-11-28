@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { canViewerReadThread } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import { Payload } from "@/lib/types/type";
 
@@ -23,7 +24,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       const post = await searchPostFromMultipleCollections(db, `${id}`);
       // console.log(post);
 
-      if (post) {
+      // A post the viewer may not read is reported exactly like one that doesn't exist.
+      if (post && (await canViewerReadThread(db, post, payload?._id))) {
         const user = payload ? await db.users().findOne({ _id: new ObjectId(payload._id) }) : null;
 
         if (user) {

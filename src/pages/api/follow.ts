@@ -2,9 +2,12 @@ import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
-import { FollowersSchema, MongoDBClient } from "@/lib/mongodb";
+import { validateFollowRequest } from "@/lib/followRules";
+import { MongoDBClient } from "@/lib/mongodb";
 import { emitViaSocketServer } from "@/lib/socket";
 import { Payload } from "@/lib/types/type";
+
+const projection = { _id: 1, username: 1, profilePicture: 1, followers: 1, following: 1 };
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
@@ -17,76 +20,79 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   try {
     // Authentication
     const cookie = decodeURIComponent(req.cookies.velo_12 || "").replace(/"/g, "");
-    const payload = (await verifyToken(cookie)) as unknown as Payload;
-    if (!payload) {
+    const payload = cookie
+      ? ((await verifyToken(cookie).catch(() => null)) as unknown as Payload | null)
+      : null;
+    if (!payload?._id) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    // Request validation
-    const requestBody = req.body as FollowersSchema;
-    const { followerId, followedId, time } = requestBody;
-    follow = requestBody.follow;
-    if (!followerId || !followedId || typeof follow !== "boolean") {
-      return res.status(400).json({ message: "Missing required fields" });
+    // Request validation and authorization: real ids, the caller is the follower, not yourself.
+    const request = validateFollowRequest(req.body, String(payload._id));
+    if (!request.ok) {
+      return res.status(request.status).json({ message: request.error });
     }
-
-    // Authorization - ensure the authenticated user matches the followerId
-    if (payload._id !== followerId) {
-      return res.status(403).json({ message: "Forbidden" });
-    }
+    const { followerId, followedId } = request;
+    follow = request.follow;
+    // The server's clock decides when it happened; a client-supplied time is never stored.
+    const time = new Date().toISOString();
 
     const db = await new MongoDBClient().init();
     const followers = db.followers();
+    const users = db.users();
 
-    // Check existing follow status
-    const isFollowing = await followers.findOne({
-      followerId,
-      followedId,
-    });
-
-    const projection = { _id: 1, username: 1, profilePicture: 1, followers: 1, following: 1 };
-    const followerDetails = await db
-      .users()
-      .findOne({ _id: new ObjectId(followerId) }, { projection });
+    const followerDetails = await users.findOne({ _id: new ObjectId(followerId) }, { projection });
 
     if (follow) {
-      // Idempotent follow: if already following, return success with current state
-      if (isFollowing) {
-        const followedDetails = await db
-          .users()
-          .findOne({ _id: new ObjectId(followedId) }, { projection });
-        if (followedDetails) {
-          followedDetails.isFollowing = true;
-        }
+      // Following needs a real account, and nobody may follow across a block in either direction.
+      // One message for both, so it doesn't say who blocked whom.
+      const target = await users.findOne({ _id: new ObjectId(followedId) }, { projection });
+      if (!target) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      const blocked = await db.blockedUsers().findOne(
+        {
+          $or: [
+            { blockerId: followerId, blockedId: followedId },
+            { blockerId: followedId, blockedId: followerId },
+          ],
+        },
+        { projection: { _id: 1 } }
+      );
+      if (blocked) {
+        return res.status(403).json({ message: "You can't follow this account" });
+      }
+
+      // One atomic upsert decides whether this request created the follow, so two simultaneous
+      // taps cannot both bump the counters.
+      const result = await followers.updateOne(
+        { followerId, followedId },
+        { $setOnInsert: { followerId, followedId, time } },
+        { upsert: true }
+      );
+
+      if (!result.upsertedCount) {
+        target.isFollowing = true;
         return res.status(200).json({
           message: "User is already following the target user",
           alreadyFollowing: true,
-          followedDetails,
+          followedDetails: target,
         });
       }
 
-      // Follow operation with atomic upsert to prevent race conditions
-      const followTime = time || new Date().toISOString();
       await Promise.all([
-        followers.updateOne(
-          { followerId, followedId },
-          { $setOnInsert: { followerId, followedId, time: followTime } },
-          { upsert: true }
-        ),
-        db.users().updateOne({ _id: new ObjectId(followedId) }, { $inc: { followers: 1 } }),
-        db.users().updateOne({ _id: new ObjectId(followerId) }, { $inc: { following: 1 } }),
+        users.updateOne({ _id: new ObjectId(followedId) }, { $inc: { followers: 1 } }),
+        users.updateOne({ _id: new ObjectId(followerId) }, { $inc: { following: 1 } }),
       ]);
 
       // Emit follow event
-      const followedDetails = await db
-        .users()
-        .findOne({ _id: new ObjectId(followedId) }, { projection });
-      followedDetails!.isFollowing = true;
+      const followedDetails = await users.findOne({ _id: new ObjectId(followedId) }, { projection });
+      if (followedDetails) followedDetails.isFollowing = true;
       try {
         await emitViaSocketServer(followerId, "follow", {
           followedDetails,
           followerDetails,
-          time: time || new Date().toISOString(),
+          time,
           /** Explicit flag so clients never rely on nested booleans that can drop across the wire */
           following: true,
         });
@@ -97,62 +103,46 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return res.status(200).json({
         message: "User is now following the target user",
       });
-    } else {
-      // Idempotent unfollow: if not following, return success with current state
-      if (!isFollowing) {
-        const followedDetails = await db
-          .users()
-          .findOne({ _id: new ObjectId(followedId) }, { projection });
-        if (followedDetails) {
-          followedDetails.isFollowing = false;
-        }
-        return res.status(200).json({
-          message: "User is not following the target user",
-          notFollowing: true,
-          followedDetails,
-        });
-      }
+    }
 
-      // Unfollow operation
-      const deleteResult = await followers.deleteOne({
-        followerId,
-        followedId,
-      });
+    // Unfollowing is always allowed, even across a block or for an account that is gone.
+    const deleteResult = await followers.deleteOne({ followerId, followedId });
+    const followedDetails = await users.findOne({ _id: new ObjectId(followedId) }, { projection });
+    if (followedDetails) followedDetails.isFollowing = false;
 
-      // Only decrement counters if we actually deleted a follow relationship
-      if (deleteResult.deletedCount > 0) {
-        await Promise.all([
-          db.users().updateOne({ _id: new ObjectId(followedId) }, { $inc: { followers: -1 } }),
-          db.users().updateOne({ _id: new ObjectId(followerId) }, { $inc: { following: -1 } }),
-        ]);
-      }
-
-      // Emit unfollow event
-      const followedDetails = await db
-        .users()
-        .findOne({ _id: new ObjectId(followedId) }, { projection });
-      followedDetails!.isFollowing = false;
-      try {
-        await emitViaSocketServer(followerId, "unfollow", {
-          followedDetails,
-          followerDetails,
-          time: time || new Date().toISOString(),
-          following: false,
-        });
-      } catch (e) {
-        console.error("[api/follow] socket unfollow notify failed:", e);
-      }
-
+    if (!deleteResult.deletedCount) {
       return res.status(200).json({
-        message: "User has now unfollowed the target user",
+        message: "User is not following the target user",
+        notFollowing: true,
+        followedDetails,
       });
     }
+
+    // Counters never go below zero, even if an old drift left them low.
+    await Promise.all([
+      users.updateOne({ _id: new ObjectId(followedId), followers: { $gt: 0 } }, { $inc: { followers: -1 } }),
+      users.updateOne({ _id: new ObjectId(followerId), following: { $gt: 0 } }, { $inc: { following: -1 } }),
+    ]);
+
+    try {
+      await emitViaSocketServer(followerId, "unfollow", {
+        followedDetails,
+        followerDetails,
+        time,
+        following: false,
+      });
+    } catch (e) {
+      console.error("[api/follow] socket unfollow notify failed:", e);
+    }
+
+    return res.status(200).json({
+      message: "User has now unfollowed the target user",
+    });
   } catch (error) {
     console.error("Error:", error);
-    
-    // Handle MongoDB duplicate key error (code 11000)
+
+    // MongoDB duplicate key (11000): a simultaneous request created the same follow first.
     if (error && typeof error === "object" && "code" in error && error.code === 11000) {
-      // This shouldn't happen with our upsert logic, but handle it gracefully
       return res.status(200).json({
         message: follow
           ? "User is already following the target user"
@@ -160,10 +150,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         alreadyProcessed: true,
       });
     }
-    
-    return res.status(500).json({
-      message: "Internal Server Error",
-      error: error instanceof Error ? error.message : "Unknown error",
-    });
+
+    // Never echo the underlying error to the client.
+    return res.status(500).json({ message: "Internal Server Error" });
   }
 }

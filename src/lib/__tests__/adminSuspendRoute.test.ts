@@ -5,6 +5,7 @@ const updateOne = jest.fn();
 const findOne = jest.fn();
 const deleteMany = jest.fn();
 const emit = jest.fn();
+const closeSockets = jest.fn();
 const clearCache = jest.fn();
 
 jest.mock("mongodb", () => ({
@@ -26,7 +27,10 @@ jest.mock("@/lib/mongodb", () => ({
     }
   },
 }));
-jest.mock("@/lib/socket", () => ({ emitViaSocketServer: (...a: unknown[]) => emit(...a) }));
+jest.mock("@/lib/socket", () => ({
+  emitViaSocketServer: (...a: unknown[]) => emit(...a),
+  closeUserSockets: (...a: unknown[]) => closeSockets(...a),
+}));
 jest.mock("@/lib/suspension", () => ({ clearSuspensionCache: (...a: unknown[]) => clearCache(...a) }));
 
 const target = "64b7f0c2a1b2c3d4e5f60718";
@@ -37,7 +41,8 @@ function call(action: string) {
 }
 
 beforeEach(() => {
-  [updateOne, findOne, deleteMany, emit, clearCache].forEach((m) => m.mockReset());
+  [updateOne, findOne, deleteMany, emit, clearCache, closeSockets].forEach((m) => m.mockReset());
+  deleteMany.mockResolvedValue({ deletedCount: 1 });
   findOne.mockResolvedValue({ _id: target, role: "user", username: "bob" });
   jest.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -47,6 +52,7 @@ describe("admin suspend", () => {
     const res = await call("suspend");
     expect(updateOne).toHaveBeenCalledWith(expect.anything(), { $set: { suspended: true } });
     expect(deleteMany).toHaveBeenCalledWith({ userId: target });
+    expect(closeSockets).toHaveBeenCalledWith(target);
     expect(clearCache).toHaveBeenCalledWith(target);
     expect(emit).toHaveBeenCalledWith("admin1", "account:suspended", { userId: target });
     expect(res.status).toHaveBeenCalledWith(200);

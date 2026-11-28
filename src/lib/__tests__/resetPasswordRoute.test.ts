@@ -8,16 +8,20 @@ import { hashSecret, newSecret } from "@/lib/accountTokens";
 import { createFakeUsers } from "./helpers/fakeUsers";
 import { createThrottleDb } from "./helpers/throttleDb";
 
+const deleteMany = jest.fn();
+const closeUserSockets = jest.fn();
 let users: ReturnType<typeof createFakeUsers>;
 let throttleDb: ReturnType<typeof createThrottleDb>;
 
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
     async init() {
-      return { users: () => users.collection, getDb: async () => throttleDb.db };
+      return { users: () => users.collection, tokens: () => ({ deleteMany }), getDb: async () => throttleDb.db };
     }
   },
 }));
+
+jest.mock("@/lib/socket", () => ({ closeUserSockets: (...a: unknown[]) => closeUserSockets(...a) }));
 
 const NEW = "N3w!Passw0rd#2026";
 async function call(payload: unknown, headers: Record<string, string> = {}) {
@@ -36,6 +40,8 @@ beforeEach(() => {
   process.env.JWT_SECRET = "test-secret";
   delete process.env.VERCEL;
   secret = newSecret();
+  deleteMany.mockReset().mockResolvedValue({ deletedCount: 2 });
+  closeUserSockets.mockReset().mockResolvedValue(true);
   throttleDb = createThrottleDb();
   users = createFakeUsers([
     {
@@ -100,4 +106,28 @@ it("allows 20 attempts an hour from one address, then answers 429 without hashin
   expect(blocked.status).toBe(429);
   expect(hash).not.toHaveBeenCalled();
   expect(users.docs[0].password).toBe("old-hash");
+});
+
+describe("sessions", () => {
+  it("signs the account out everywhere, and closes its live connections", async () => {
+    expect((await call({ token: secret, password: NEW })).status).toBe(200);
+    expect(deleteMany).toHaveBeenCalledWith({ userId: "id1" });
+    expect(closeUserSockets).toHaveBeenCalledWith("id1");
+  });
+
+  it("ends nobody's sessions when the link is wrong or the password is weak", async () => {
+    await call({ token: newSecret(), password: NEW });
+    await call({ token: secret, password: "weak" });
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(closeUserSockets).not.toHaveBeenCalled();
+  });
+
+  it("does not claim success when the sessions could not be ended (the password is changed, and it says so)", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    deleteMany.mockRejectedValue(new Error("db down"));
+    const out = await call({ token: secret, password: NEW });
+    expect(out.status).toBe(500);
+    expect(out.body.error).toMatch(/password was changed/i);
+    expect(users.docs[0].password).toBe("new-hash");
+  });
 });

@@ -8,16 +8,21 @@ import GoogleProvider from "next-auth/providers/google";
 import { v4 as uuidv4 } from "uuid";
 
 import { MongoDBClient } from "@/lib/mongodb";
+import { isSessionActive } from "@/lib/sessions";
 import { isUserSuspended } from "@/lib/suspension";
 
 import { SocialMediaUser, UserSchema } from "./class/User";
 import { AccountType } from "./types/user";
 
-/** Checks the signature and expiry only. Use `verifyToken` unless a suspended user must be told why. */
+/**
+ * Checks the signature, the expiry and that the session has not been ended (signed out, removed
+ * as a device, password reset, suspended). Use `verifyToken` unless a suspended user must be told why.
+ */
 export async function verifyTokenIgnoringSuspension(token: string) {
   try {
     const secret = new TextEncoder().encode(process.env.JWT_SECRET);
     const { payload } = await jwtVerify(token, secret);
+    if (typeof payload._id !== "string" || !(await isSessionActive(token, payload._id))) return null;
     return payload;
   } catch (error) {
     console.error("Token verification error:", error);

@@ -1,0 +1,93 @@
+/** @jest-environment node */
+import handle from "@/pages/api/user/devices";
+
+import { clearSessionCache, isSessionActive } from "../sessions";
+
+import { createFakeTokens } from "./helpers/fakeTokens";
+
+const closeUserSockets = jest.fn();
+let tokens: ReturnType<typeof createFakeTokens>;
+let sessionUser: string | null = "u1";
+
+jest.mock("mongodb", () => ({
+  ObjectId: class {
+    constructor(public v: string) {
+      if (!/^[0-9a-f]{24}$/.test(v)) throw new Error("bad id");
+    }
+    toString() {
+      return this.v;
+    }
+  },
+}));
+jest.mock("@/lib/auth", () => ({ verifyToken: async () => (sessionUser ? { _id: sessionUser } : null) }));
+jest.mock("@/lib/socket", () => ({ closeUserSockets: (...a: unknown[]) => closeUserSockets(...a) }));
+jest.mock("@/lib/mongodb", () => ({
+  MongoDBClient: class {
+    async init() {
+      return { tokens: () => tokens.collection };
+    }
+  },
+}));
+
+const id = (n: number) => String(n).padStart(24, "0");
+const row = (n: number, token: string, userId: string) => ({ _id: { toString: () => id(n) }, token, userId, deviceInfo: {}, createdAt: "2026-01-01" });
+const CURRENT = "current-token";
+
+function call(method: string, body?: unknown) {
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() };
+  const req = { method, body, cookies: { velo_12: CURRENT } };
+  return handle(req as never, res as never).then(() => res);
+}
+
+beforeEach(() => {
+  sessionUser = "u1";
+  tokens = createFakeTokens([row(1, CURRENT, "u1"), row(2, "phone", "u1"), row(3, "laptop", "u1"), row(4, "someone-elses", "u2")]);
+  closeUserSockets.mockReset().mockResolvedValue(true);
+  clearSessionCache();
+});
+
+describe("DELETE one device", () => {
+  it("ends that session at once", async () => {
+    expect(await isSessionActive("phone", "u1")).toBe(true);
+    const res = await call("DELETE", { tokenId: id(2) });
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(await isSessionActive("phone", "u1")).toBe(false);
+  });
+
+  it("refuses to end the current session, another user's session, or a bad id", async () => {
+    expect((await call("DELETE", { tokenId: id(1) })).status).toHaveBeenCalledWith(400);
+    expect((await call("DELETE", { tokenId: id(4) })).status).toHaveBeenCalledWith(404);
+    expect((await call("DELETE", { tokenId: "nope" })).status).toHaveBeenCalledWith(400);
+    expect(tokens.rows).toHaveLength(4);
+  });
+
+  it("refuses an id that is not a string", async () => {
+    for (const tokenId of [{ $ne: "x" }, ["a"], 5, null]) {
+      expect((await call("DELETE", { tokenId })).status).toHaveBeenCalledWith(400);
+    }
+    expect(await call("DELETE", undefined).then((r) => r.status)).toHaveBeenCalledWith(400);
+    expect(tokens.rows).toHaveLength(4);
+  });
+});
+
+describe("DELETE all other devices", () => {
+  it("ends every other session of this user, keeps this one, and leaves other users alone", async () => {
+    const res = await call("DELETE", { all: true });
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ended: 2 }));
+    expect(tokens.rows.map((r) => r.token).sort()).toEqual([CURRENT, "someone-elses"].sort());
+    expect(await isSessionActive("phone", "u1")).toBe(false);
+    expect(await isSessionActive(CURRENT, "u1")).toBe(true);
+  });
+
+  it("only counts the literal true", async () => {
+    for (const all of ["true", 1, {}, "yes"]) await call("DELETE", { all });
+    expect(tokens.rows).toHaveLength(4);
+  });
+
+  it("needs a signed-in user", async () => {
+    sessionUser = null;
+    expect((await call("DELETE", { all: true })).status).toHaveBeenCalledWith(401);
+    expect(tokens.rows).toHaveLength(4);
+  });
+});

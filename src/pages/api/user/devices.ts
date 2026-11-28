@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { forgetSession, revokeUserSessions } from "@/lib/sessions";
 import type { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -41,8 +42,15 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
   // ── DELETE: revoke a session ────────────────────────────────────────────────
   if (req.method === "DELETE") {
-    const { tokenId } = req.body as { tokenId?: string };
-    if (!tokenId) {
+    const { tokenId, all } = (req.body ?? {}) as { tokenId?: unknown; all?: unknown };
+
+    // "Sign out of every other device": the one making the request stays signed in.
+    if (all === true) {
+      const ended = await revokeUserSessions(payload._id, { exceptToken: cookie });
+      return res.status(200).json({ message: "Signed out of other devices", ended });
+    }
+
+    if (typeof tokenId !== "string" || !tokenId) {
       return res.status(400).json({ message: "tokenId is required" });
     }
 
@@ -64,6 +72,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     }
 
     await db.tokens().deleteOne({ _id: objectId });
+    forgetSession(target.token);
     return res.status(200).json({ message: "Session removed" });
   }
 

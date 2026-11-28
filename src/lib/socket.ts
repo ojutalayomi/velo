@@ -190,3 +190,26 @@ export async function broadcastAnnouncementEvent(
   if (!res.ok) throw new Error(`Socket server responded ${res.status}`);
   return true;
 }
+
+/**
+ * Tells the socket server to close every live connection of a user whose sessions were just ended.
+ * Plain HTTPS with the shared secret, so it needs no socket handshake and does not touch the user's
+ * presence. Best effort and never throws: the sessions are already gone, so nobody can reconnect.
+ */
+export async function closeUserSockets(userId: string, options?: { timeoutMs?: number }): Promise<boolean> {
+  try {
+    const baseUrl = getSocketServerUrl().replace(/^ws(s?):\/\//i, "http$1://");
+    const secret = process.env.SOCKET_BROADCAST_SECRET;
+    if (!baseUrl || !secret) return false;
+    const res = await fetch(`${baseUrl}/api/sessions/revoked`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ userId }),
+      signal: AbortSignal.timeout(options?.timeoutMs ?? 5000),
+    });
+    return res.ok;
+  } catch (error) {
+    console.error("Could not close the user's sockets:", error);
+    return false;
+  }
+}

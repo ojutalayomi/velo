@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { MongoClient, ServerApiVersion } from "mongodb";
 import { cookies } from "next/headers";
 import { MongoDBClient } from "@/lib/mongodb";
+import { forgetSession } from "@/lib/sessions";
 
 export async function POST(request: NextRequest) {
   try {
@@ -18,6 +19,7 @@ export async function POST(request: NextRequest) {
 
     // Delete the token from the Tokens collection
     await tokenCollection.deleteOne({ token });
+    forgetSession(token);
 
     // Create a new response
     const response = NextResponse.json({ message: "Logged out successfully" }, { status: 200 });

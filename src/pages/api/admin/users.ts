@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { MongoDBClient } from "@/lib/mongodb";
+import { revokeUserSessions } from "@/lib/sessions";
 import { emitViaSocketServer } from "@/lib/socket";
 import { clearSuspensionCache } from "@/lib/suspension";
 
@@ -71,7 +72,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       }
       if (action === "suspend") {
         // End every signed-in device, then tell the socket server to drop the live connections.
-        await db.tokens().deleteMany({ userId: id });
+        await revokeUserSessions(id);
         try {
           await emitViaSocketServer(admin._id, "account:suspended", { userId: id });
         } catch (error) {

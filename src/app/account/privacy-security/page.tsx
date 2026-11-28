@@ -131,6 +131,28 @@ const PrivacySecurityPage = () => {
     }
   };
 
+  const [signingOutOthers, setSigningOutOthers] = useState(false);
+  const handleSignOutOthers = async () => {
+    setSigningOutOthers(true);
+    try {
+      const res = await fetch("/api/user/devices", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      if (res.ok) {
+        setDevices((prev) => prev.filter((d) => d.isCurrent));
+      } else {
+        const err = (await res.json()) as { message?: string };
+        console.error(err.message);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setSigningOutOthers(false);
+    }
+  };
+
   const handleToggle = (setting: keyof typeof settings) => {
     const prev = settings;
     const next = { ...prev, [setting]: !prev[setting] };
@@ -269,6 +291,18 @@ const PrivacySecurityPage = () => {
                 />
               );
             })
+          )}
+          {devices.some((d) => !d.isCurrent) && (
+            <div className="px-4 py-3.5">
+              <button
+                type="button"
+                onClick={handleSignOutOthers}
+                disabled={signingOutOthers}
+                className="text-sm font-medium text-red-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {signingOutOthers ? "Signing out…" : "Sign out of all other devices"}
+              </button>
+            </div>
           )}
         </SettingsGroup>
       </main>

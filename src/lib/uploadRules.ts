@@ -53,6 +53,7 @@ export const MAX_UPLOAD_BYTES = 10 * MB;
 /** Signup has to upload an avatar before an account exists, so that one path is public and small. */
 export const MAX_ANONYMOUS_UPLOAD_BYTES = 2 * MB;
 
+const OBJECT_ID = /^[0-9a-f]{24}$/i;
 const MAX_FILENAME_LENGTH = 255;
 const MAX_SLUG_LENGTH = 40;
 
@@ -63,6 +64,11 @@ export type UploadPlan =
 export type UploadPlanOptions = {
   /** Whether the request carries a valid session. */
   authenticated: boolean;
+  /**
+   * The signed-in user. Their id becomes part of the object key (`2026/11/28/<id>/photo-ab12.png`),
+   * which is how the socket server later proves who may delete the file.
+   */
+  userId?: string;
   /** `YYYY/MM/DD`, the folder the object goes in. */
   datePrefix: string;
   /** Unique, URL-safe suffix for the object name. */
@@ -127,11 +133,12 @@ export function planUpload(body: unknown, options: UploadPlanOptions): UploadPla
   }
 
   const ext = extensionFor(filename, extensions);
+  const owner = options.authenticated && options.userId && OBJECT_ID.test(options.userId) ? `${options.userId}/` : "";
   return {
     ok: true,
     bucket: bucketName,
     contentType,
-    key: `${options.datePrefix}/${safeFileStem(filename)}-${options.random}.${ext}`,
+    key: `${options.datePrefix}/${owner}${safeFileStem(filename)}-${options.random}.${ext}`,
     maxBytes: options.authenticated ? MAX_UPLOAD_BYTES : MAX_ANONYMOUS_UPLOAD_BYTES,
   };
 }

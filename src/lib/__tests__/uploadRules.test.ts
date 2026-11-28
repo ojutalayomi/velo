@@ -23,6 +23,19 @@ describe("planUpload", () => {
     expect(plan.ok && plan.key).toBe("2026/11/28/photo-ab12cd34.png");
   });
 
+  it("puts the signed-in uploader's id in the key, and never an invented one", () => {
+    const id = "64b7f0c2a1b2c3d4e5f60718";
+    const plan = planUpload(body(), { ...opts, userId: id });
+    expect(plan.ok && plan.key).toBe(`2026/11/28/${id}/photo-ab12cd34.png`);
+    // not an object id (or no session): no owner segment, so nothing can later claim the file
+    for (const userId of ["user1", "../../x", "", undefined]) {
+      const other = planUpload(body(), { ...opts, userId });
+      expect(other.ok && other.key).toBe("2026/11/28/photo-ab12cd34.png");
+    }
+    const anonymous = planUpload(body({ bucketName: BUCKETNAME.PROFILE }), { ...anon, userId: id });
+    expect(anonymous.ok && anonymous.key).toBe("2026/11/28/photo-ab12cd34.png");
+  });
+
   it("rejects a bucket that is not one of ours", () => {
     for (const bucketName of ["someone-elses-bucket", "", undefined, 5, ["post-s"], "POST-S"]) {
       expect(planUpload(body({ bucketName }), opts)).toMatchObject({ ok: false, status: 400 });

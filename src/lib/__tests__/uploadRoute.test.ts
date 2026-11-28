@@ -38,6 +38,13 @@ it("signs only what the rules approved, whatever the client asked for", async ()
   expect(JSON.stringify(conditions)).not.toContain("starts-with");
 });
 
+it("keys a signed-in upload by the uploader's id", async () => {
+  session.mockResolvedValue("64b7f0c2a1b2c3d4e5f60718");
+  const res = await call({ filename: "a.png", contentType: "image/png", bucketName: "post-s" });
+  const { fields } = await policyOf(res);
+  expect(fields.key).toMatch(/^\d{4}\/\d+\/\d+\/64b7f0c2a1b2c3d4e5f60718\/a-[0-9a-f]{16}\.png$/);
+});
+
 it("refuses a bucket the client invented", async () => {
   session.mockResolvedValue("user1");
   const res = await call({ filename: "a.png", contentType: "image/png", bucketName: "other-bucket" });

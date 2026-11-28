@@ -42,6 +42,7 @@ export async function POST(request: Request) {
 
     const plan = planUpload(body, {
       authenticated: !!userId,
+      userId: userId ?? undefined,
       datePrefix: timeFormatter(),
       random: randomBytes(8).toString("hex"),
     });

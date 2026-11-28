@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
 import { readablePostsFilter } from "@/lib/postAudience";
+import { PUBLIC_PROFILE_PROJECTION, toPublicProfile } from "@/lib/publicProfile";
 import { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -22,32 +23,25 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       const users = db.users();
       const followers = db.followers();
 
-      // Find user
-      const user = await users.findOne(
-        { username },
-        {
-          projection: {
-            password: 0,
-            confirmationToken: 0,
-            resetToken: 0,
-            resetTokenExpiry: 0,
-            loginToken: 0,
-            lastResetAttempt: 0
-          },
-        }
-      );
+      // Anyone may call this, so only fields named in lib/publicProfile are read or returned.
+      if (typeof username !== "string") {
+        return res.status(400).json({ message: "Invalid username" });
+      }
+      const user = await users.findOne({ username }, { projection: PUBLIC_PROFILE_PROJECTION });
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
 
+      const profile = toPublicProfile(user, payload?._id);
+      profile.isFollowing = false;
       if (payload) {
-        if (user?._id.toString() !== payload._id) {
+        if (user._id.toString() !== payload._id) {
           const isFollowing = await followers.findOne({
             followerId: (payload as unknown as Payload)._id,
-            followedId: user?._id.toString(),
+            followedId: user._id.toString(),
           });
           if (isFollowing) {
-            user.isFollowing = true;
+            profile.isFollowing = true;
           }
         }
       }
@@ -63,7 +57,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       ]);
       const postCount = ownPosts + quotePosts;
 
-      return res.status(200).json({ ...user, postCount });
+      return res.status(200).json({ ...profile, postCount });
     } catch (error) {
       console.error("Error:", error);
       return res.status(500).json({ message: "Internal Server Error" });

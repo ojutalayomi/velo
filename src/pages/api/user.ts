@@ -1,9 +1,13 @@
+import { randomBytes } from "node:crypto";
+
 import bcrypt from "bcrypt";
 import type { NextApiRequest, NextApiResponse } from "next";
 import nodemailer from "nodemailer";
 
 import { SocialMediaUser } from "@/lib/class/User";
+import { clientAddress, consumeThrottles, loginThrottleRules } from "@/lib/authThrottle";
 import { generateEmailHtml } from "@/lib/email";
+import { parseLoginBody } from "@/lib/loginRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { AccountSuspendedError, SUSPENDED_MESSAGE } from "@/lib/suspension";
 import { timeFormatter } from "@/templates/PostProps";
@@ -19,38 +23,54 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+/**
+ * Compared against when no account matches, so a wrong username takes as long to answer as a wrong
+ * password and the response time does not reveal which accounts exist. Same cost as signup (10).
+ */
+let decoyHash: string | null = null;
+const getDecoyHash = () => (decoyHash ??= bcrypt.hashSync(randomBytes(16).toString("hex"), 10));
+
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
     return res.status(405).json({ message: "Method Not Allowed" });
   }
 
-  const { UsernameOrEmail, password } = req.body;
-
-  if (!password) {
-    return res.status(400).json({ error: "Password is required" });
+  const input = parseLoginBody(req.body);
+  if (!input) {
+    return res.status(400).json({ error: "Enter your username or email and your password" });
   }
+  const { identifier, password } = input;
 
   try {
     const db = await new MongoDBClient().init();
 
+    // Counted before anything is looked up, so guessing is slowed whether or not the account exists.
+    const throttle = await consumeThrottles(
+      await db.getDb(),
+      loginThrottleRules(identifier, clientAddress(req.headers, req.socket?.remoteAddress))
+    );
+    if (!throttle.allowed) {
+      res.setHeader("Retry-After", String(throttle.retryAfterSeconds));
+      return res.status(429).json({ error: "Too many sign-in attempts. Please try again later." });
+    }
+
     const collection = db.users();
     const user = new SocialMediaUser(
       (await collection.findOne({
-        $or: [{ username: UsernameOrEmail }, { email: UsernameOrEmail }],
+        $or: [{ username: identifier }, { email: identifier }],
       })) as SocialMediaUser
     );
 
-    if (user.isUserNull()) {
+    // Always run one bcrypt comparison: with the real hash if there is one, with a decoy if not.
+    const storedHash = !user.isUserNull() && typeof user.password === "string" ? user.password : null;
+    const passwordMatch = await bcrypt.compare(password, storedHash ?? getDecoyHash());
+    if (!storedHash || !passwordMatch) {
       return res.status(401).json({ error: "Invalid credentials" });
     }
 
+    // Only someone who knows the password learns the account is waiting for confirmation.
     if (!user.isEmailConfirmed) {
       return res.status(401).json({ error: "Account not confirmed" });
-    }
-
-    const passwordMatch = await bcrypt.compare(password, user.password as string);
-    if (!passwordMatch) {
-      return res.status(401).json({ error: "Invalid credentials" });
     }
 
     // const following = (await db.followers().find({ followerId: user._id.toString() }).toArray()).length;

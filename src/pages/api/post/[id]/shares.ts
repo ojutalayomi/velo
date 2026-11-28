@@ -2,7 +2,8 @@ import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { addInteractionFlags } from "@/lib/apiUtils";
-import { canViewerReadThread } from "@/lib/postAudience";
+import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
+import { canViewerReadThread, readablePostsFilter } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import { MAX_API_LIMIT, pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
@@ -35,13 +36,13 @@ async function getPayload(req: NextApiRequest): Promise<Payload | null> {
 }
 
 async function searchPostFromMultipleCollections(db: MongoDBClient, id: string) {
-  const post = await db.posts().findOne({ PostID: id });
+  const post = await db.posts().findOne({ PostID: id, hidden: { $ne: true } });
   if (post) return post;
 
-  const comment = await db.postsComments().findOne({ PostID: id });
+  const comment = await db.postsComments().findOne({ PostID: id, hidden: { $ne: true } });
   if (comment) return comment;
 
-  const share = await db.postsShares().findOne({ PostID: id });
+  const share = await db.postsShares().findOne({ PostID: id, hidden: { $ne: true } });
   if (share) return share;
 
   return null;
@@ -78,9 +79,20 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     });
     const fetchLimit = pageLimit + 1;
 
+    // A quote has an audience of its own (the author may limit it to friends or to themselves), so
+    // being able to read the original is not enough: each share is filtered like any other post.
+    const hiddenIds = payload?._id ? await getHiddenAuthorIds(db, payload._id) : [];
+    const readable = await readablePostsFilter(db, payload?._id);
+
     const rawShares = await db
       .postsShares()
-      .find({ OriginalPostId: id, Type: shareType })
+      .find({
+        OriginalPostId: id,
+        Type: shareType,
+        hidden: { $ne: true },
+        ...excludeAuthors(hiddenIds),
+        ...readable,
+      })
       .sort({ TimeOfPost: -1 })
       .skip(skip)
       .limit(fetchLimit)

@@ -1,0 +1,169 @@
+/** @jest-environment node */
+import bcrypt from "bcrypt";
+
+import handle from "@/pages/api/user";
+
+const findOne = jest.fn();
+const updateOne = jest.fn();
+const setSession = jest.fn();
+const sendMail = jest.fn();
+let throttleDocs: Map<string, { count: number }>;
+
+jest.mock("nodemailer", () => ({ createTransport: () => ({ sendMail: (...a: unknown[]) => sendMail(...a) }) }));
+jest.mock("@/lib/email", () => ({ generateEmailHtml: () => "" }));
+jest.mock("@/templates/PostProps", () => ({ timeFormatter: () => "t" }));
+jest.mock("@/lib/suspension", () => ({
+  SUSPENDED_MESSAGE: "Account suspended",
+  AccountSuspendedError: class extends Error {},
+}));
+jest.mock("@/lib/class/User", () => ({
+  SocialMediaUser: class {
+    isNull: boolean;
+    [key: string]: unknown;
+    constructor(data: Record<string, unknown> | null) {
+      this.isNull = !data;
+      Object.assign(this, data ?? {});
+    }
+    isUserNull() {
+      return this.isNull;
+    }
+    setSession(...args: unknown[]) {
+      return setSession(...args);
+    }
+    getClientSafeData() {
+      return { username: this.username };
+    }
+  },
+}));
+jest.mock("@/lib/mongodb", () => ({
+  MongoDBClient: class {
+    async init() {
+      const client = {};
+      return {
+        users: () => ({ findOne, updateOne }),
+        getDb: async () => ({
+          client,
+          databaseName: "t",
+          collection: () => ({
+            createIndex: async () => "ok",
+            findOneAndUpdate: async (filter: { _id: string; count: { $lt: number } }) => {
+              const doc = throttleDocs.get(filter._id);
+              if (!doc) {
+                throttleDocs.set(filter._id, { count: 1 });
+                return { count: 1 };
+              }
+              if (doc.count >= filter.count.$lt) throw Object.assign(new Error("dup"), { code: 11000 });
+              doc.count += 1;
+              return { ...doc };
+            },
+          }),
+        }),
+      };
+    }
+  },
+}));
+
+const PASSWORD = "correct horse battery";
+const account = (over: Record<string, unknown> = {}) => ({
+  _id: "u1",
+  username: "ada",
+  email: "ada@example.com",
+  firstname: "Ada",
+  lastname: "L",
+  isEmailConfirmed: true,
+  password: bcrypt.hashSync(PASSWORD, 4),
+  ...over,
+});
+
+function call(body: unknown, opts: { address?: string; headers?: Record<string, string> } = {}) {
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() };
+  const req = {
+    method: "POST",
+    body,
+    headers: { "user-agent": "jest", ...opts.headers },
+    socket: { remoteAddress: opts.address ?? "10.0.0.1" },
+  };
+  return handle(req as never, res as never).then(() => res);
+}
+const login = (UsernameOrEmail: string, password: string, opts?: Parameters<typeof call>[1]) =>
+  call({ UsernameOrEmail, password }, opts);
+const outcome = (res: Awaited<ReturnType<typeof call>>) => ({
+  status: res.status.mock.calls[0]?.[0] ?? 200,
+  body: res.json.mock.calls[0]?.[0],
+});
+
+beforeEach(() => {
+  process.env.JWT_SECRET = "test-secret";
+  delete process.env.VERCEL;
+  throttleDocs = new Map();
+  [findOne, updateOne, setSession, sendMail].forEach((m) => m.mockReset());
+  sendMail.mockResolvedValue({ messageId: "m" });
+  findOne.mockResolvedValue(account());
+});
+
+it("signs in with the right password", async () => {
+  const res = await login("ada", PASSWORD);
+  expect(outcome(res)).toEqual({ status: 200, body: { username: "ada" } });
+  expect(setSession).toHaveBeenCalledTimes(1);
+});
+
+it("never lets a JSON operator reach the database query", async () => {
+  for (const UsernameOrEmail of [{ $regex: "^a" }, { $ne: null }, ["ada"]]) {
+    expect(outcome(await call({ UsernameOrEmail, password: PASSWORD })).status).toBe(400);
+  }
+  expect(outcome(await call({ UsernameOrEmail: "ada", password: { $ne: "" } })).status).toBe(400);
+  expect(findOne).not.toHaveBeenCalled();
+});
+
+it("answers a wrong password and an unknown account identically, and compares a hash both times", async () => {
+  const compare = jest.spyOn(bcrypt, "compare");
+  const wrong = outcome(await login("ada", "nope"));
+  findOne.mockResolvedValue(null);
+  const unknown = outcome(await login("ghost", "nope"));
+  expect(wrong).toEqual({ status: 401, body: { error: "Invalid credentials" } });
+  expect(unknown).toEqual(wrong);
+  expect(compare).toHaveBeenCalledTimes(2);
+  compare.mockRestore();
+});
+
+it("does not reveal an unconfirmed account to someone without the password", async () => {
+  findOne.mockResolvedValue(account({ isEmailConfirmed: false }));
+  expect(outcome(await login("ada", "nope")).body).toEqual({ error: "Invalid credentials" });
+  expect(outcome(await login("ada", PASSWORD))).toEqual({ status: 401, body: { error: "Account not confirmed" } });
+  expect(setSession).not.toHaveBeenCalled();
+});
+
+it("treats an account with no password (social or passkey sign-up) as a failed sign-in, not a crash", async () => {
+  findOne.mockResolvedValue(account({ password: undefined }));
+  expect(outcome(await login("ada", "anything"))).toEqual({ status: 401, body: { error: "Invalid credentials" } });
+});
+
+it("stops one address guessing one account after 8 tries", async () => {
+  for (let i = 0; i < 8; i++) expect(outcome(await login("ada", `guess${i}`)).status).toBe(401);
+  findOne.mockClear();
+  const blocked = await login("ada", PASSWORD); // even the right password waits out the window
+  expect(outcome(blocked).status).toBe(429);
+  expect(blocked.setHeader).toHaveBeenCalledWith("Retry-After", expect.stringMatching(/^\d+$/));
+  expect(findOne).not.toHaveBeenCalled();
+});
+
+it("does not let that block follow the account to other addresses", async () => {
+  for (let i = 0; i < 9; i++) await login("ada", `guess${i}`, { address: "10.0.0.1" });
+  expect(outcome(await login("ada", PASSWORD, { address: "10.0.0.2" })).status).toBe(200);
+});
+
+it("caps one address across many accounts", async () => {
+  for (let i = 0; i < 30; i++) expect(outcome(await login(`user${i}`, "x", { address: "10.9.9.9" })).status).toBe(401);
+  expect(outcome(await login("user99", "x", { address: "10.9.9.9" })).status).toBe(429);
+});
+
+it("cannot be dodged by forging X-Forwarded-For when the header is not trusted", async () => {
+  for (let i = 0; i < 8; i++) await login("ada", "x", { headers: { "x-forwarded-for": `1.1.1.${i}` } });
+  expect(outcome(await login("ada", PASSWORD, { headers: { "x-forwarded-for": "9.9.9.9" } })).status).toBe(429);
+});
+
+it("rejects other methods", async () => {
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() };
+  await handle({ method: "GET", body: {}, headers: {}, socket: {} } as never, res as never);
+  expect(res.status).toHaveBeenCalledWith(405);
+});

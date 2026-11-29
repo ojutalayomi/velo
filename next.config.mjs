@@ -4,10 +4,13 @@ import { fileURLToPath } from "url";
 
 import withPWA from "next-pwa";
 
+import { bucketHosts, pathStylePrefixes, securityHeaders } from "./src/lib/security-headers.mjs";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const nextConfig = {
+  poweredByHeader: false,
   experimental: {
     agentUpgrade: "security",
   },
@@ -34,20 +37,10 @@ const nextConfig = {
       },
       {
         source: "/(.*)",
-        headers: [
-          {
-            key: "X-Content-Type-Options",
-            value: "nosniff",
-          },
-          {
-            key: "X-Frame-Options",
-            value: "DENY",
-          },
-          {
-            key: "Referrer-Policy",
-            value: "strict-origin-when-cross-origin",
-          },
-        ],
+        headers: securityHeaders({
+          socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL,
+          dev: process.env.NODE_ENV === "development",
+        }),
       },
       {
         source: "/sw.js",
@@ -77,30 +70,11 @@ const nextConfig = {
       },
     ];
   },
-  env: {
-    REDIS_HOST: process.env.REDIS_HOST,
-    REDIS_PORT: process.env.REDIS_PORT,
-    REDIS_PASSWORD: process.env.REDIS_PASSWORD,
-  },
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "post-s.s3.amazonaws.com",
-        port: "",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "files-for-chat.s3.amazonaws.com",
-        port: "",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "**.amazonaws.com",
-        port: "",
-      },
+      // Only our own buckets (a wildcard on amazonaws.com would let the image optimizer fetch anyone's).
+      ...bucketHosts.map((hostname) => ({ protocol: "https", hostname, port: "" })),
+      ...pathStylePrefixes.map((prefix) => ({ protocol: "https", hostname: "s3.amazonaws.com", port: "", pathname: `${new URL(prefix).pathname}**` })),
       {
         protocol: "https",
         hostname: "images.unsplash.com",

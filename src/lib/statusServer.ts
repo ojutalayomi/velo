@@ -45,11 +45,34 @@ export async function getAuthenticatedUserId() {
 
 let expiryBackfilled = false;
 
+/**
+ * How long a finished status may linger before the database drops it on its own. The socket server's
+ * sweep removes expired statuses much sooner, together with their media; this only catches what the
+ * sweep missed. It is a grace period because the database cannot delete files, and a status that is
+ * dropped silently takes the only record of its files with it. Reads never show a status past
+ * `expiresAt`, so the delay is invisible.
+ */
+export const STATUS_TTL_GRACE_SECONDS = 24 * 60 * 60;
+
+async function ensureStatusTtlIndex(db: MongoDBClient) {
+  try {
+    await db.statuses().createIndex({ expiresAtDate: 1 }, { expireAfterSeconds: STATUS_TTL_GRACE_SECONDS });
+  } catch (error) {
+    // An index made when expiry was immediate has other options; change them in place.
+    const code = (error as { code?: number }).code;
+    if (code !== 85 && code !== 86) throw error;
+    await (await db.getDb()).command({
+      collMod: db.statuses().collectionName,
+      index: { keyPattern: { expiresAtDate: 1 }, expireAfterSeconds: STATUS_TTL_GRACE_SECONDS },
+    });
+  }
+}
+
 export async function ensureStatusIndexes(db: MongoDBClient) {
   await Promise.all([
     // `expiresAt` is an ISO string, which MongoDB's TTL monitor ignores. The TTL index lives
     // on the Date-typed `expiresAtDate` instead (the string stays for API/query compatibility).
-    db.statuses().createIndex({ expiresAtDate: 1 }, { expireAfterSeconds: 0 }),
+    ensureStatusTtlIndex(db),
     db.statuses().createIndex({ visibility: 1, expiresAt: -1 }),
     db.statuses().createIndex({ userId: 1, expiresAt: -1 }),
     db.statusViewers().createIndex({ statusId: 1, viewerId: 1 }, { unique: true }),

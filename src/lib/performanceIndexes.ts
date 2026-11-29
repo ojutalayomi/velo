@@ -27,6 +27,8 @@ export const PERFORMANCE_INDEXES: WantedIndex[] = [
   // Posts and the interaction flags on every post list
   { collection: "Posts", key: { PostID: 1 }, name: "perf_posts_postid" },
   { collection: "Posts", key: { UserId: 1, TimeOfPost: -1, _id: -1 }, name: "perf_posts_author_time_id" },
+  { collection: "Posts", key: { TimeOfPost: -1, _id: -1 }, name: "perf_posts_time_id" },
+  { collection: "Posts_Shares", key: { TimeOfPost: -1, _id: -1 }, name: "perf_shares_time_id" },
   { collection: "Posts_Shares", key: { OriginalPostId: 1, UserId: 1 }, name: "perf_shares_original_user" },
   { collection: "Posts_Shares", key: { PostID: 1 }, name: "perf_shares_postid" },
   { collection: "Posts_Shares", key: { UserId: 1, TimeOfPost: -1, _id: -1 }, name: "perf_shares_author_time_id" },

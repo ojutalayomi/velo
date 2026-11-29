@@ -4,7 +4,8 @@ import { addInteractionFlags } from "@/lib/apiUtils";
 import { withAuthors } from "@/lib/postAuthors";
 import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
-import { buildRankingStages } from "@/lib/feedRanking";
+import { getRankedList, pickRankedPage } from "@/lib/exploreFeed";
+import { type FeedCandidate, hydrateFeedItems, mongoOpenLoader, selectFollowingPage } from "@/lib/followingFeed";
 import { IMAGE_URL_PATTERN } from "@/lib/mediaType";
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient } from "@/lib/mongodb";
@@ -72,36 +73,33 @@ async function fetchExplorePosts(
   hiddenIds: string[],
   readable: Record<string, unknown>
 ) {
-  const fetchLimit = limit + 1;
+  let page: { items: FeedCandidate[]; hasMore: boolean };
 
-  // Only posts that have at least one media item
-  const match: Record<string, unknown> = {
-    "Image.0": { $exists: true },
-    hidden: { $ne: true },
-    ...excludeAuthors(hiddenIds),
-    ...readable,
-  };
-  if (filter === "photos") {
-    match["Image.0"] = { $exists: true, $regex: IMAGE_URL_PATTERN, $options: "i" };
-  } else if (filter === "videos") {
-    match["Image.0"] = { $exists: true, $not: new RegExp(IMAGE_URL_PATTERN, "i") };
+  if (filter === "popular" || filter === "hot") {
+    // A shared, briefly cached ranking; each page is re-read below with this viewer's filter.
+    page = pickRankedPage(await getRankedList(db, filter), hiddenIds, skip, limit);
+  } else {
+    // Only posts that have at least one media item
+    const match: Record<string, unknown> = {
+      "Image.0": { $exists: true },
+      hidden: { $ne: true },
+      ...excludeAuthors(hiddenIds),
+      ...readable,
+    };
+    if (filter === "photos") {
+      match["Image.0"] = { $exists: true, $regex: IMAGE_URL_PATTERN, $options: "i" };
+    } else if (filter === "videos") {
+      match["Image.0"] = { $exists: true, $not: new RegExp(IMAGE_URL_PATTERN, "i") };
+    }
+    page = await selectFollowingPage({ load: mongoOpenLoader(db, match), skip, limit, ranked: false });
   }
 
-  const pipeline: Record<string, unknown>[] = [
-    { $unionWith: { coll: "Posts_Shares", pipeline: [] } },
-    { $match: match },
-  ];
-  // popular = all-time engagement; hot = engagement with time decay (trending now).
-  pipeline.push(
-    ...(filter === "popular" || filter === "hot"
-      ? buildRankingStages(filter)
-      : [{ $sort: { TimeOfPost: -1 } }])
+  const batch = await hydrateFeedItems<PostSchema>(
+    db,
+    page.items,
+    filter === "popular" || filter === "hot" ? { hidden: { $ne: true }, ...readable } : {}
   );
-  pipeline.push({ $skip: skip }, { $limit: fetchLimit });
+  const posts = await withAuthors(db, batch);
 
-  const batch = await db.posts().aggregate(pipeline).toArray();
-  const hasMore = batch.length > limit;
-  const posts = await withAuthors(db, batch.slice(0, limit) as unknown as PostSchema[]);
-
-  return { posts, hasMore };
+  return { posts, hasMore: page.hasMore };
 }

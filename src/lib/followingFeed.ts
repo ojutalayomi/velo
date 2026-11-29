@@ -67,6 +67,8 @@ export async function selectFollowingPage(opts: {
   limit: number;
   /** Rank by engagement and age (the default feed); false is plain newest first. */
   ranked: boolean;
+  /** Which ranking formula to use when `ranked`. */
+  mode?: "following" | "hot" | "popular";
   now?: number;
   window?: number;
 }): Promise<{ items: FeedCandidate[]; hasMore: boolean }> {
@@ -95,7 +97,7 @@ export async function selectFollowingPage(opts: {
   const cut = boundary as FeedCandidate | null;
   const inWindow = trimmed.flat().filter((c) => !cut || compareNewer(c, cut) >= 0);
 
-  const ordered = rankPosts(inWindow, { mode: "following", now: bucketNow(opts.now) });
+  const ordered = rankPosts(inWindow, { mode: opts.mode ?? "following", now: bucketNow(opts.now) });
   const items = ordered.slice(skip, end);
   if (end < ordered.length) return { items, hasMore: true };
   if (!cut) return { items, hasMore: false };
@@ -148,10 +150,31 @@ async function inBatches<T, R>(items: T[], size: number, run: (item: T) => Promi
   return out;
 }
 
+/** One query: ranking inputs only (a few small fields), newest first, strictly older than `after`. */
+async function queryCandidates(
+  db: MongoDBClient,
+  src: FeedSource,
+  base: Record<string, unknown>,
+  after: FeedCandidate | null,
+  limit: number
+): Promise<FeedCandidate[]> {
+  const filter = after ? { $and: [base, olderThan(after)] } : base;
+  const rows = await collectionOf(db, src)
+    .find(filter, { projection: RANKING_FIELDS })
+    .sort({ TimeOfPost: -1, _id: -1 })
+    .limit(limit)
+    .toArray();
+  return rows.map((row) => ({ ...row, src }) as unknown as FeedCandidate);
+}
+
+/** Candidates from everyone (no author list), for the explore feeds. `rest` is the whole filter. */
+export function mongoOpenLoader(db: MongoDBClient, rest: Record<string, unknown>): CandidateLoader {
+  return (src, after, limit) => queryCandidates(db, src, rest, after, limit);
+}
+
 /**
- * Loads ranking inputs only (a few small fields), newest first, using the author + time index.
- * `rest` is every other condition (hidden, readable...); the authors are passed apart so they can
- * be chunked.
+ * Candidates from a list of authors, using the author + time index. `rest` is every other
+ * condition (hidden, readable...); the authors are passed apart so they can be chunked.
  */
 export function mongoCandidateLoader(
   db: MongoDBClient,
@@ -163,16 +186,9 @@ export function mongoCandidateLoader(
     chunks.push(followedIds.slice(i, i + AUTHORS_PER_QUERY));
   }
   return async (src, after, limit) => {
-    const lists = await inBatches(chunks, QUERIES_AT_ONCE, async (authors) => {
-      const base = { UserId: { $in: authors }, ...rest };
-      const filter = after ? { $and: [base, olderThan(after)] } : base;
-      const rows = await collectionOf(db, src)
-        .find(filter, { projection: RANKING_FIELDS })
-        .sort({ TimeOfPost: -1, _id: -1 })
-        .limit(limit)
-        .toArray();
-      return rows.map((row) => ({ ...row, src }) as unknown as FeedCandidate);
-    });
+    const lists = await inBatches(chunks, QUERIES_AT_ONCE, (authors) =>
+      queryCandidates(db, src, { UserId: { $in: authors }, ...rest }, after, limit)
+    );
     return lists.length === 1 ? lists[0] : lists.flat().sort(newestFirst).slice(0, limit);
   };
 }
@@ -180,14 +196,16 @@ export function mongoCandidateLoader(
 /** The full documents of the chosen page, in page order. */
 export async function hydrateFeedItems<T = Record<string, unknown>>(
   db: MongoDBClient,
-  items: FeedCandidate[]
+  items: FeedCandidate[],
+  /** Re-checked against the stored post, for lists built before it was hidden or restricted. */
+  extra: Record<string, unknown> = {}
 ): Promise<T[]> {
   const byId = new Map<string, Record<string, unknown>>();
   await Promise.all(
     FEED_SOURCES.map(async (src) => {
       const ids = items.filter((item) => item.src === src).map((item) => item._id);
       if (ids.length === 0) return;
-      const docs = await collectionOf(db, src).find({ _id: { $in: ids } } as never).toArray();
+      const docs = await collectionOf(db, src).find({ _id: { $in: ids }, ...extra } as never).toArray();
       for (const doc of docs) byId.set(`${src}:${String(doc._id)}`, doc);
     })
   );

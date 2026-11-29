@@ -4,6 +4,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { MAX_API_LIMIT, pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
+import { blockedEitherWay, DISCOVERABLE_USERS } from "@/lib/discoverableUsers";
 import { FollowersSchema, MongoDBClient } from "@/lib/mongodb";
 import { Payload } from "@/lib/types/type";
 
@@ -51,6 +52,12 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const viewerId = payload?._id;
     const isOwner = viewerId === targetId;
 
+    // Neither side of a block sees the other's lists, or the other in anyone's list they browse.
+    const hidden = viewerId ? await blockedEitherWay(db, viewerId) : [];
+    if (hidden.includes(targetId) || target.suspended === true) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
     if (target.isPrivate && !isOwner) {
       const viewerFollowsTarget = viewerId
         ? await followers.findOne({ followerId: viewerId, followedId: targetId })
@@ -66,7 +73,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       maxLimit: MAX_API_LIMIT,
     });
     const fetchLimit = pageLimit + 1;
-    const filter = type === "followers" ? { followedId: targetId } : { followerId: targetId };
+    const filter =
+      type === "followers"
+        ? { followedId: targetId, ...(hidden.length ? { followerId: { $nin: hidden } } : {}) }
+        : { followerId: targetId, ...(hidden.length ? { followedId: { $nin: hidden } } : {}) };
 
     const rawConnections = await followers
       .find(filter)
@@ -83,7 +93,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     const objectIds = relatedIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
     const hydratedUsers = objectIds.length
-      ? ((await users.find({ _id: { $in: objectIds } }).toArray()) as UserSchema[])
+      ? ((await users.find({ _id: { $in: objectIds }, ...DISCOVERABLE_USERS }).toArray()) as UserSchema[])
       : [];
     const usersById = new Map(hydratedUsers.map((user) => [user._id.toString(), user]));
 

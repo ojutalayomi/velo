@@ -54,7 +54,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     if (req.method === "PATCH") {
       const { id, action } = req.body || {};
-      if (typeof id !== "string" || !ObjectId.isValid(id) || !(action in ACTIONS)) {
+      if (typeof id !== "string" || !ObjectId.isValid(id) || typeof action !== "string" || !Object.hasOwn(ACTIONS, action)) {
         return res.status(400).json({ message: "Invalid request" });
       }
       const target = await users.findOne({ _id: new ObjectId(id) });

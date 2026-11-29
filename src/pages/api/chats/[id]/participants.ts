@@ -2,6 +2,8 @@ import { ObjectId } from "mongodb";
 import { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
+import { deleteChatCompletely } from "@/lib/chatDeletion";
+import { deleteChatObjects } from "@/lib/chatFiles";
 import {
   ensureChatParticipantIndexes,
   isChatMember,
@@ -167,9 +169,7 @@ const removeMembers = async (
   let chatDeleted = false;
 
   if (participants.length === 0) {
-    await db.chatMessages().deleteMany({ chatId: id });
-    await db.chats().deleteOne({ _id: chat._id });
-    await db.chatInvites().deleteMany({ chatId: id });
+    await deleteChatCompletely(db, id, { deleteObjects: deleteChatObjects });
     nextAdminIds = [];
     chatDeleted = true;
   } else {

@@ -2,13 +2,12 @@ import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { logAdminAction, requireAdmin } from "@/lib/admin";
+import { isSafeUrl } from "@/lib/announcementUrl";
 import { MongoDBClient } from "@/lib/mongodb";
 import { broadcastAnnouncementEvent } from "@/lib/socket";
 
 const MAX_TITLE = 100;
 const MAX_MESSAGE = 500;
-
-const isSafeUrl = (u: string) => u.startsWith("/") && !u.startsWith("//") || /^https:\/\//i.test(u);
 
 function parseFields(body: Record<string, unknown> | undefined) {
   const title = typeof body?.title === "string" ? body.title.trim() : "";

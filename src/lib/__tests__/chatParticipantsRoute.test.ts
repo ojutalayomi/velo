@@ -24,9 +24,14 @@ jest.mock("@/lib/mongodb", () => ({
   })),
 }));
 
+import { deleteChatCompletely } from "@/lib/chatDeletion";
+
 jest.mock("@/lib/auth", () => ({
   verifyToken: jest.fn(),
 }));
+
+jest.mock("@/lib/chatDeletion", () => ({ deleteChatCompletely: jest.fn().mockResolvedValue({}) }));
+jest.mock("@/lib/chatFiles", () => ({ deleteChatObjects: jest.fn() }));
 
 jest.mock("@/lib/socket", () => ({
   emitViaSocketServer: jest.fn(),
@@ -434,9 +439,8 @@ describe("DELETE /api/chats/[id]/participants", () => {
     await handler(leave([adminId]), res as never);
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(messagesCollection.deleteMany).toHaveBeenCalledWith({ chatId });
-    expect(chatsCollection.deleteOne).toHaveBeenCalledWith({ _id: groupChat._id });
-    expect(invitesCollection.deleteMany).toHaveBeenCalledWith({ chatId });
+    // Reactions, receipts, settings and stored files go too, not just messages and the chat.
+    expect(deleteChatCompletely).toHaveBeenCalledWith(mockDb, chatId, expect.objectContaining({ deleteObjects: expect.any(Function) }));
     const body = res.json.mock.calls[0][0];
     expect(body.chatDeleted).toBe(true);
     expect(body.adminIds).toEqual([]);

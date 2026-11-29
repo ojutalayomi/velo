@@ -24,6 +24,7 @@ import {
 import { parseSince } from "@/lib/chatSync";
 import { buildMessageFilter } from "@/lib/chatSyncServer";
 import { dmKeyFor } from "@/lib/dmKey";
+import { isAllowedProfilePicture } from "@/lib/signupRules";
 import { storedSender, withSenders } from "@/lib/messageSender";
 import { canShowLastSeen } from "@/lib/userPrivacy";
 
@@ -471,6 +472,12 @@ export const chatRepository = {
       // The creator is always a member, regardless of what the client sent.
       const memberIds = Array.from(new Set([payload._id, ...(chatData.participants ?? [])]));
 
+      // A group picture is one the app uploaded itself, never a link to somewhere else.
+      const requestedPicture = chatData.groupDisplayPicture ?? "";
+      if (typeof requestedPicture !== "string" || !isAllowedProfilePicture(requestedPicture)) {
+        return res.status(400).json({ error: "Invalid group picture" });
+      }
+
       const newID = new ObjectId(chatData._id) || new ObjectId();
 
       // Reuse a chat that already exists instead of creating another: either this very id (a lost
@@ -568,7 +575,7 @@ export const chatRepository = {
         name: chatData.name || {},
         chatType: chatData.chatType as ChatType,
         groupDescription: chatData.groupDescription || "",
-        groupDisplayPicture: chatData.groupDisplayPicture || "",
+        groupDisplayPicture: requestedPicture,
         verified: false,
         adminIds: chatData.chatType === "Group" ? [payload._id] : memberIds,
         isPrivate: false,
@@ -657,6 +664,12 @@ export const chatRepository = {
 
       if (chat.chatType !== "Group") {
         return res.status(400).json({ error: "Only group details can be edited" });
+      }
+
+      // A new group picture must be one we stored (an unchanged one is always fine).
+      const nextPicture = $set.groupDisplayPicture;
+      if (typeof nextPicture === "string" && nextPicture !== (chat.groupDisplayPicture ?? "") && !isAllowedProfilePicture(nextPicture)) {
+        return res.status(400).json({ error: "Invalid value for groupDisplayPicture" });
       }
       if ("name" in $set) {
         // Groups store their title under `name.group`; no other keys are allowed.

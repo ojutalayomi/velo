@@ -1,11 +1,13 @@
 "use client";
 
 import {
+  Check,
   ChevronDown,
   Mic,
   MicOff,
   Phone,
   PhoneOff,
+  Settings2,
   Video,
   VideoOff,
 } from "lucide-react";
@@ -18,6 +20,7 @@ import {
   type CallParticipant,
   type CallState,
 } from "@/lib/call/callState";
+import { canPickSpeaker, useMediaDevices } from "@/hooks/useMediaDevices";
 import { cn } from "@/lib/utils";
 
 import { useCall } from "./callContext";
@@ -27,13 +30,20 @@ function StreamElement({
   kind,
   muted = false,
   className,
+  sinkId,
 }: {
   stream: MediaStream | null;
   kind: "audio" | "video";
   muted?: boolean;
   className?: string;
+  /** Speaker to play through ("" = default). Only meaningful for audio. */
+  sinkId?: string;
 }) {
   const ref = useRef<HTMLMediaElement>(null);
+  useEffect(() => {
+    const el = ref.current as (HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> }) | null;
+    if (el?.setSinkId && sinkId !== undefined) el.setSinkId(sinkId).catch(() => undefined);
+  }, [sinkId]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -125,6 +135,29 @@ function RoundButton({
   );
 }
 
+function DeviceOption({
+  label,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onSelect}
+      className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/10"
+    >
+      <span className="truncate">{label}</span>
+      {selected && <Check size={16} className="shrink-0 text-green-400" />}
+    </button>
+  );
+}
+
 function statusText(state: CallState, seconds: number) {
   const others = Object.keys(state.participants).length;
   switch (state.status) {
@@ -204,9 +237,17 @@ export default function CallOverlay() {
     toggleMute,
     toggleCamera,
     setMinimized,
+    cameraId,
+    outputId,
+    switchCamera,
+    setOutputDevice,
   } = useCall();
   const seconds = useElapsedSeconds(state.connectedAt);
   const { status, call } = state;
+  const [devicesOpen, setDevicesOpen] = useState(false);
+  const { cameras, speakers } = useMediaDevices(status !== "idle");
+  const speakerPicker = canPickSpeaker() && speakers.length > 0;
+  const cameraPicker = call?.callType === "video" && cameras.length > 1;
 
   if (status === "idle" || !call) return null;
 
@@ -222,7 +263,7 @@ export default function CallOverlay() {
   const remoteAudio = (
     <>
       {Object.entries(remoteStreams).map(([id, stream]) => (
-        <StreamElement key={id} stream={stream} kind="audio" />
+        <StreamElement key={id} stream={stream} kind="audio" sinkId={outputId} />
       ))}
     </>
   );
@@ -415,10 +456,60 @@ export default function CallOverlay() {
             {state.cameraOff ? <VideoOff size={22} /> : <Video size={22} />}
           </RoundButton>
         )}
+        {(cameraPicker || speakerPicker) && (
+          <RoundButton label="Devices" active={devicesOpen} onClick={() => setDevicesOpen((v) => !v)}>
+            <Settings2 size={22} />
+          </RoundButton>
+        )}
         <RoundButton label="End" danger onClick={endCall}>
           <PhoneOff size={22} />
         </RoundButton>
       </div>
+
+      {devicesOpen && (cameraPicker || speakerPicker) && (
+        <div className="absolute inset-0 z-10 flex items-end bg-black/50" onClick={() => setDevicesOpen(false)}>
+          <div
+            role="group"
+            aria-label="Call devices"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[75dvh] w-full overflow-y-auto rounded-t-3xl bg-zinc-900 px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 ring-1 ring-white/10 sm:mx-auto sm:max-w-md"
+          >
+            {cameraPicker && (
+              <div role="radiogroup" aria-label="Camera" className="mb-2">
+                <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-white/50">Camera</p>
+                {cameras.map((d, i) => (
+                  <DeviceOption
+                    key={d.deviceId || i}
+                    label={d.label || `Camera ${i + 1}`}
+                    selected={d.deviceId === cameraId}
+                    onSelect={() => void switchCamera(d.deviceId)}
+                  />
+                ))}
+              </div>
+            )}
+            {speakerPicker && (
+              <div role="radiogroup" aria-label="Speaker">
+                <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-white/50">Speaker</p>
+                {speakers.map((d, i) => (
+                  <DeviceOption
+                    key={d.deviceId || i}
+                    label={d.label || (d.deviceId === "default" ? "Default" : `Speaker ${i + 1}`)}
+                    selected={d.deviceId === (outputId || "default")}
+                    onSelect={() => setOutputDevice(d.deviceId)}
+                  />
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setDevicesOpen(false)}
+              className="mt-3 w-full rounded-xl bg-white/10 py-3 text-sm font-medium hover:bg-white/20"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

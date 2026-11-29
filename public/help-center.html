@@ -285,8 +285,11 @@
 
     /* Calls */
     { id: 'make-call', cat: 'calls', title: 'Start a voice or video call',
-      rel: ['call-problems', 'permissions'],
+      rel: ['call-devices', 'call-problems', 'permissions'],
       body: '<ol><li>Open a chat.</li><li>Tap the voice or video call button.</li><li>Wait for the other person to answer.</li></ol><p>Group chats support group calls. Calls, including missed calls, appear in the chat history. Your browser asks for microphone and camera access the first time.</p>' },
+    { id: 'call-devices', cat: 'calls', title: 'Switch camera or speaker during a call',
+      rel: ['make-call', 'call-problems', 'permissions'],
+      body: '<ol><li>During a call, tap Devices in the controls at the bottom.</li><li>Under Camera, choose the camera you want, for example the front or back camera on a phone. This is only offered in video calls, and only if your device has more than one camera.</li><li>Under Speaker, choose where you hear the other person, such as the built-in speaker, headphones or a Bluetooth device.</li><li>Tap Done.</li></ol><p>The change happens straight away and the call keeps going. Your camera on or off setting stays as it was, and a speaker you pick applies to everyone in the call.</p><h2>Good to know</h2><ul><li>If the new camera cannot be opened, Velo goes back to the previous one and tells you.</li><li>Device names may show as Camera 2 or Speaker 2 until you have allowed camera and microphone access. See <a href="#a-permissions">Allow permissions</a>.</li><li>Safari and iPhones do not let websites choose a speaker, so you will not see the Speaker list there. Use your device\'s sound controls instead.</li><li>If you do not see Devices, your device has only one camera and no choice of speaker.</li></ul>' },
     { id: 'call-problems', cat: 'calls', title: 'Fix call problems', pop: 1,
       rel: ['permissions', 'make-call'],
       body: '<h2>The other person cannot hear or see me</h2><ul><li>Allow microphone and camera access for Velo in your browser. See <a href="#a-permissions">Allow permissions</a>.</li><li>Check that no other app is using the camera or microphone.</li></ul><h2>The call will not connect</h2><ul><li>Check your internet connection, then try again.</li><li>Switch from Wi-Fi to mobile data, or the other way round. Some networks block calls.</li></ul><h2>The call is choppy</h2><ul><li>Turn off video to save bandwidth.</li><li>Move closer to your router, or close other apps that use the network.</li></ul>' },

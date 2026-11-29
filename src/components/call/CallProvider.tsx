@@ -8,6 +8,7 @@ import {
   acquireLocalMedia,
   CallMediaError,
   CallPermissionError,
+  describeMediaError,
   getIceServers,
   PeerLink,
 } from "@/lib/call/callPeer";
@@ -51,6 +52,9 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
   const [groupCalls, setGroupCalls] = useState<Record<string, GroupCallInfo>>({});
+
+  const [cameraId, setCameraId] = useState("");
+  const [outputId, setOutputId] = useState("");
 
   const stateRef = useRef(state);
   const localRef = useRef<MediaStream | null>(null);
@@ -167,6 +171,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         localRef.current = media;
         iceRef.current = ice;
         setLocalStream(media);
+        setCameraId(media.getVideoTracks()[0]?.getSettings().deviceId ?? "");
       } catch (error) {
         if (error instanceof CallPermissionError || error instanceof CallMediaError) {
           toast.error(error.message, { duration: 8000 });
@@ -205,6 +210,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         localRef.current = media;
         iceRef.current = ice;
         setLocalStream(media);
+        setCameraId(media.getVideoTracks()[0]?.getSettings().deviceId ?? "");
       } catch (error) {
         socket.emit("call:answer", { callId, accepted: false });
         if (error instanceof CallPermissionError || error instanceof CallMediaError) {
@@ -267,6 +273,51 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     (value: boolean) => dispatch({ type: "setMinimized", value }),
     []
   );
+
+  const switchCamera = useCallback(async (deviceId: string) => {
+    const local = localRef.current;
+    if (!local || !navigator.mediaDevices?.getUserMedia) return;
+    const previousId = local.getVideoTracks()[0]?.getSettings().deviceId;
+    // Release the old camera first: many phones can't open two at once.
+    local.getVideoTracks().forEach((track) => {
+      local.removeTrack(track);
+      track.stop();
+    });
+    const open = async (id?: string) =>
+      (
+        await navigator.mediaDevices.getUserMedia({
+          video: id
+            ? { deviceId: { exact: id }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : true,
+        })
+      ).getVideoTracks()[0];
+    let track: MediaStreamTrack | undefined;
+    let failure: unknown;
+    for (const id of [deviceId, previousId]) {
+      try {
+        track = await open(id);
+        break;
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    if (localRef.current !== local) {
+      track?.stop(); // the call ended while we were switching
+      return;
+    }
+    if (!track) {
+      toast.error(describeMediaError(failure, "camera").message);
+      return;
+    }
+    if (failure) toast.error("Couldn't switch to that camera.");
+    track.enabled = !stateRef.current.cameraOff;
+    local.addTrack(track);
+    await Promise.all([...linksRef.current.values()].map((link) => link.replaceVideoTrack(track)));
+    setCameraId(track.getSettings().deviceId ?? deviceId);
+    setLocalStream(new MediaStream(local.getTracks()));
+  }, []);
+
+  const setOutputDevice = useCallback((deviceId: string) => setOutputId(deviceId), []);
 
   // Apply mute / camera toggles to the live tracks.
   useEffect(() => {
@@ -484,6 +535,10 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       toggleMute,
       toggleCamera,
       setMinimized,
+      cameraId,
+      outputId,
+      switchCamera,
+      setOutputDevice,
     }),
     [
       state,
@@ -498,6 +553,10 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       toggleMute,
       toggleCamera,
       setMinimized,
+      cameraId,
+      outputId,
+      switchCamera,
+      setOutputDevice,
     ]
   );
 

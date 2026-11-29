@@ -41,6 +41,12 @@ export interface CallContextValue {
   toggleMute: () => void;
   toggleCamera: () => void;
   setMinimized: (value: boolean) => void;
+  /** Id of the camera in use ("" until known). */
+  cameraId: string;
+  /** Chosen speaker ("" = the system default). */
+  outputId: string;
+  switchCamera: (deviceId: string) => Promise<void>;
+  setOutputDevice: (deviceId: string) => void;
 }
 
 export const CallContext = createContext<CallContextValue | null>(null);

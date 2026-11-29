@@ -205,6 +205,12 @@ export class PeerLink {
     await this.flushCandidates();
   }
 
+  /** Swap what we send as video without renegotiating (used when the camera is switched). */
+  async replaceVideoTrack(track: MediaStreamTrack) {
+    const sender = this.pc.getSenders().find((s) => s.track?.kind === "video");
+    if (sender) await sender.replaceTrack(track);
+  }
+
   async addCandidate(candidate: RTCIceCandidateInit) {
     // Candidates can outrun the offer/answer; hold them until a remote description exists.
     if (!this.pc.remoteDescription) {

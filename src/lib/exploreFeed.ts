@@ -6,6 +6,9 @@ import {
 } from "@/lib/followingFeed";
 import type { MongoDBClient } from "@/lib/mongodb";
 import { readableFilter } from "@/lib/postVisibility";
+import { createTtlCache } from "@/lib/ttlCache";
+
+export { createTtlCache };
 
 /**
  * Explore without scanning every post.
@@ -32,23 +35,6 @@ export const PUBLIC_MEDIA_FILTER = {
   hidden: { $ne: true },
   ...readableFilter(undefined, []),
 } as const;
-
-/** Remembers one value per key for `ttlMs`; concurrent callers share one load; a failed load is not kept. */
-export function createTtlCache<V>(ttlMs: number, clock: () => number = Date.now) {
-  const entries = new Map<string, { expiresAt: number; value: Promise<V> }>();
-  return (key: string, load: () => Promise<V>): Promise<V> => {
-    const hit = entries.get(key);
-    if (hit && clock() < hit.expiresAt) return hit.value;
-    const value = Promise.resolve()
-      .then(load)
-      .catch((error: unknown) => {
-        if (entries.get(key)?.value === value) entries.delete(key);
-        throw error;
-      });
-    entries.set(key, { expiresAt: clock() + ttlMs, value });
-    return value;
-  };
-}
 
 /** Ranks the newest `window` posts of each source, best first. */
 export async function buildRankedList(

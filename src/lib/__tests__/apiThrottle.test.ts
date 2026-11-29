@@ -1,6 +1,7 @@
 import { UNKNOWN_ADDRESS } from "@/lib/authThrottle";
 import {
   apiThrottleRules,
+  SEARCH_LIMIT_PER_MINUTE,
   GETUSER_LIMIT_PER_MINUTE,
   INVITE_LIMIT_PER_MINUTE,
   isThrottledApiPath,
@@ -39,4 +40,13 @@ it("keeps the getuser limit and the server-to-server exemption", () => {
   expect(isThrottledApiPath("/api/push/send")).toBe(false);
   expect(isThrottledApiPath(invite)).toBe(true);
   expect(isThrottledApiPath("/chats")).toBe(false);
+});
+
+it("counts search and hashtag pages against a tighter limit", () => {
+  for (const path of ["/api/search", "/api/hashtag/velo"]) {
+    const rules = apiThrottleRules(path, null, "1.2.3.4");
+    expect(rules.map((r) => r.name)).toEqual(["api-address", "api-search"]);
+    expect(rules[1]).toMatchObject({ limit: SEARCH_LIMIT_PER_MINUTE, windowSeconds: 60 });
+  }
+  expect(apiThrottleRules("/api/searching", null, "1.2.3.4").map((r) => r.name)).toEqual(["api-address"]);
 });

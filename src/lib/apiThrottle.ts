@@ -21,6 +21,12 @@ export const GETUSER_LIMIT_PER_MINUTE = 30;
  */
 export const INVITE_LIMIT_PER_MINUTE = 20;
 
+/**
+ * Search and hashtag pages scan captions, which no index can serve, so each distinct term costs
+ * real work. A person types a few searches a minute; this stops one caller from sweeping terms.
+ */
+export const SEARCH_LIMIT_PER_MINUTE = 30;
+
 /** Server-to-server calls (the socket server pushes from one address, with a shared secret). */
 const EXEMPT_PREFIXES = ["/api/push/send"];
 
@@ -42,6 +48,9 @@ export function apiThrottleRules(pathname: string, userId: string | null, addres
   ];
   if (pathname.startsWith("/api/invites/")) {
     rules.push({ name: "api-invite", subject, limit: INVITE_LIMIT_PER_MINUTE, windowSeconds: 60 });
+  }
+  if (pathname === "/api/search" || pathname.startsWith("/api/hashtag/")) {
+    rules.push({ name: "api-search", subject, limit: SEARCH_LIMIT_PER_MINUTE, windowSeconds: 60 });
   }
   if (pathname === "/api/getuser") {
     rules.push({ name: "api-getuser", subject, limit: GETUSER_LIMIT_PER_MINUTE, windowSeconds: 60 });

@@ -58,6 +58,22 @@ describe("createTtlCache", () => {
   });
 });
 
+describe("createTtlCache size limit", () => {
+  it("holds at most maxEntries keys, dropping the oldest", async () => {
+    const cache = createTtlCache<number>(1000, () => 0, 2);
+    const load = jest.fn(async () => 1);
+    await cache("a", load);
+    await cache("b", load);
+    await cache("c", load); // pushes "a" out
+    expect(load).toHaveBeenCalledTimes(3);
+    await cache("b", load);
+    await cache("c", load);
+    expect(load).toHaveBeenCalledTimes(3);
+    await cache("a", load);
+    expect(load).toHaveBeenCalledTimes(4);
+  });
+});
+
 describe("pickRankedPage", () => {
   const list = Array.from({ length: 30 }, (_, i) => post(i));
 

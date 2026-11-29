@@ -1,6 +1,14 @@
 /** @jest-environment node */
+import { ObjectId } from "mongodb";
+
 import type { MongoDBClient } from "../mongodb";
-import { buildCaptionRegex, fetchPostsByCaptionMatch } from "../postSearch";
+import {
+  buildCaptionRegex,
+  captionSearchPipeline,
+  fetchPostsByCaptionMatch,
+  SEARCH_MAX_MATCHES,
+  SEARCH_SCAN_PER_SOURCE,
+} from "../postSearch";
 import { extractHashtags } from "../trends";
 
 // Importing and using this module must never create a second MongoDB connection.
@@ -39,38 +47,75 @@ describe("caption search patterns", () => {
   });
 });
 
-describe("public-only caption queries", () => {
-  it.each(["hashtag", "text"] as const)(
-    "filters all source collections before pagination for %s",
-    async (kind) => {
-      const posts = [{ PostID: "public1" }, { PostID: "public2" }, { PostID: "public3" }];
-      const aggregate = jest.fn().mockReturnValue({ toArray: async () => posts });
-      const db = { posts: () => ({ aggregate }) } as unknown as MongoDBClient;
-      const result = await fetchPostsByCaptionMatch(db, { kind, term: "velo", skip: 10, limit: 2 });
-      const match = {
-        $match: {
-          Visibility: "everyone",
-          scheduledFor: { $exists: false }, // unpublished posts are never searchable
-          hidden: { $ne: true }, // posts an admin hid are never searchable
-          Caption: {
-            $regex: buildCaptionRegex(kind, "velo"),
-            $options: "i",
-          },
-        },
-      };
-      expect(aggregate).toHaveBeenCalledWith([
-        match,
-        { $unionWith: { coll: "Posts_Shares", pipeline: [match] } },
-        { $unionWith: { coll: "Posts_Comments", pipeline: [match] } },
-        { $sort: { TimeOfPost: -1 } },
-        { $skip: 10 },
-        { $limit: 3 },
-      ]);
-      // Authors are filled in from the accounts afterwards (none exist in this fake), so only the page matters here.
-      expect(result.posts.map((post) => post.PostID)).toEqual(["public1", "public2"]);
-      expect(result.hasMore).toBe(true);
-    }
-  );
+describe("bounded, shared caption queries", () => {
+  const hit = (n: number, UserId = "a") => ({
+    _id: new ObjectId(n.toString(16).padStart(24, "0")),
+    UserId,
+    TimeOfPost: new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString(),
+  });
+  const makeDb = (bySource: Record<"posts" | "shares" | "comments", ReturnType<typeof hit>[]>) => {
+    const aggregates: { src: string; pipeline: unknown[]; options: unknown }[] = [];
+    const finds: { src: string; filter: { _id: { $in: ObjectId[] } } }[] = [];
+    const col = (src: "posts" | "shares" | "comments") => ({
+      aggregate: (pipeline: unknown[], options: unknown) => {
+        aggregates.push({ src, pipeline, options });
+        return { toArray: async () => bySource[src] };
+      },
+      find: (filter: { _id: { $in: ObjectId[] } }) => {
+        finds.push({ src, filter });
+        return {
+          toArray: async () =>
+            bySource[src]
+              .filter((row) => filter._id.$in.some((id) => String(id) === String(row._id)))
+              .map((row) => ({ ...row, PostID: `${src}-${row._id}` })),
+        };
+      },
+    });
+    const db = { posts: () => col("posts"), postsShares: () => col("shares"), postsComments: () => col("comments") };
+    return { db: db as unknown as MongoDBClient, aggregates, finds };
+  };
+
+  it("searches only a bounded, public, index-ordered slice of each collection", () => {
+    const pipeline = captionSearchPipeline("velo");
+    expect(pipeline[0]).toEqual({
+      $match: { Visibility: "everyone", scheduledFor: { $exists: false }, hidden: { $ne: true } },
+    });
+    expect(pipeline[1]).toEqual({ $sort: { TimeOfPost: -1, _id: -1 } });
+    // the scan limit comes before the caption test, so the test runs on a bounded number of posts
+    expect(pipeline[2]).toEqual({ $limit: SEARCH_SCAN_PER_SOURCE });
+    expect(pipeline[3]).toEqual({ $match: { Caption: { $regex: "velo", $options: "i" } } });
+    expect(pipeline[4]).toEqual({ $limit: SEARCH_MAX_MATCHES });
+  });
+
+  it("merges posts, shares and replies newest first, and pages the merged list", async () => {
+    const { db } = makeDb({ posts: [hit(5), hit(1)], shares: [hit(4), hit(2)], comments: [hit(3)] });
+    const page1 = await fetchPostsByCaptionMatch(db, { kind: "text", term: "merge-a", skip: 0, limit: 2 });
+    expect(page1.posts.map((p) => p.PostID)).toEqual([expect.stringContaining("posts-"), expect.stringContaining("shares-")]);
+    expect(page1.hasMore).toBe(true);
+    const all = await fetchPostsByCaptionMatch(db, { kind: "text", term: "merge-a", skip: 0, limit: 10 });
+    expect(all.posts).toHaveLength(5);
+    expect(all.hasMore).toBe(false);
+    expect(all.posts.map((p) => (p as unknown as { TimeOfPost: string }).TimeOfPost)).toEqual(
+      [5, 4, 3, 2, 1].map((n) => hit(n).TimeOfPost)
+    );
+  });
+
+  it("scans once per term for every viewer, then removes each viewer's blocked authors", async () => {
+    const { db, aggregates } = makeDb({ posts: [hit(3, "x"), hit(2, "y"), hit(1, "x")], shares: [], comments: [] });
+    const a = await fetchPostsByCaptionMatch(db, { kind: "hashtag", term: "shared", skip: 0, limit: 10 });
+    const b = await fetchPostsByCaptionMatch(db, { kind: "hashtag", term: "SHARED", skip: 0, limit: 10, excludeAuthorIds: ["x"] });
+    expect(a.posts).toHaveLength(3);
+    expect(b.posts).toHaveLength(1);
+    expect(aggregates).toHaveLength(3); // one per collection, not per request
+    expect(aggregates.every((q) => (q.options as { maxTimeMS: number }).maxTimeMS > 0)).toBe(true);
+  });
+
+  it("re-reads every page with the public filter, so a post hidden since the scan is dropped", async () => {
+    const { db, finds } = makeDb({ posts: [hit(2)], shares: [], comments: [] });
+    await fetchPostsByCaptionMatch(db, { kind: "text", term: "reread", skip: 0, limit: 5 });
+    expect(finds[0].filter).toMatchObject({ Visibility: "everyone", hidden: { $ne: true }, scheduledFor: { $exists: false } });
+  });
+
   it("does not query invalid tags or empty text", async () => {
     const posts = jest.fn();
     const db = { posts } as unknown as MongoDBClient;
@@ -78,18 +123,8 @@ describe("public-only caption queries", () => {
       ["hashtag", "a.*"],
       ["text", "  "],
     ] as const) {
-      expect(await fetchPostsByCaptionMatch(db, { kind, term, skip: 0, limit: 5 })).toEqual({
-        posts: [],
-        hasMore: false,
-      });
+      expect(await fetchPostsByCaptionMatch(db, { kind, term, skip: 0, limit: 5 })).toEqual({ posts: [], hasMore: false });
     }
     expect(posts).not.toHaveBeenCalled();
-  });
-  it("hasMore is false when there is no lookahead row", async () => {
-    const aggregate = jest.fn().mockReturnValue({ toArray: async () => [] });
-    const db = { posts: () => ({ aggregate }) } as unknown as MongoDBClient;
-    expect(
-      await fetchPostsByCaptionMatch(db, { kind: "text", term: "velo", skip: 0, limit: 5 })
-    ).toEqual({ posts: [], hasMore: false });
   });
 });

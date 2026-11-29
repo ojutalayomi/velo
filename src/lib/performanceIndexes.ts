@@ -34,6 +34,7 @@ export const PERFORMANCE_INDEXES: WantedIndex[] = [
   { collection: "Posts_Shares", key: { UserId: 1, TimeOfPost: -1, _id: -1 }, name: "perf_shares_author_time_id" },
   { collection: "Posts_Likes", key: { postId: 1, userId: 1 }, name: "perf_likes_post_user" },
   { collection: "Posts_Bookmarks", key: { postId: 1, userId: 1 }, name: "perf_bookmarks_post_user" },
+  { collection: "Posts_Comments", key: { TimeOfPost: -1, _id: -1 }, name: "perf_comments_time_id" },
   { collection: "Posts_Comments", key: { PostID: 1 }, name: "perf_comments_postid" },
   { collection: "Posts_Comments", key: { ParentId: 1, TimeOfPost: -1 }, name: "perf_comments_parent_time" },
 

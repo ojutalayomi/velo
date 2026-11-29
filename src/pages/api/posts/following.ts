@@ -3,7 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { pagingMeta, parsePaging } from "@/lib/apiPagination";
-import { buildRankingStages } from "@/lib/feedRanking";
+import { hydrateFeedItems, mongoCandidateLoader, selectFollowingPage } from "@/lib/followingFeed";
 import { getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient, FollowersSchema } from "@/lib/mongodb";
 import { readablePostsFilter } from "@/lib/postAudience";
@@ -82,24 +82,14 @@ async function fetchFollowingPostsPage(
   ranked: boolean,
   readable: Record<string, unknown>
 ) {
-  const fetchLimit = limit + 1;
-
-  const cursor = db.posts().aggregate([
-    {
-      $unionWith: {
-        coll: "Posts_Shares",
-        pipeline: [],
-      },
-    },
-    { $match: { UserId: { $in: followedIds }, hidden: { $ne: true }, ...readable } },
-    ...(ranked ? buildRankingStages("following") : [{ $sort: { TimeOfPost: -1 } }]),
-    { $skip: skip },
-    { $limit: fetchLimit },
-  ]);
-
-  const batch = await cursor.toArray();
-  const hasMore = batch.length > limit;
-  const posts = await withAuthors(db, batch.slice(0, limit) as unknown as PostSchema[]);
+  const { items, hasMore } = await selectFollowingPage({
+    load: mongoCandidateLoader(db, followedIds, { hidden: { $ne: true }, ...readable }),
+    skip,
+    limit,
+    ranked,
+  });
+  const batch = await hydrateFeedItems<PostSchema>(db, items);
+  const posts = await withAuthors(db, batch);
 
   return { posts, hasMore };
 }

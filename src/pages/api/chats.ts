@@ -27,7 +27,7 @@ import { dmKeyFor } from "@/lib/dmKey";
 import { forViewer } from "@/lib/participantView";
 import { isAllowedProfilePicture } from "@/lib/signupRules";
 import { storedSender, withSenders } from "@/lib/messageSender";
-import { canShowLastSeen } from "@/lib/userPrivacy";
+import { canShowLastSeen, usersHidingLastSeen } from "@/lib/userPrivacy";
 
 interface Payload {
   _id: string;
@@ -65,6 +65,29 @@ const func = async (_id: string): Promise<UserSchema | null> => {
   const objectId = ObjectId.isValid(_id) ? new ObjectId(_id) : _id;
   const user = await db.users().findOne({ _id: objectId as ObjectId });
   return user as UserSchema;
+};
+
+const CHAT_LIST_USER_FIELDS = {
+  name: 1,
+  username: 1,
+  displayPicture: 1,
+  verified: 1,
+  lastSeen: 1,
+  accountType: 1,
+} as const;
+
+/** The people on the chat list, fetched with one query instead of one per participant. */
+const loadUsersById = async (ids: string[]): Promise<Map<string, UserSchema>> => {
+  const unique = [...new Set(ids.filter(Boolean))];
+  const users = new Map<string, UserSchema>();
+  if (unique.length === 0) return users;
+  const keys = unique.map((id) => (ObjectId.isValid(id) ? new ObjectId(id) : id));
+  const docs = await db
+    .users()
+    .find({ _id: { $in: keys as ObjectId[] } }, { projection: CHAT_LIST_USER_FIELDS })
+    .toArray();
+  for (const doc of docs) users.set(String(doc._id), doc as unknown as UserSchema);
+  return users;
 };
 
 /** Builds the client-facing chat object (DM display names and pictures resolved). */
@@ -191,18 +214,33 @@ export const chatRepository = {
       const hasMoreMessages = messageDocs.length > msgPaging.limit;
       const messages = await withSenders(db, messageDocs.slice(0, msgPaging.limit));
 
-      const readReceipts = await db
-        .readReceipts()
-        .find({ messageId: { $in: messages.map((message) => message._id?.toString()) } })
-        .toArray();
-      const reactions = await db
-        .chatReactions()
-        .find({ messageId: { $in: messages.map((message) => message._id?.toString()) } })
-        .toArray();
-      const attachments = await db
-        .files()
-        .find({ key: { $in: messages.map((message) => message.attachments).flat() } })
-        .toArray();
+      const messageIds = messages.map((message) => message._id?.toString());
+      const [readReceipts, reactions, attachments] = await Promise.all([
+        db.readReceipts().find({ messageId: { $in: messageIds } }).toArray(),
+        db.chatReactions().find({ messageId: { $in: messageIds } }).toArray(),
+        db
+          .files()
+          .find({ key: { $in: messages.map((message) => message.attachments).flat() } })
+          .toArray(),
+      ]);
+      const receiptsByMessage = new Map<string, typeof readReceipts>();
+      for (const receipt of readReceipts) {
+        const list = receiptsByMessage.get(receipt.messageId);
+        if (list) list.push(receipt);
+        else receiptsByMessage.set(receipt.messageId, [receipt]);
+      }
+      const reactionsByMessage = new Map<string, typeof reactions>();
+      for (const reaction of reactions) {
+        const list = reactionsByMessage.get(reaction.messageId);
+        if (list) list.push(reaction);
+        else reactionsByMessage.set(reaction.messageId, [reaction]);
+      }
+      const participantsByChat = new Map<string, typeof allParticipants>();
+      for (const participant of allParticipants) {
+        const list = participantsByChat.get(participant.chatId);
+        if (list) list.push(participant);
+        else participantsByChat.set(participant.chatId, [participant]);
+      }
 
       // Build a map of chatId -> chatType and chatId -> participants
       const chatTypeMap = new Map<string, ChatType>();
@@ -211,7 +249,7 @@ export const chatRepository = {
         chatTypeMap.set(chat._id.toString(), chat.chatType);
         chatParticipantsMap.set(
           chat._id.toString(),
-          allParticipants.filter((p) => p.chatId === chat._id.toString()).map((p) => p.userId)
+          (participantsByChat.get(chat._id.toString()) ?? []).map((p) => p.userId)
         );
       });
 
@@ -236,8 +274,8 @@ export const chatRepository = {
         if (chatType === "Personal") {
           // Only attach read receipt for the single participant
           const userId = participants[0];
-          const receipt = readReceipts.find(
-            (r) => r.messageId === message._id?.toString() && r.userId === userId
+          const receipt = (receiptsByMessage.get(message._id?.toString() ?? "") ?? []).find(
+            (r) => r.userId === userId
           );
           message.isRead = {};
           if (userId) {
@@ -245,16 +283,12 @@ export const chatRepository = {
           }
         } else {
           // Attach all relevant read receipts
-          readReceipts.forEach((receipt) => {
-            if (receipt.messageId === message._id?.toString()) {
-              if (!message.isRead) message.isRead = {};
-              message.isRead[receipt.userId] = !!receipt.readAt;
-            }
+          (receiptsByMessage.get(message._id?.toString() ?? "") ?? []).forEach((receipt) => {
+            if (!message.isRead) message.isRead = {};
+            message.isRead[receipt.userId] = !!receipt.readAt;
           });
         }
-        message.reactions = reactions.filter(
-          (reaction) => reaction.messageId === message._id?.toString()
-        );
+        message.reactions = reactionsByMessage.get(message._id?.toString() ?? "") ?? [];
       });
 
       const newMessages = messages.map((message) => {
@@ -278,6 +312,16 @@ export const chatRepository = {
         };
       }) as MessageAttributes[];
 
+      const dmPartnerIds = chats
+        .filter((chat) => chat.chatType === "DM")
+        .flatMap((chat) => participantsByChat.get(chat._id.toString()) ?? [])
+        .map((participant) => participant.userId)
+        .filter((id) => id !== payload._id);
+      const [usersById, hidingLastSeen] = await Promise.all([
+        loadUsersById(allParticipants.map((participant) => participant.userId)),
+        usersHidingLastSeen(dmPartnerIds),
+      ]);
+
       const newChatsPromises = chats.map(async (chat) => {
         try {
           const a = { ...chat } as unknown as ChatDataClient; // Create a copy to avoid modifying the original
@@ -285,19 +329,18 @@ export const chatRepository = {
           // console.log('Processing chat:', a._id);
 
           a.participants = await Promise.all(
-            (allParticipants || [])
-              .filter((participant) => participant.chatId === chat._id.toString())
+            (participantsByChat.get(chat._id.toString()) ?? [])
               .map(async (participant) => {
                 try {
                   let user = null;
                   if (a.chatType === "DM" || a.chatType === "Personal") {
-                    user = await func(participant.userId);
+                    user = usersById.get(participant.userId) ?? null;
                     if (a.chatType === "DM") {
                       // Set the name for the other participant
                       if (participant.userId !== payload._id) {
                         a.name[participant.userId] = user?.name ?? "";
                         // "Last seen" for a DM is the other person's last disconnect time.
-                        if (await canShowLastSeen(participant.userId)) {
+                        if (!hidingLastSeen.has(participant.userId)) {
                           const lastSeen = (user as { lastSeen?: string } | null)?.lastSeen;
                           if (lastSeen) a.timestamp = new Date(lastSeen).toISOString();
                         } else {
@@ -306,7 +349,7 @@ export const chatRepository = {
                       }
                     }
                   } else if (a.chatType === "Group") {
-                    user = await func(participant.userId); // Optional: fetch user info for group participants
+                    user = usersById.get(participant.userId) ?? null;
                   }
                   return {
                     userId: participant.userId,

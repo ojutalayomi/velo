@@ -27,3 +27,22 @@ export async function getPrivacySettings(userId: string): Promise<PrivacySetting
 export async function canShowLastSeen(userId: string): Promise<boolean> {
   return (await getPrivacySettings(userId)).showLastSeen;
 }
+
+/**
+ * Which of these users hide their last seen time. One query for the whole list instead of one per
+ * user; a user with no saved settings shows it (the default).
+ */
+export async function usersHidingLastSeen(userIds: string[]): Promise<Set<string>> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return new Set();
+  const db = await new MongoDBClient().init();
+  const docs = await db
+    .userSettings()
+    .find({ userId: { $in: ids } }, { projection: { userId: 1, showLastSeen: 1 } })
+    .toArray();
+  return new Set(
+    docs
+      .filter((doc) => (doc as Record<string, unknown>).showLastSeen === false)
+      .map((doc) => String(doc.userId))
+  );
+}

@@ -5,48 +5,50 @@ import { PostSchema } from "./types/type";
 
 /**
  * Add interaction flags (Liked, Shared, Bookmarked, IsFollowing) to posts for a specific user.
+ * Four queries for the whole page, whatever its size, instead of up to four per post.
  */
 export async function addInteractionFlags(
   db: MongoDBClient,
   posts: WithId<PostSchema>[],
   userId: string
 ) {
-  const collectionsMap = {
-    Likes: "Liked",
-    Shares: "Shared",
-    Bookmarks: "Bookmarked",
-    IsFollowing: "IsFollowing",
-  };
+  if (!userId || posts.length === 0) return;
 
-  await Promise.all(
-    posts.map(async (post) => {
-      await Promise.all(
-        Object.entries(collectionsMap).map(async ([collectionName, field]) => {
-          const collection =
-            post.UserId === userId && collectionName === "IsFollowing"
-              ? null
-              : collectionName === "IsFollowing"
-                ? db.followers()
-                : (db as any)[`posts${collectionName}`]();
+  const postIds = [...new Set(posts.map((post) => post.PostID).filter(Boolean))];
+  const authorIds = [
+    ...new Set(posts.map((post) => post.UserId).filter((id) => id && id !== userId)),
+  ];
 
-          if (!collection) return;
+  const [likes, shares, bookmarks, follows] = await Promise.all([
+    postIds.length
+      ? db.postsLikes().find({ postId: { $in: postIds }, userId }, { projection: { postId: 1 } }).toArray()
+      : [],
+    postIds.length
+      ? db
+          .postsShares()
+          .find({ OriginalPostId: { $in: postIds }, UserId: userId }, { projection: { OriginalPostId: 1 } })
+          .toArray()
+      : [],
+    postIds.length
+      ? db.postsBookmarks().find({ postId: { $in: postIds }, userId }, { projection: { postId: 1 } }).toArray()
+      : [],
+    authorIds.length
+      ? db
+          .followers()
+          .find({ followerId: userId, followedId: { $in: authorIds } }, { projection: { followedId: 1 } })
+          .toArray()
+      : [],
+  ]);
 
-          const result = async () => {
-            if (collectionName === "IsFollowing") {
-              if (post.UserId === userId) return;
-              return collection.findOne({ followerId: userId, followedId: post.UserId });
-            }
-            if (collectionName === "Shares") {
-              return collection.findOne({ OriginalPostId: post.PostID, UserId: userId });
-            }
-            return collection.findOne({ postId: post.PostID, userId });
-          };
+  const liked = new Set(likes.map((row) => row.postId));
+  const shared = new Set(shares.map((row) => row.OriginalPostId));
+  const bookmarked = new Set(bookmarks.map((row) => row.postId));
+  const followed = new Set(follows.map((row) => row.followedId));
 
-          if (await result()) {
-            (post as any)[field] = true;
-          }
-        })
-      );
-    })
-  );
+  for (const post of posts as unknown as Record<string, unknown>[]) {
+    if (liked.has(post.PostID as string)) post.Liked = true;
+    if (shared.has(post.PostID as string)) post.Shared = true;
+    if (bookmarked.has(post.PostID as string)) post.Bookmarked = true;
+    if (post.UserId !== userId && followed.has(post.UserId as string)) post.IsFollowing = true;
+  }
 }

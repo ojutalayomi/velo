@@ -63,7 +63,6 @@ export async function POST(request: Request) {
       Key: plan.key,
       Conditions: [["content-length-range", 1, plan.maxBytes]],
       Fields: {
-        acl: "public-read",
         // Signed as an exact match: the object is served with the type we approved, nothing else.
         "Content-Type": plan.contentType,
       },

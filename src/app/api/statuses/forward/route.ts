@@ -67,7 +67,6 @@ export async function POST(request: Request) {
           Bucket: BUCKETNAME.ARTICLE,
           Key: destKey,
           CopySource: `${CHAT_BUCKET}/${file.key.split("/").map(encodeURIComponent).join("/")}`,
-          ACL: "public-read",
         })
       );
       item = {

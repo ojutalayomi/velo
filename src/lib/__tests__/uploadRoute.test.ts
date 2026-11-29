@@ -38,6 +38,14 @@ it("signs only what the rules approved, whatever the client asked for", async ()
   expect(JSON.stringify(conditions)).not.toContain("starts-with");
 });
 
+it("does not make the object public by itself: reading is the bucket policy's job", async () => {
+  session.mockResolvedValue("user1");
+  const res = await call({ filename: "a.png", contentType: "image/png", bucketName: "post-s" });
+  const { fields, conditions } = await policyOf(res);
+  expect(fields).not.toHaveProperty("acl");
+  expect(JSON.stringify(conditions)).not.toContain("public-read");
+});
+
 it("keys a signed-in upload by the uploader's id", async () => {
   session.mockResolvedValue("64b7f0c2a1b2c3d4e5f60718");
   const res = await call({ filename: "a.png", contentType: "image/png", bucketName: "post-s" });

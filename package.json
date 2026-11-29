@@ -36,6 +36,7 @@
     "backfill:post-counts": "npx --yes tsx --env-file=.env.local src/scripts/update-post-counts.ts",
     "cleanup:pending-signups": "npx --yes tsx --env-file=.env.local src/scripts/cleanup-pending-signups.ts",
     "recount:follows": "npx --yes tsx --env-file=.env.local src/scripts/recount-follows.ts",
+    "repair:comment-audience": "npx --yes tsx --env-file=.env.local src/scripts/repair-comment-audience.ts",
     "migrate:emails": "npx --yes tsx --env-file=.env.local src/scripts/normalize-emails.ts",
     "migrate:session-tokens": "npx --yes tsx --env-file=.env.local src/scripts/hash-session-tokens.ts",
     "backfill:trends": "npx --yes tsx --env-file=.env.local src/scripts/backfill-post-trends.ts",

@@ -9,6 +9,7 @@ import {
   isChatMember,
   isDuplicateMemberError,
 } from "@/lib/chatMembership";
+import { forViewer } from "@/lib/participantView";
 import { storedSender } from "@/lib/messageSender";
 import { MongoDBClient } from "@/lib/mongodb";
 import { emitViaSocketServer } from "@/lib/socket";
@@ -34,7 +35,7 @@ const addMembers = async (
   const existingIds = new Set(existing.map((participant) => participant.userId));
   const candidateIds = requestedIds.filter((userId) => !existingIds.has(userId));
   if (candidateIds.length === 0) {
-    return res.status(200).json({ added: [], participants: existing });
+    return res.status(200).json({ added: [], participants: forViewer(existing, callerId) });
   }
 
   const users = await db
@@ -126,7 +127,7 @@ const addMembers = async (
     }
   }
 
-  return res.status(201).json({ added, participants });
+  return res.status(201).json({ added: forViewer(added, callerId), participants: forViewer(participants, callerId) });
 };
 
 const removeMembers = async (
@@ -145,7 +146,7 @@ const removeMembers = async (
   if (targets.length === 0) {
     return res
       .status(200)
-      .json({ removed: [], participants: existing, adminIds, chatDeleted: false });
+      .json({ removed: [], participants: forViewer(existing, callerId), adminIds, chatDeleted: false });
   }
 
   const others = targets.filter((userId) => userId !== callerId);
@@ -196,7 +197,7 @@ const removeMembers = async (
 
   return res.status(200).json({
     removed: targets,
-    participants,
+    participants: forViewer(participants, callerId),
     adminIds: nextAdminIds,
     chatDeleted,
   });

@@ -24,6 +24,7 @@ import {
 import { parseSince } from "@/lib/chatSync";
 import { buildMessageFilter } from "@/lib/chatSyncServer";
 import { dmKeyFor } from "@/lib/dmKey";
+import { forViewer } from "@/lib/participantView";
 import { isAllowedProfilePicture } from "@/lib/signupRules";
 import { storedSender, withSenders } from "@/lib/messageSender";
 import { canShowLastSeen } from "@/lib/userPrivacy";
@@ -76,7 +77,7 @@ const buildChatCopy = async (
     ...chat,
     _id: chat._id.toString(),
     name: { ...(chat.name ?? {}) },
-    participants: participants.map((participant) => ({ ...participant })),
+    participants: forViewer(participants, callerId).map((participant) => ({ ...participant })),
   } as unknown as ChatDataClient;
 
   if (chatCopy.chatType === "DM" && chatCopy.participants.length === 2) {
@@ -322,19 +323,24 @@ export const chatRepository = {
                     ...(a.chatType === "DM" && participant.userId !== payload._id
                       ? { isBot: isBotAccount(user) }
                       : {}),
-                    unreadCount: participant.unreadCount,
-                    favorite: participant.favorite,
-                    pinned: participant.pinned,
-                    deleted: participant.deleted,
-                    archived: participant.archived,
-                    chatSettings: participant.chatSettings,
+                    // Each member's own view of the chat (mute, pin, unread...) is theirs alone.
+                    ...(participant.userId === payload._id
+                      ? {
+                          unreadCount: participant.unreadCount,
+                          favorite: participant.favorite,
+                          pinned: participant.pinned,
+                          deleted: participant.deleted,
+                          archived: participant.archived,
+                          chatSettings: participant.chatSettings,
+                        }
+                      : {}),
                     chatType: a.chatType,
                     chatId: a._id.toString(),
                     _id: participant._id,
                   } as ChatParticipant;
                 } catch (error) {
                   console.error(`Error processing participant ${participant.userId}:`, error);
-                  return participant;
+                  return forViewer([participant], payload._id)[0];
                 }
               })
           );
@@ -405,7 +411,7 @@ export const chatRepository = {
           _id: chat._id.toString(),
           name: chat.name || "",
           chatType: chat.chatType as ChatType,
-          participants: chatParticipants || [],
+          participants: forViewer(chatParticipants || [], payload._id),
           groupDescription: chat.groupDescription || "",
           groupDisplayPicture: chat.groupDisplayPicture || "",
           verified: chat.verified || false,

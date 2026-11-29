@@ -3,7 +3,7 @@ import { isOAuthFlowRequest } from "../oauthRoutes";
 describe("isOAuthFlowRequest", () => {
   it.each([
     ["GET", "/api/auth/signin/google"],
-    ["GET", "/api/auth/callback/facebook"],
+    ["GET", "/api/auth/callback/google"],
     ["GET", "/api/auth/signout"],
     ["POST", "/api/auth/signin/google"],
     ["POST", "/api/auth/callback/credentials"],

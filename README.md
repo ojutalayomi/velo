@@ -21,7 +21,7 @@ A real-time chat application built with Next.js, Socket.IO, and Redux.
 - MongoDB
 - AWS S3 (presigned uploads)
 - Web Push (VAPID)
-- NextAuth (Google, Facebook)
+- NextAuth (Google)
 - **WebAuthn/Passkeys** (@simplewebauthn)
 
 ## Prerequisites
@@ -29,7 +29,7 @@ A real-time chat application built with Next.js, Socket.IO, and Redux.
 - Node.js 20+
 - MongoDB Atlas (or self-hosted)
 - AWS account (for S3 uploads)
-- Google/Facebook OAuth apps (optional)
+- A Google OAuth app (optional)
 - VAPID keys for Web Push
 
 ## Environment Variables
@@ -45,8 +45,6 @@ Create a `.env.local` in `velo/`:
   - `NEXTAUTH_SECRET`
   - `GOOGLE_CLIENT_ID`
   - `GOOGLE_CLIENT_SECRET`
-  - `FACEBOOK_CLIENT_ID`
-  - `FACEBOOK_CLIENT_SECRET`
 
 - Email (Nodemailer via Gmail or your SMTP)
   - `EMAIL_USER`
@@ -103,8 +101,8 @@ Optional (if used by deploy):
 
 ## Auth
 
-- NextAuth configured with Google and Facebook providers
-- Requires `NEXTAUTH_SECRET`, Google/Facebook client credentials
+- NextAuth configured with the Google provider (only verified Google emails are accepted)
+- Requires `NEXTAUTH_SECRET`, Google client credentials
 - JWTs signed with `JWT_SECRET`
 
 ## CI: Auto PR from dev -> main

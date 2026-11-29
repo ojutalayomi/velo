@@ -14,7 +14,6 @@ jest.mock("jose", () => ({
 jest.mock("bson", () => ({ ObjectId: class {} }));
 jest.mock("next/headers", () => ({ cookies: jest.fn(), headers: jest.fn() }));
 jest.mock("next-auth/providers/google", () => jest.fn());
-jest.mock("next-auth/providers/facebook", () => jest.fn());
 jest.mock("uuid", () => ({ v4: () => "id" }));
 jest.mock("../class/User", () => ({ SocialMediaUser: class {}, UserSchema: class {} }));
 // The real driver is ESM-only, which jest can't load; the rules under test only need these two.

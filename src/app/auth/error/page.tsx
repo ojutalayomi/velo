@@ -1,20 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+
+import { authErrorMessage } from "@/lib/authErrorMessage";
+
+function Message() {
+  const code = useSearchParams()?.get("error") ?? null;
+  return <p className="max-w-md px-6 text-center text-lg">{authErrorMessage(code)}</p>;
+}
 
 export default function AuthError() {
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const searchParams = new URLSearchParams(window.location.search);
-    const errorParam = searchParams.get("error");
-    setError(errorParam);
-  }, []);
-
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center">
-      <h1 className="mb-4 text-4xl font-bold text-red-600">Authentication Error</h1>
-      <p className="text-lg text-red-500">An error occurred: {error}</p>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4">
+      <h1 className="text-3xl font-bold text-red-600">Couldn&apos;t sign you in</h1>
+      <Suspense fallback={null}>
+        <Message />
+      </Suspense>
+      <Link href="/accounts/login" className="underline">
+        Back to sign in
+      </Link>
     </div>
   );
 }

@@ -22,7 +22,6 @@ jest.mock("bson", () => ({ ObjectId: class {} }));
 const mockCookies = jest.fn();
 jest.mock("next/headers", () => ({ cookies: (...a: unknown[]) => mockCookies(...a), headers: jest.fn() }));
 jest.mock("next-auth/providers/google", () => jest.fn());
-jest.mock("next-auth/providers/facebook", () => jest.fn());
 jest.mock("uuid", () => ({ v4: () => "id" }));
 jest.mock("../class/User", () => ({ SocialMediaUser: class {}, UserSchema: class {} }));
 jest.mock("mongodb", () => ({ ObjectId: class { static isValid() { return true; } } }));

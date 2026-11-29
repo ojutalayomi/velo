@@ -27,7 +27,7 @@ const signIn = authOptions.callbacks!.signIn as (a: unknown) => Promise<string>;
 const google = (email: string) => ({
   user: { email, name: "Ada Lovelace", image: "" },
   account: { provider: "google" },
-  profile: { sub: "g-1" },
+  profile: { sub: "g-1", email_verified: true },
 });
 
 beforeEach(() => {
@@ -65,4 +65,26 @@ it("sends an existing account that never used this provider to the consent page,
   const token = decodeURIComponent(to.split("token=")[1]);
   const { payload } = await jwtVerify(token, new TextEncoder().encode("test-secret"));
   expect(payload.email).toBe("ada@example.com");
+});
+
+describe("a profile the provider did not verify", () => {
+  const refused = async (input: unknown) => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    users.docs.push({ _id: "u1", email: "ada@example.com", providers: { google: { id: "g-1" } } });
+    expect(await signIn(input)).toBe(false);
+    expect(setSession).not.toHaveBeenCalled();
+    expect(storeInDB).not.toHaveBeenCalled();
+    expect(users.collection.findOne).not.toHaveBeenCalled();
+  };
+  const base = google("ada@example.com");
+
+  it.each([
+    ["email_verified is false", { ...base, profile: { sub: "g-1", email_verified: false } }],
+    ["email_verified is missing", { ...base, profile: { sub: "g-1" } }],
+    ["email_verified is a string", { ...base, profile: { sub: "g-1", email_verified: "true" } }],
+    ["there is no profile", { ...base, profile: undefined }],
+    ["there is no email", { ...base, user: { name: "A" } }],
+    ["the provider is not supported", { ...base, account: { provider: "facebook" } }],
+    ["there is no account", { ...base, account: null }],
+  ])("refuses sign-in when %s, without touching any account", async (_label, input) => refused(input));
 });

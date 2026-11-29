@@ -49,7 +49,7 @@ export class SocialMediaUser implements UserSchema {
   public resetToken: string | undefined;
   public resetTokenExpiry: number | undefined;
   public lastResetAttempt: Record<string, string> | undefined;
-  public providers: Record<string, any>; // For third-party auth (e.g., Google, Facebook)
+  public providers: Record<string, any>; // For third-party auth (Google)
   public signUpCount: number;
 
   // PUBLIC PROFILE INFORMATION

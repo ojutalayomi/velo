@@ -3,11 +3,11 @@ import { jwtVerify, SignJWT } from "jose";
 import { cookies, headers } from "next/headers";
 import { AuthOptions as NextAuthOptions, User, Account, Profile } from "next-auth";
 import { AdapterUser } from "next-auth/adapters";
-import FacebookProvider from "next-auth/providers/facebook";
 import GoogleProvider from "next-auth/providers/google";
 import { v4 as uuidv4 } from "uuid";
 
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
+import { isTrustedOAuthProfile } from "@/lib/oauthProfile";
 import { MongoDBClient } from "@/lib/mongodb";
 import { isSessionActive, sessionKey } from "@/lib/sessions";
 import { isUserSuspended } from "@/lib/suspension";
@@ -67,10 +67,6 @@ export const authOptions: NextAuthOptions = {
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     }),
-    FacebookProvider({
-      clientId: process.env.FACEBOOK_CLIENT_ID!,
-      clientSecret: process.env.FACEBOOK_CLIENT_SECRET!,
-    }),
   ],
   secret: process.env.NEXTAUTH_SECRET,
   pages: {
@@ -90,6 +86,14 @@ export const authOptions: NextAuthOptions = {
       email?: { verificationRequest?: boolean | undefined } | undefined;
       credentials?: Record<string, unknown> | undefined;
     }) {
+      // The address decides which account this is, so the provider must vouch that its owner has
+      // proved they control it. Without this, anyone could register someone else's address with the
+      // provider (unverified) and be signed in to, or offered a link to, that person's account.
+      if (!isTrustedOAuthProfile(account?.provider, user.email, profile)) {
+        console.warn("OAuth sign-in refused: the provider did not verify the email address");
+        return false;
+      }
+
       try {
         const db = await new MongoDBClient().init();
         const users = db.users();

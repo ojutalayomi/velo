@@ -1,0 +1,52 @@
+/** @jest-environment node */
+import { ObjectId } from "mongodb";
+
+import handler from "@/pages/api/user/update";
+
+const uid = new ObjectId();
+let current: Record<string, unknown>;
+const updateOne = jest.fn(async () => ({}));
+
+jest.mock("@/lib/auth", () => ({ verifyToken: jest.fn(async () => ({ _id: uid.toString() })) }));
+jest.mock("@/lib/mongodb", () => ({
+  MongoDBClient: jest.fn().mockImplementation(() => ({
+    init: async () => ({ users: () => ({ findOne: async () => current, updateOne }) }),
+  })),
+}));
+
+const run = async (body: unknown) => {
+  const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+  await handler({ method: "PUT", cookies: { velo_12: "t" }, body } as never, res as never);
+  return res;
+};
+
+beforeEach(() => {
+  updateOne.mockClear();
+  current = { _id: uid, username: "me", displayPicture: "https://lh3.googleusercontent.com/a/me", coverPhoto: "" };
+});
+
+it("refuses a picture hosted somewhere else", async () => {
+  const res = await run({ displayPicture: "https://evil.example/pixel.png" });
+  expect(res.status).toHaveBeenCalledWith(400);
+  expect(updateOne).not.toHaveBeenCalled();
+});
+
+it("refuses a cover photo from the profile bucket and one over plain http", async () => {
+  expect((await run({ coverPhoto: "https://profile-display-images.s3.amazonaws.com/a.png" })).status).toHaveBeenCalledWith(400);
+  expect((await run({ coverPhoto: "http://profile-banner-images.s3.amazonaws.com/a.png" })).status).toHaveBeenCalledWith(400);
+});
+
+it("accepts a picture uploaded to our bucket", async () => {
+  const res = await run({ displayPicture: "https://profile-display-images.s3.amazonaws.com/2026/a.png" });
+  expect(res.status).toHaveBeenCalledWith(200);
+  expect(updateOne).toHaveBeenCalled();
+});
+
+it("lets an account keep the picture it already has, such as Google's", async () => {
+  const res = await run({ displayPicture: "https://lh3.googleusercontent.com/a/me", bio: "hi" });
+  expect(res.status).toHaveBeenCalledWith(200);
+});
+
+it("lets a picture be removed", async () => {
+  expect((await run({ displayPicture: "" })).status).toHaveBeenCalledWith(200);
+});

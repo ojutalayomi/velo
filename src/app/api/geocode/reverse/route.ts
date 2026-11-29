@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
+import { createRateLimiter } from "@/lib/rateLimit";
 import { getAuthenticatedUserId } from "@/lib/statusServer";
+
+// Nominatim's usage policy allows about one request a second for the whole app, so one account gets far less.
+const limiter = createRateLimiter(20, 60_000);
 
 interface NominatimAddress {
   neighbourhood?: string;
@@ -18,6 +22,13 @@ export async function GET(request: Request) {
   try {
     const userId = await getAuthenticatedUserId();
     if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    const limit = limiter(userId);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { message: "Too many requests" },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+      );
+    }
 
     const params = new URL(request.url).searchParams;
     const lat = Number(params.get("lat"));

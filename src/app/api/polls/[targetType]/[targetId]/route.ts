@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { isChatMember } from "@/lib/chatMembership";
 import { MongoDBClient } from "@/lib/mongodb";
+import { loadPostPoll } from "@/lib/pollAccess";
 import {
   isPollClosed,
   parsePollContent,
@@ -25,8 +26,7 @@ async function loadPoll(
   userId: string
 ): Promise<PollData | null> {
   if (targetType === "post") {
-    const post = await db.posts().findOne({ PostID: targetId }, { projection: { Poll: 1 } });
-    return post?.Poll ?? null;
+    return loadPostPoll(db, targetId, userId);
   }
   if (!ObjectId.isValid(targetId)) return null;
   const message = await db

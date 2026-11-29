@@ -20,11 +20,21 @@ const MAX_USERNAME = 50;
 const MAX_PASSWORD = 256;
 const MAX_PICTURE = 1024;
 
-// Profile pictures at sign-up are only ever ones the app uploaded itself (the page uploads first).
+// Profile pictures and covers are only ever ones the app uploaded itself (the page uploads first).
 const PROFILE_PICTURE_HOST = /^profile-display-images\.s3([.-][a-z0-9-]+)*\.amazonaws\.com$/;
+const COVER_PHOTO_HOST = /^profile-banner-images\.s3([.-][a-z0-9-]+)*\.amazonaws\.com$/;
 
 /** "" (no picture) or an https link into our profile-picture bucket. */
 export function isAllowedProfilePicture(value: string): boolean {
+  return isOurImage(value, PROFILE_PICTURE_HOST);
+}
+
+/** "" (no cover) or an https link into our banner bucket. */
+export function isAllowedCoverPhoto(value: string): boolean {
+  return isOurImage(value, COVER_PHOTO_HOST);
+}
+
+function isOurImage(value: string, hostPattern: RegExp): boolean {
   if (value === "") return true;
   // Looked at before parsing: `new URL` quietly resolves "/a/../b" and decodes nothing, so the
   // dangerous spellings are only visible in the raw text.
@@ -33,7 +43,7 @@ export function isAllowedProfilePicture(value: string): boolean {
     const url = new URL(value);
     return (
       url.protocol === "https:" &&
-      PROFILE_PICTURE_HOST.test(url.hostname) &&
+      hostPattern.test(url.hostname) &&
       !url.username &&
       !url.password &&
       !url.port &&

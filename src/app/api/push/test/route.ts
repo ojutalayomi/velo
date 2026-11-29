@@ -1,12 +1,24 @@
 import { NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
+import { createRateLimiter } from "@/lib/rateLimit";
 import { isPushConfigured, sendPushToUserId } from "@/lib/push";
+
+// A test push is a real notification to the user's devices, so it cannot be fired in a loop.
+const limiter = createRateLimiter(10, 60_000);
 
 export async function POST() {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
+  const limit = limiter(userId);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { message: "Too many requests" },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } }
+    );
   }
 
   if (!isPushConfigured()) {

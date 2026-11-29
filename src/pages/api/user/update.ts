@@ -5,6 +5,7 @@ import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
 import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
 import { isReservedUsername, USERNAME_REGEX, USERNAME_RULE_MESSAGE } from "@/lib/usernameRules";
+import { isAllowedCoverPhoto, isAllowedProfilePicture } from "@/lib/signupRules";
 import { Payload } from "@/lib/types/type";
 
 const USERNAME_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -97,6 +98,17 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const currentUser = await users.findOne({ _id });
     if (!currentUser) {
       return res.status(404).json({ message: "User not found" });
+    }
+
+    // A new picture must be one we stored. Sending back what the account already has is always fine
+    // (accounts made with Google start with Google's picture, and the edit form sends it again).
+    const imageRules = { displayPicture: isAllowedProfilePicture, coverPhoto: isAllowedCoverPhoto } as const;
+    for (const key of ["displayPicture", "coverPhoto"] as const) {
+      const next = set[key];
+      if (typeof next !== "string" || next === (currentUser[key] ?? "")) continue;
+      if (!imageRules[key](next)) {
+        return res.status(400).json({ message: key === "displayPicture" ? "Invalid profile picture URL" : "Invalid cover photo URL" });
+      }
     }
 
     // Username changes: unique, not reserved, and rate-limited.

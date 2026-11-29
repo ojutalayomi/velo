@@ -14,6 +14,13 @@ export const VISITOR_LIMIT_PER_MINUTE = 120;
 /** `/api/getuser` is called once per page load; it is the cheapest way to probe for a session. */
 export const GETUSER_LIMIT_PER_MINUTE = 30;
 
+/**
+ * Invite links: a preview is open to anyone who holds a link (no sign-in) and a join changes a
+ * group, so both are counted far more tightly than ordinary traffic. A real person opens a link or
+ * two a minute. The link itself is 192 random bits, so this is about cost and noise, not guessing.
+ */
+export const INVITE_LIMIT_PER_MINUTE = 20;
+
 /** Server-to-server calls (the socket server pushes from one address, with a shared secret). */
 const EXEMPT_PREFIXES = ["/api/push/send"];
 
@@ -33,6 +40,9 @@ export function apiThrottleRules(pathname: string, userId: string | null, addres
       windowSeconds: 60,
     },
   ];
+  if (pathname.startsWith("/api/invites/")) {
+    rules.push({ name: "api-invite", subject, limit: INVITE_LIMIT_PER_MINUTE, windowSeconds: 60 });
+  }
   if (pathname === "/api/getuser") {
     rules.push({ name: "api-getuser", subject, limit: GETUSER_LIMIT_PER_MINUTE, windowSeconds: 60 });
   }

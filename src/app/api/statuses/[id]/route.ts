@@ -1,8 +1,10 @@
 import { ObjectId } from "mongodb";
 import { after, NextResponse } from "next/server";
 
+import { deleteBucketObjects } from "@/lib/chatFiles";
 import { MongoDBClient } from "@/lib/mongodb";
 import { emitViaSocketServer } from "@/lib/socket";
+import { deletableStatusKeys, STATUS_MEDIA_BUCKET } from "@/lib/statusMedia";
 import {
   ensureStatusIndexes,
   getAuthenticatedUserId,
@@ -32,6 +34,14 @@ export async function DELETE(_: Request, { params }: { params: Promise<{ id: str
       db.statusViewers().deleteMany({ statusId: id }),
       db.statusLikes().deleteMany({ statusId: id }),
     ]);
+
+    // The file goes once nothing shows it any more. Best effort: the status is already gone either way.
+    try {
+      const keys = await deletableStatusKeys(db, [status], userId);
+      if (keys.length) await deleteBucketObjects(STATUS_MEDIA_BUCKET, keys);
+    } catch (error) {
+      console.error("[api/statuses/:id] could not remove the status media:", error);
+    }
 
     const targetUserIds = Array.from(new Set([userId, ...(await getFollowerUserIds(db, userId))]));
     after(async () => {

@@ -14,6 +14,15 @@ export const usableKeys = (keys: string[]) => keys.filter((k) => typeof k === "s
  */
 export async function deleteChatObjects(
   keys: string[],
+  client?: Pick<S3Client, "send">
+): Promise<void> {
+  return deleteBucketObjects(CHAT_FILES_BUCKET, keys, client);
+}
+
+/** Deletes objects by key from one of our buckets, with the same failure rule as `deleteChatObjects`. */
+export async function deleteBucketObjects(
+  bucket: string,
+  keys: string[],
   client: Pick<S3Client, "send"> = new S3Client({
     region: process.env.AWS_REGION,
     credentials: {
@@ -26,7 +35,7 @@ export async function deleteChatObjects(
   for (let i = 0; i < usable.length; i += BATCH) {
     const result = await client.send(
       new DeleteObjectsCommand({
-        Bucket: CHAT_FILES_BUCKET,
+        Bucket: bucket,
         Delete: { Objects: usable.slice(i, i + BATCH).map((Key) => ({ Key })), Quiet: true },
       })
     );

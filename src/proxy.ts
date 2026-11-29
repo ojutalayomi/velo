@@ -3,6 +3,8 @@ import { kv } from "@vercel/kv";
 import { jwtVerify } from "jose";
 import { NextRequest, NextResponse } from "next/server";
 
+import { isSessionActive } from "@/lib/sessions";
+
 const ratelimit = new Ratelimit({
   redis: kv,
   limiter: Ratelimit.slidingWindow(3, "30 s"),
@@ -34,6 +36,11 @@ export const config = {
   ],
 };
 
+/**
+ * Whether the cookie holds a signed, unexpired token whose session has not been ended (signed out,
+ * removed as a device, password reset, suspended). If the session store cannot be reached the answer
+ * is "yes", like everywhere else: an outage must not lock everyone out of the app.
+ */
 async function hasValidSession(request: NextRequest): Promise<boolean> {
   const raw = request.cookies.get("velo_12")?.value;
   if (!raw || !process.env.JWT_SECRET) return false;
@@ -41,7 +48,7 @@ async function hasValidSession(request: NextRequest): Promise<boolean> {
   try {
     const secret = new TextEncoder().encode(process.env.JWT_SECRET);
     const { payload } = await jwtVerify(token, secret);
-    return typeof payload._id === "string" && !!payload._id;
+    return typeof payload._id === "string" && !!payload._id && (await isSessionActive(token, payload._id));
   } catch {
     return false;
   }
@@ -53,7 +60,13 @@ export default async function proxy(request: NextRequest) {
     if (await hasValidSession(request)) return NextResponse.next();
     const loginUrl = new URL("/accounts/login", request.url);
     loginUrl.searchParams.set("backto", pathname + search);
-    return NextResponse.redirect(loginUrl);
+    const redirect = NextResponse.redirect(loginUrl);
+    // A cookie that is present but no longer good (expired, signed out elsewhere) would only be
+    // sent again and again; drop it.
+    if (request.cookies.has("velo_12")) {
+      redirect.cookies.set("velo_12", "", { httpOnly: true, secure: true, sameSite: "strict", maxAge: 0, path: "/" });
+    }
+    return redirect;
   }
 
   const ip =

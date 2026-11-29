@@ -37,9 +37,21 @@ describe("GET /api/socket-token", () => {
     expect((await GET()).status).toBe(401);
   });
 
-  it("hands out no token when the socket secret is not configured", async () => {
+  it("says so, with a 503, when the socket secret is not configured (it does not hand back an empty token)", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
     delete process.env.SOCKET_AUTH_SECRET;
-    expect(await (await GET()).json()).toEqual({ token: null });
+    const res = await GET();
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.token).toBeUndefined();
+    expect(body.message).toMatch(/not configured/i);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("still refuses a signed-out visitor with 401 before saying anything about configuration", async () => {
+    delete process.env.SOCKET_AUTH_SECRET;
+    session = null;
+    expect((await GET()).status).toBe(401);
   });
 
   it("answers 429 once one user asks more than 30 times a minute", async () => {

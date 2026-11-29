@@ -27,8 +27,14 @@ export async function GET() {
   // Tied to this session: the socket server stops accepting it once the session is signed out.
   const token = await signSocketToken(userId, SOCKET_TOKEN_TTL_SECONDS, sid);
   if (!token) {
-    // Not configured: clients carry on without a token (the socket server decides if that is allowed).
-    return NextResponse.json({ token: null }, { headers: { "Cache-Control": "private, no-store" } });
+    // Not configured. Saying so is better than handing back an empty token that clients quietly
+    // carry on without: the socket server refuses connections with no token, so this is a
+    // deployment mistake to fix, not a state to work around.
+    console.error("SOCKET_AUTH_SECRET is not set: cannot issue socket tokens");
+    return NextResponse.json(
+      { message: "Realtime authentication is not configured" },
+      { status: 503, headers: { "Cache-Control": "private, no-store" } }
+    );
   }
 
   return NextResponse.json(

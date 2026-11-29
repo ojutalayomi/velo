@@ -1,6 +1,5 @@
 import { hashSecret } from "@/lib/accountTokens";
 import { MongoDBClient, TokensSchema } from "@/lib/mongodb";
-import { closeUserSockets } from "@/lib/socket";
 
 /*
  * A session is a signed token in the `velo_12` cookie plus a row in `Tokens` made when it was
@@ -117,6 +116,8 @@ export async function revokeUserSessions(userId: string, options: { exceptToken?
     known.set(keyOf(options.exceptToken), { userId, at: Date.now() });
   }
   // Close the connections that belonged to the sessions just ended; the device that asked keeps its own.
+  // Loaded here, not at the top: this file is also used by the proxy, which has no use for the socket client.
+  const { closeUserSockets } = await import("@/lib/socket");
   if (options.exceptToken) await closeUserSockets(userId, { exceptSid: sessionKey(options.exceptToken) });
   else await closeUserSockets(userId);
   return deletedCount;

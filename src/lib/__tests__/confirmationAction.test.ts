@@ -78,3 +78,8 @@ it("refuses an email that is not a string without touching the database", async 
   expect(await generateCode(undefined as never)).toEqual({ message: "Enter a valid email address" });
   expect(users.collection.findOne).not.toHaveBeenCalled();
 });
+
+it("finds a waiting account whatever case the address is written in", async () => {
+  await ask("  ADA@Example.com ");
+  expect(confirmationEmail).toHaveBeenCalledTimes(1);
+});

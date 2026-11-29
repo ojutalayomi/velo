@@ -1,14 +1,14 @@
-import { Ratelimit } from "@upstash/ratelimit";
-import { kv } from "@vercel/kv";
 import { jwtVerify } from "jose";
 import { NextRequest, NextResponse } from "next/server";
 
+import { apiThrottleRules, isThrottledApiPath } from "@/lib/apiThrottle";
+import { clientAddress } from "@/lib/authThrottle";
+import { getRedis } from "@/lib/redis";
+import { consumeRedisThrottles } from "@/lib/redisThrottle";
 import { isSessionActive } from "@/lib/sessions";
 
-const ratelimit = new Ratelimit({
-  redis: kv,
-  limiter: Ratelimit.slidingWindow(3, "30 s"),
-});
+/** A slow Redis must not slow every API call: past this the request goes through uncounted. */
+const THROTTLE_TIMEOUT_MS = 1500;
 
 /** Page routes that require a registered (signed-in) user. */
 const PROTECTED_PREFIXES = [
@@ -24,7 +24,7 @@ const PROTECTED_PREFIXES = [
 
 export const config = {
   matcher: [
-    "/api/getuser",
+    "/api/:path*",
     "/home/:path*",
     "/chats/:path*",
     "/bookmarks/:path*",
@@ -54,6 +54,52 @@ async function hasValidSession(request: NextRequest): Promise<boolean> {
   }
 }
 
+/** The account a signed cookie names, or null. Signature and expiry only: no database read. */
+async function signedInUserId(request: NextRequest): Promise<string | null> {
+  const raw = request.cookies.get("velo_12")?.value;
+  if (!raw || !process.env.JWT_SECRET) return null;
+  try {
+    const token = decodeURIComponent(raw).replace(/"/g, "");
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.JWT_SECRET));
+    return typeof payload._id === "string" && payload._id ? payload._id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A 429 when the caller is over a limit; null when allowed. Any failure of the counter lets it through. */
+async function throttleApi(request: NextRequest): Promise<NextResponse | null> {
+  try {
+    const redis = getRedis();
+    if (!redis) return null; // REDIS_URL not set: nothing to count with
+    const rules = apiThrottleRules(
+      request.nextUrl.pathname,
+      await signedInUserId(request),
+      clientAddress(Object.fromEntries(request.headers))
+    );
+    if (rules.length === 0) return null;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const result = await Promise.race([
+      consumeRedisThrottles(redis, rules),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), THROTTLE_TIMEOUT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
+
+    if (result && !result.allowed) {
+      return NextResponse.json(
+        { message: "Too many requests. Please slow down." },
+        { status: 429, headers: { "Retry-After": String(result.retryAfterSeconds) } }
+      );
+    }
+  } catch (error) {
+    // Do not block app traffic if the counter is unreachable.
+    console.error("API throttle error:", error);
+  }
+  return null;
+}
+
 export default async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
@@ -69,28 +115,8 @@ export default async function proxy(request: NextRequest) {
     return redirect;
   }
 
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",").shift()?.trim() ||
-    request.nextUrl.hostname ||
-    "127.0.0.1";
-
-  const hasKV = !!process.env.KV_REST_API_URL && !!process.env.KV_REST_API_TOKEN;
-
-  try {
-    if (process.env.NODE_ENV === "production" && hasKV) {
-      const { success } = await ratelimit.limit(ip);
-      if (!success) {
-        return NextResponse.json(
-          { role: "assistant", content: "too many requests" },
-          { status: 429 }
-        );
-      }
-    }
-    // If KV isn’t configured, allow the request (optional: add local in-memory limiter here)
-    return NextResponse.next();
-  } catch (error) {
-    console.error("Ratelimit error:", error);
-    // Don’t block app traffic if the ratelimit infra is unreachable
-    return NextResponse.next();
+  if (isThrottledApiPath(pathname)) {
+    return (await throttleApi(request)) ?? NextResponse.next();
   }
+  return NextResponse.next();
 }

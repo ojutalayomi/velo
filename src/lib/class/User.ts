@@ -82,8 +82,10 @@ export class SocialMediaUser implements UserSchema {
   // You could infer 'ORGANIZATION' based on 'Google Gemini' name and content
   public passkeys: PasskeyCredential[];
 
-  constructor(data: UserSchema & { accountType?: AccountType }) {
-    this.isNull = data === null || data === undefined;
+  constructor(input: (UserSchema & { accountType?: AccountType }) | null | undefined) {
+    // A look-up that found nobody is passed straight in; `isUserNull()` says so.
+    this.isNull = input === null || input === undefined;
+    const data = (input ?? {}) as UserSchema & { accountType?: AccountType };
     this._id = data._id || new ObjectId();
     this.userId = data.userId;
     this.username = data.username;

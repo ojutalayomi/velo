@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { clientAddress, consumeThrottles, passkeyThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser } from "@/lib/class/User";
+import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { generatePasskeyAuthenticationOptions } from "@/lib/webauthn";
 
@@ -51,9 +52,10 @@ export async function POST(request: NextRequest) {
 
     // If username is provided, find user and their credentials
     if (username) {
-      const userDoc = await db.users().findOne({
-        $or: [{ username }, { email: username }],
-      });
+      // Usernames cannot contain "@", so the two kinds of identifier never overlap.
+      const userDoc = username.includes("@")
+        ? await db.users().findOne({ email: normalizeEmail(username) }, { collation: EMAIL_COLLATION })
+        : await db.users().findOne({ username });
 
       if (userDoc) {
         const user = new SocialMediaUser(userDoc);

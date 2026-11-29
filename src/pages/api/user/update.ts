@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
 import { isReservedUsername, USERNAME_REGEX, USERNAME_RULE_MESSAGE } from "@/lib/usernameRules";
 import { Payload } from "@/lib/types/type";
 
@@ -114,7 +115,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         username: { $regex: `^${username}$`, $options: "i" },
         _id: { $ne: _id },
       });
-      if (taken) {
+      // A name held only by a sign-up nobody confirmed (for over a day) is free to take.
+      if (taken && !(isStalePendingSignup(taken) && (await purgePendingSignup(db, taken)))) {
         return res.status(409).json({ message: "That username is not available" });
       }
       set.usernameChangedAt = new Date().toISOString();

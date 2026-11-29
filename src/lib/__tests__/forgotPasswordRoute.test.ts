@@ -93,3 +93,9 @@ it("refuses anything that is not an email address, without touching the database
   }
   expect(users.collection.findOne).not.toHaveBeenCalled();
 });
+
+it("finds the account whatever case the address is written in or stored in", async () => {
+  users.docs[0].email = "Ada@Example.com";
+  await call({ email: "  ADA@example.COM " });
+  expect(passwordResetEmail).toHaveBeenCalledTimes(1);
+});

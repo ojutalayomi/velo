@@ -8,13 +8,21 @@ import { createFakeTokens, hashedRow, legacyRow } from "./helpers/fakeTokens";
 import { clearSessionCache } from "../sessions";
 
 let tokens: ReturnType<typeof createFakeTokens>;
+const counters = new Map<string, number>();
+let redisDown = false;
+let redisConfigured = true;
+const fakeRedis = {
+  eval: async (_script: string, _n: number, key: string) => {
+    if (redisDown) throw new Error("redis down");
+    const count = (counters.get(key) ?? 0) + 1;
+    counters.set(key, count);
+    return [count, 30_000];
+  },
+};
+jest.mock("@/lib/redis", () => ({ getRedis: () => (redisConfigured ? fakeRedis : null) }));
 let dbDown = false;
 const init = jest.fn();
 
-jest.mock("@upstash/ratelimit", () => ({
-  Ratelimit: Object.assign(class { limit = async () => ({ success: true }); }, { slidingWindow: () => ({}) }),
-}));
-jest.mock("@vercel/kv", () => ({ kv: {} }));
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
     async init() {
@@ -29,8 +37,8 @@ const USER = "64b7f0c2a1b2c3d4e5f60718";
 const sign = (expires = "15d") =>
   new SignJWT({ _id: USER }).setProtectedHeader({ alg: "HS256" }).setExpirationTime(expires).sign(new TextEncoder().encode("test-secret"));
 
-const request = (path: string, cookie?: string) =>
-  new NextRequest(`https://velo.test${path}`, { headers: cookie ? { cookie: `velo_12=${cookie}` } : {} });
+const request = (path: string, cookie?: string, headers: Record<string, string> = {}) =>
+  new NextRequest(`https://velo.test${path}`, { headers: { ...(cookie ? { cookie: `velo_12=${cookie}` } : {}), ...headers } });
 const passes = (res: Response) => res.status === 200 && res.headers.get("x-middleware-next") === "1";
 
 let token: string;
@@ -39,6 +47,9 @@ beforeEach(async () => {
   token = await sign();
   tokens = createFakeTokens([hashedRow(1, token, USER)]);
   dbDown = false;
+  counters.clear();
+  redisDown = false;
+  redisConfigured = true;
   init.mockReset();
   clearSessionCache();
   jest.spyOn(console, "error").mockImplementation(() => {});
@@ -101,5 +112,70 @@ describe("pages that are not protected", () => {
     const res = await proxy(request("/explore", token));
     expect(passes(res)).toBe(true);
     expect(init).not.toHaveBeenCalled();
+  });
+});
+
+describe("API throttling", () => {
+  const limited = (res: Response) => res.status === 429;
+  const visitor = (path: string, ip = "9.9.9.9") => request(path, undefined, { "x-forwarded-for": ip });
+  beforeEach(() => {
+    process.env.VERCEL = "1"; // forwarded addresses are only believed on Vercel
+  });
+  afterEach(() => {
+    delete process.env.VERCEL;
+  });
+
+  it("stops a visitor after their allowance, with a Retry-After", async () => {
+    for (let i = 0; i < 120; i++) expect(passes(await proxy(visitor("/api/explore")))).toBe(true);
+    const res = await proxy(visitor("/api/explore"));
+    expect(limited(res)).toBe(true);
+    expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  it("counts visitors separately by address", async () => {
+    for (let i = 0; i < 121; i++) await proxy(visitor("/api/explore", "1.1.1.1"));
+    expect(passes(await proxy(visitor("/api/explore", "2.2.2.2")))).toBe(true);
+  });
+
+  it("counts a signed-in caller as the account, not the shared address", async () => {
+    for (let i = 0; i < 130; i++) {
+      expect(passes(await proxy(request("/api/explore", token, { "x-forwarded-for": "9.9.9.9" })))).toBe(true);
+    }
+    for (let i = 0; i < 121; i++) await proxy(visitor("/api/explore"));
+    expect(passes(await proxy(request("/api/explore", token, { "x-forwarded-for": "9.9.9.9" })))).toBe(true);
+  });
+
+  it("keeps /api/getuser to a lower ceiling", async () => {
+    for (let i = 0; i < 30; i++) expect(passes(await proxy(request("/api/getuser", token)))).toBe(true);
+    expect(limited(await proxy(request("/api/getuser", token)))).toBe(true);
+  });
+
+  it("does not trust a forged cookie to pick the account that is counted", async () => {
+    for (let i = 0; i < 120; i++) await proxy(request("/api/explore", "forged", { "x-forwarded-for": "7.7.7.7" }));
+    expect(limited(await proxy(request("/api/explore", "forged", { "x-forwarded-for": "7.7.7.7" })))).toBe(true);
+  });
+
+  it("leaves the socket server's push calls alone", async () => {
+    for (let i = 0; i < 200; i++) expect(passes(await proxy(visitor("/api/push/send")))).toBe(true);
+  });
+
+  it("does not count when the address is unknown (everyone would share one bucket)", async () => {
+    delete process.env.VERCEL;
+    for (let i = 0; i < 200; i++) expect(passes(await proxy(request("/api/explore")))).toBe(true);
+  });
+
+  it("lets traffic through when the counter cannot be reached", async () => {
+    redisDown = true;
+    for (let i = 0; i < 130; i++) expect(passes(await proxy(visitor("/api/explore")))).toBe(true);
+  });
+
+  it("does not count at all when REDIS_URL is not set", async () => {
+    redisConfigured = false;
+    for (let i = 0; i < 200; i++) expect(passes(await proxy(visitor("/api/explore")))).toBe(true);
+  });
+
+  it("does not count pages", async () => {
+    for (let i = 0; i < 200; i++) await proxy(visitor("/explore"));
+    expect(counters.size).toBe(0);
   });
 });

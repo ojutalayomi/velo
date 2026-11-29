@@ -3,6 +3,8 @@ import { ObjectId } from "mongodb";
 import { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
+import { deleteChatCompletely } from "@/lib/chatDeletion";
+import { deleteChatObjects } from "@/lib/chatFiles";
 import { ensureChatDmIndex, isChatMember, isDuplicateKeyError } from "@/lib/chatMembership";
 import { UserSchema } from "@/lib/class/User";
 import { DEFAULT_MESSAGE_LIMIT, pagingMeta, parsePaging } from "@/lib/apiPagination";
@@ -725,7 +727,7 @@ export const chatRepository = {
       if (chat.chatType === "Group" && !chat.adminIds?.includes(payload._id)) {
         return res.status(403).json({ error: "Only group admins can delete this group" });
       }
-      await db.chats().deleteOne({ _id: new ObjectId(id) });
+      await deleteChatCompletely(db, id, { deleteObjects: deleteChatObjects });
       res.status(204).json("");
     } catch (error) {
       console.error(error);

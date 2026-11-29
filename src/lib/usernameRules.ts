@@ -1,5 +1,8 @@
 /** What a username may be. Used by sign-up and by the profile editor, so the two cannot drift. */
 
+/** Two names that differ only in case are the same name (`Ada` and `ada` would share one profile URL). */
+export const USERNAME_COLLATION = { locale: "en", strength: 2 } as const;
+
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 export const USERNAME_RULE_MESSAGE = "Username must be 3-20 letters, numbers or underscores";
 

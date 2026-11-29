@@ -4,11 +4,29 @@ import { headers } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 import { setCookie } from "@/lib/auth";
+import { clientAddress, consumeThrottles, emailLinkThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
+import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
+
+/** A 429 response when this address has used up its allowance, otherwise null. */
+async function tooManyAttempts(request: NextRequest): Promise<NextResponse | null> {
+  const db = await new MongoDBClient().init();
+  const throttle = await consumeThrottles(
+    await db.getDb(),
+    emailLinkThrottleRules("provider-consent", clientAddress(Object.fromEntries(request.headers)))
+  );
+  if (throttle.allowed) return null;
+  return NextResponse.json(
+    { error: "Too many attempts. Please try again later." },
+    { status: 429, headers: { "Retry-After": String(throttle.retryAfterSeconds) } }
+  );
+}
 
 export async function GET(request: NextRequest) {
   try {
+    const limited = await tooManyAttempts(request);
+    if (limited) return limited;
     const searchParams = request.nextUrl.searchParams;
     const token = searchParams.get("token");
 
@@ -51,6 +69,8 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const limited = await tooManyAttempts(request);
+    if (limited) return limited;
     const body = await request.json();
     const { token } = body;
 
@@ -81,7 +101,7 @@ export async function POST(request: NextRequest) {
     const db = await new MongoDBClient().init();
     const users = db.users();
 
-    const user = await users.findOne({ email });
+    const user = await users.findOne({ email: normalizeEmail(email) }, { collation: EMAIL_COLLATION });
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -92,7 +112,7 @@ export async function POST(request: NextRequest) {
     // Update providers field
     const currentProviders = existingUser.providers || {};
     await users.updateOne(
-      { email },
+      { _id: user._id },
       {
         $set: {
           lastLogin: new Date().toISOString(),

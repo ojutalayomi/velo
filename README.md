@@ -69,7 +69,7 @@ Create a `.env.local` in `velo/`:
 
 Optional (if used by deploy):
 
-- `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` (for @vercel/kv if configured)
+- `REDIS_URL` (e.g. `rediss://default:password@host:port`): API rate limiting in `src/proxy.ts`. Without it, API requests are not counted. Use the same Redis as the socket server if you like; keys are prefixed `rl:`.
 
 ## Scripts
 

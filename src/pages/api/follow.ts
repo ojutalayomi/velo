@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { validateFollowRequest } from "@/lib/followRules";
+import { removeFollow } from "@/lib/follows";
 import { MongoDBClient } from "@/lib/mongodb";
 import { emitViaSocketServer } from "@/lib/socket";
 import { Payload } from "@/lib/types/type";
@@ -106,23 +107,17 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     }
 
     // Unfollowing is always allowed, even across a block or for an account that is gone.
-    const deleteResult = await followers.deleteOne({ followerId, followedId });
+    const removed = await removeFollow(db, followerId, followedId);
     const followedDetails = await users.findOne({ _id: new ObjectId(followedId) }, { projection });
     if (followedDetails) followedDetails.isFollowing = false;
 
-    if (!deleteResult.deletedCount) {
+    if (!removed) {
       return res.status(200).json({
         message: "User is not following the target user",
         notFollowing: true,
         followedDetails,
       });
     }
-
-    // Counters never go below zero, even if an old drift left them low.
-    await Promise.all([
-      users.updateOne({ _id: new ObjectId(followedId), followers: { $gt: 0 } }, { $inc: { followers: -1 } }),
-      users.updateOne({ _id: new ObjectId(followerId), following: { $gt: 0 } }, { $inc: { following: -1 } }),
-    ]);
 
     try {
       await emitViaSocketServer(followerId, "unfollow", {

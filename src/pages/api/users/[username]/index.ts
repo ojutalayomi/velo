@@ -27,7 +27,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       if (typeof username !== "string") {
         return res.status(400).json({ message: "Invalid username" });
       }
-      const user = await users.findOne({ username }, { projection: PUBLIC_PROFILE_PROJECTION });
+      const user = await users.findOne({ username, isEmailConfirmed: { $ne: false } }, { projection: PUBLIC_PROFILE_PROJECTION });
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }

@@ -37,7 +37,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const db = await new MongoDBClient().init();
     const users = db.users();
-    const user = await users.findOne({ username });
+    const user = await users.findOne({ username, isEmailConfirmed: { $ne: false } });
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }

@@ -11,12 +11,14 @@ import { clientAddress, consumeThrottles, signupThrottleRules } from "@/lib/auth
 import { accountExistsEmail, confirmationEmail } from "@/lib/email";
 import { isAllowedProfilePicture, parseSignupBody } from "@/lib/signupRules";
 import { siteUrl } from "@/lib/siteUrl";
-import { usernameError } from "@/lib/usernameRules";
+import { USERNAME_COLLATION, usernameError } from "@/lib/usernameRules";
 import { MongoDBClient } from "@/lib/mongodb";
 
 import { ObjectId } from "mongodb";
 
 import { SocialMediaUser } from "@/lib/class/User";
+import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
+import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
 import { AccountType } from "@/lib/types/user";
 import { isValidPassword, PASSWORD_RULE_MESSAGE } from "@/lib/passwordPolicy";
 
@@ -29,7 +31,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Please fill in every field" }, { status: 400 });
     }
     const time = new Date().toISOString();
-    const { firstname, lastname, email, username, password, displayPicture } = input;
+    const { firstname, lastname, username, password, displayPicture } = input;
+    const email = normalizeEmail(input.email);
     const userId = uuidv4();
     const saltRounds = 10;
 
@@ -79,11 +82,14 @@ export async function POST(request: NextRequest) {
 
     // Usernames are public (they are profile URLs), so saying one is taken reveals nothing.
     const [byEmail, byUsername] = await Promise.all([
-      db.users().findOne({ email }),
-      db.users().findOne({ username }),
+      db.users().findOne({ email }, { collation: EMAIL_COLLATION }),
+      db.users().findOne({ username }, { collation: USERNAME_COLLATION }),
     ]);
-    if (byUsername && byUsername.email !== email) {
-      return NextResponse.json({ error: "Username is not available." }, { status: 409 });
+    if (byUsername && normalizeEmail(byUsername.email) !== email) {
+      // A name held by a sign-up nobody confirmed does not stay held: it is released after a day.
+      if (!isStalePendingSignup(byUsername) || !(await purgePendingSignup(db, byUsername))) {
+        return NextResponse.json({ error: "Username is not available." }, { status: 409 });
+      }
     }
 
     // Whether or not the address already has an account, the caller sees the same answer, and the

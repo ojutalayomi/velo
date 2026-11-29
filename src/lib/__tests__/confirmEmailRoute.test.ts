@@ -5,14 +5,17 @@ import { GET } from "@/app/accounts/confirm-email/[token]/route";
 import { hashSecret, newSecret } from "@/lib/accountTokens";
 
 import { createFakeUsers } from "./helpers/fakeUsers";
+import { createThrottleDb } from "./helpers/throttleDb";
 
 const setSession = jest.fn();
 const sendConfirmationEmail = jest.fn();
 let cookieValue: string | undefined;
 let users: ReturnType<typeof createFakeUsers>;
+let throttleDb = createThrottleDb();
+let forwarded = "5.5.5.5";
 
 jest.mock("next/headers", () => ({
-  headers: async () => new Headers({ "user-agent": "jest" }),
+  headers: async () => new Headers({ "user-agent": "jest", "x-forwarded-for": forwarded }),
   cookies: async () => ({ get: (name: string) => (name === "velo_signup" && cookieValue ? { value: cookieValue } : undefined) }),
 }));
 jest.mock("@/lib/auth", () => ({ setCookie: jest.fn() }));
@@ -27,7 +30,7 @@ jest.mock("@/lib/class/User", () => ({
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
     async init() {
-      return { users: () => users.collection };
+      return { users: () => users.collection, getDb: async () => throttleDb.db };
     }
   },
 }));
@@ -45,6 +48,9 @@ let token: string;
 beforeEach(async () => {
   process.env.JWT_SECRET = "test-secret";
   process.env.NEXT_PUBLIC_BASE_URL = "https://velo.test";
+  process.env.VERCEL = "1"; // forwarded addresses are only believed on Vercel
+  throttleDb = createThrottleDb();
+  forwarded = "5.5.5.5";
   cookieValue = undefined;
   setSession.mockReset();
   sendConfirmationEmail.mockReset();
@@ -120,4 +126,26 @@ it("refuses an expired or forged link", async () => {
     expect((await click(bad)).location).toContain("/accounts/confirm-email/failed");
   }
   expect(users.docs[0].isEmailConfirmed).toBe(false);
+});
+
+describe("throttling", () => {
+  afterAll(() => {
+    delete process.env.VERCEL;
+  });
+
+  it("stops one address from opening links without end, before reading any account", async () => {
+    for (let i = 0; i < 30; i++) await click("junk");
+    const findOne = jest.spyOn(users.collection, "findOne");
+    const { location } = await click(token);
+    expect(location).toMatch(/confirm-email\/failed\?message=Too%20many%20attempts/);
+    expect(findOne).not.toHaveBeenCalled();
+    expect(users.docs[0].isEmailConfirmed).toBe(false);
+  });
+
+  it("counts addresses separately", async () => {
+    for (let i = 0; i < 31; i++) await click("junk");
+    forwarded = "6.6.6.6";
+    cookieValue = BROWSER;
+    expect((await click(token)).location).toBe("https://velo.test/accounts/confirm-email/success");
+  });
 });

@@ -5,6 +5,7 @@ import validator from "validator";
 import { hashSecret, newSecret, RESET_TTL_MS } from "@/lib/accountTokens";
 import { clientAddress, consumeThrottles, resetRequestThrottleRules } from "@/lib/authThrottle";
 import { passwordResetEmail } from "@/lib/email";
+import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { siteUrl } from "@/lib/siteUrl";
 
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json().catch(() => null);
     const raw = body && typeof body === "object" ? (body as { email?: unknown }).email : undefined;
-    const email = typeof raw === "string" ? raw.trim() : "";
+    const email = typeof raw === "string" ? normalizeEmail(raw) : "";
     if (!email || email.length > 254 || !validator.isEmail(email)) {
       return NextResponse.json({ error: "Enter a valid email address" }, { status: 400 });
     }
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     // After the response is sent, so an address with no account is not quicker to answer.
     after(async () => {
       try {
-        const user = await db.users().findOne({ email });
+        const user = await db.users().findOne({ email }, { collation: EMAIL_COLLATION });
         // Only an address that has been confirmed: nobody can use a link to take over an unconfirmed sign-up.
         if (!user || !user.isEmailConfirmed) return;
 

@@ -167,3 +167,20 @@ it("rejects other methods", async () => {
   await handle({ method: "GET", body: {}, headers: {}, socket: {} } as never, res as never);
   expect(res.status).toHaveBeenCalledWith(405);
 });
+
+describe("signing in with an email address", () => {
+  it("looks it up lower-cased and case-insensitively, as an email", async () => {
+    await login("  Ada@Example.COM ", PASSWORD);
+    expect(findOne).toHaveBeenCalledWith({ email: "ada@example.com" }, { collation: { locale: "en", strength: 2 } });
+  });
+
+  it("looks a username up as a username, exactly", async () => {
+    await login("Ada_1", PASSWORD);
+    expect(findOne).toHaveBeenCalledWith({ username: "Ada_1" });
+  });
+
+  it("records the login against the account, not the address", async () => {
+    await login("ada@example.com", PASSWORD);
+    expect(updateOne.mock.calls[0][0]).toEqual({ _id: "u1" });
+  });
+});

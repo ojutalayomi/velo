@@ -7,12 +7,15 @@ import { MongoDBClient } from "@/lib/mongodb";
 import { confirmationEmail } from "@/lib/email";
 import { SignJWT } from "jose";
 
+import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
+
 export async function generateCode(data: { email: string }) {
-  const email = data?.email;
+  const raw = data?.email;
   // A server action takes whatever the caller sends; the address is used in a query and an email.
-  if (typeof email !== "string" || !email || email.length > 254) {
+  if (typeof raw !== "string" || !raw || raw.length > 254) {
     return { message: "Enter a valid email address" };
   }
+  const email = normalizeEmail(raw);
 
   try {
     const db = await new MongoDBClient().init();
@@ -30,7 +33,7 @@ export async function generateCode(data: { email: string }) {
     // used to find out who has an account.
     after(async () => {
       try {
-        const user = await db.users().findOne({ email });
+        const user = await db.users().findOne({ email }, { collation: EMAIL_COLLATION });
         if (!user || user.isEmailConfirmed) return;
 
         // Same 1-hour JWT as /api/signup so the link expires

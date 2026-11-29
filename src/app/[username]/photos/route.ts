@@ -15,7 +15,7 @@ export async function GET(
       return NextResponse.json({ error: "Username is required" }, { status: 400 });
     }
 
-    const user = await db.users().findOne({ username }, { projection: { displayPicture: 1 } });
+    const user = await db.users().findOne({ username, isEmailConfirmed: { $ne: false } }, { projection: { displayPicture: 1 } });
     if (!user?.displayPicture) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }

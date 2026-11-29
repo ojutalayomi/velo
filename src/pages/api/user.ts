@@ -8,6 +8,7 @@ import { SocialMediaUser } from "@/lib/class/User";
 import { clientAddress, consumeThrottles, loginThrottleRules } from "@/lib/authThrottle";
 import { generateEmailHtml } from "@/lib/email";
 import { parseLoginBody } from "@/lib/loginRules";
+import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { AccountSuspendedError, SUSPENDED_MESSAGE } from "@/lib/suspension";
 import { timeFormatter } from "@/templates/PostProps";
@@ -56,9 +57,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     const collection = db.users();
     const user = new SocialMediaUser(
-      (await collection.findOne({
-        $or: [{ username: identifier }, { email: identifier }],
-      })) as SocialMediaUser
+      // Usernames cannot contain "@", so the two kinds of identifier never overlap.
+      (identifier.includes("@")
+        ? await collection.findOne({ email: normalizeEmail(identifier) }, { collation: EMAIL_COLLATION })
+        : await collection.findOne({ username: identifier })) as SocialMediaUser
     );
 
     // Always run one bcrypt comparison: with the real hash if there is one, with a decoy if not.
@@ -78,7 +80,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const time = new Date().toLocaleString();
     const formattedDate = timeFormatter(time);
 
-    await collection.updateOne({ email: user.email }, { $set: { lastLogin: formattedDate } });
+    await collection.updateOne({ _id: user._id }, { $set: { lastLogin: formattedDate } });
 
     await user.setSession(db, req.headers["user-agent"], "page", res);
 

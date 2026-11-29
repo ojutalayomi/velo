@@ -4,6 +4,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
+import { DISCOVERABLE_USERS } from "@/lib/discoverableUsers";
 import { MongoDBClient } from "@/lib/mongodb";
 import type { Payload } from "@/lib/types/type";
 
@@ -52,6 +53,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       .users()
       .find({
         username: { $exists: true, $ne: "" },
+        ...DISCOVERABLE_USERS,
         ...(excludedIds.length ? { _id: { $nin: excludedIds } } : {}),
       })
       .sort({ followers: -1, _id: 1 })

@@ -35,7 +35,11 @@ jest.mock("@/lib/class/User", () => ({
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
     async init() {
-      return { users: () => users.collection, getDb: async () => throttleDb.db };
+      return {
+        users: () => users.collection,
+        getDb: async () => throttleDb.db,
+        chatParticipants: () => ({ find: () => ({ toArray: async () => [] }) }),
+      };
     }
   },
 }));
@@ -254,5 +258,59 @@ describe("what the body must be", () => {
   it("still rejects a bad email address and a weak password", async () => {
     expect((await call(body({ email: "not-an-email" }))).status).toBe(400);
     expect((await call(body({ password: "short" }))).status).toBe(400);
+  });
+});
+
+describe("the spelling of an address", () => {
+  it("stores and returns it lower-cased and trimmed", async () => {
+    const out = await call(body({ email: "  Ada@Example.COM " }));
+    expect(out.body.email).toBe("ada@example.com");
+    expect(users.docs[0].email).toBe("ada@example.com");
+  });
+
+  it("sees an account that was stored in another case, so it never makes a second one", async () => {
+    users.docs.push({ _id: "old", email: "Ada@Example.com", username: "ada", firstname: "A", lastname: "L", isEmailConfirmed: true });
+    const out = await call(body({ email: "ADA@example.com" }));
+    await flush();
+    expect(out.status).toBe(200);
+    expect(users.docs).toHaveLength(1);
+    expect(accountExistsEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call the username taken when it belongs to this address in another case", async () => {
+    users.docs.push({ _id: "old", email: "Ada@Example.com", username: "ada", firstname: "A", lastname: "L", isEmailConfirmed: false });
+    expect((await call(body({ email: "ada@example.com" }))).status).toBe(200);
+  });
+});
+
+describe("a username held by a sign-up nobody confirmed", () => {
+  const holder = (over: Record<string, unknown> = {}) => ({
+    _id: "squatter", email: "squatter@example.com", username: "ada", firstname: "S", lastname: "Q",
+    isEmailConfirmed: false, time: new Date().toISOString(), ...over,
+  });
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+
+  it("stays taken for the first day", async () => {
+    users.docs.push(holder({ time: hoursAgo(23) }));
+    expect((await call(body())).status).toBe(409);
+    expect(users.docs).toHaveLength(1);
+  });
+
+  it("is released after a day: the old sign-up is removed and the new one gets the name", async () => {
+    users.docs.push(holder({ time: hoursAgo(25) }));
+    const out = await call(body());
+    expect(out.status).toBe(200);
+    expect(users.docs.map((d) => d.email)).toEqual(["ada@example.com"]);
+  });
+
+  it("is never taken from a confirmed account, however old", async () => {
+    users.docs.push(holder({ isEmailConfirmed: true, time: hoursAgo(9999) }));
+    expect((await call(body())).status).toBe(409);
+    expect(users.docs).toHaveLength(1);
+  });
+
+  it("cannot be got round by changing the case of the name", async () => {
+    users.docs.push(holder({ username: "Ada", isEmailConfirmed: true }));
+    expect((await call(body({ username: "ada" }))).status).toBe(409);
   });
 });

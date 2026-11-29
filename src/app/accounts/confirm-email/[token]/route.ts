@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { hashSecret, newSecret, RESET_TTL_MS, secretMatches, SIGNUP_COOKIE, SIGNUP_COOKIE_PATH } from "@/lib/accountTokens";
 import { setCookie } from "@/lib/auth";
+import { clientAddress, consumeThrottles, emailLinkThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
 import { sendConfirmationEmail } from "@/lib/email";
 import { MongoDBClient } from "@/lib/mongodb";
@@ -19,6 +20,19 @@ export async function GET(request: Request) {
   }
 
   try {
+    // Connect to the database
+    const db = await new MongoDBClient().init();
+
+    const throttle = await consumeThrottles(
+      await db.getDb(),
+      emailLinkThrottleRules("confirm-link", clientAddress(Object.fromEntries(headersList)))
+    );
+    if (!throttle.allowed) {
+      return NextResponse.redirect(
+        BaseUrl + "accounts/confirm-email/failed?message=Too many attempts. Please try again later."
+      );
+    }
+
     // Reject expired or tampered tokens (jwtVerify checks signature and `exp`)
     try {
       await jwtVerify(token, new TextEncoder().encode(process.env.JWT_SECRET));
@@ -28,8 +42,6 @@ export async function GET(request: Request) {
       );
     }
 
-    // Connect to the database
-    const db = await new MongoDBClient().init();
     const users = db.users();
 
     // Find the user with the confirmationToken

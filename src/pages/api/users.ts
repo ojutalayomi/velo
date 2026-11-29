@@ -1,9 +1,10 @@
 import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
-import { pagingMeta, MAX_API_LIMIT, parsePaging } from "@/lib/apiPagination";
+import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
+import { blockedEitherWay, DISCOVERABLE_USERS, excludeUserIds } from "@/lib/discoverableUsers";
 import { MongoDBClient } from "@/lib/mongodb";
 import { Payload } from "@/lib/types/type";
 
@@ -11,9 +12,9 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   if (req.method !== "GET") {
     return res.status(405).json({ message: "Method Not Allowed" });
   }
-  const { query, search, getSuggestions, limit } = req.query;
+  const { query, search } = req.query;
 
-  if (!query && !getSuggestions) {
+  if (!query) {
     return res.status(400).json({ error: "Query parameter is required" });
   }
 
@@ -40,8 +41,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         res.status(400).json({ error: "Invalid ObjectId format" });
         return;
       }
+      // A sign-up that was never confirmed is not a person yet. (Suspended accounts stay findable
+      // here: an existing chat with one still has to show who it was with.)
       const foundUser = await db.users().findOne({
-        $or: [{ _id: new ObjectId(qSearch as string) }, { username: query as string }],
+        $or: [{ _id: new ObjectId(qSearch as string) }, { username: qSearch as string }],
+        isEmailConfirmed: { $ne: false },
       });
 
       if (!foundUser) {
@@ -55,29 +59,13 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       });
     }
 
-    if (getSuggestions) {
-      const { limit: pageLimit, skip } = parsePaging(req, {
-        limitKey: "limit",
-        defaultLimit: limit ? parseInt(String(limit), 10) || 10 : 10,
-        maxLimit: MAX_API_LIMIT,
-      });
-      const fetchLimit = pageLimit + 1;
-      const raw = await db.users().find({}).sort({ _id: 1 }).skip(skip).limit(fetchLimit).toArray();
-      const hasMore = raw.length > pageLimit;
-      const slice = raw.slice(0, pageLimit);
-      const users = await addIsFollowing(db, slice as UserSchema[], payload);
-      return res.status(200).json({
-        data: users,
-        pagination: pagingMeta(skip, pageLimit, hasMore),
-      });
-    }
-
     const autocompleteQuery = String(Array.isArray(query) ? query[0] : query);
     const { limit: pageLimit, skip } = parsePaging(req, {
       defaultLimit: 15,
       maxLimit: 30,
     });
     const fetchLimit = pageLimit + 1;
+    const hidden = payload?._id ? await blockedEitherWay(db, String(payload._id)) : [];
 
     const agg: Record<string, unknown>[] = [
       {
@@ -109,6 +97,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
           },
         },
       },
+      // Anyone can search, so only people who may be found, and nobody this viewer has blocked or been blocked by.
+      { $match: { ...DISCOVERABLE_USERS, ...excludeUserIds(hidden) } },
       { $skip: skip },
       { $limit: fetchLimit },
       {

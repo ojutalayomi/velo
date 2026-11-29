@@ -1,3 +1,4 @@
+import { removeFollowsBetween } from "@/lib/follows";
 import { MongoDBClient } from "@/lib/mongodb";
 
 export async function ensureBlockIndexes(db: MongoDBClient): Promise<void> {
@@ -40,6 +41,9 @@ export async function blockUser(blockerId: string, blockedId: string): Promise<v
     },
     { upsert: true }
   );
+  // A block ends any follow between the two, in both directions. Without this the blocked person
+  // stays a follower, and still counts as a "friend" for posts shared with friends only.
+  await removeFollowsBetween(db, blockerId, blockedId);
 }
 
 export async function unblockUser(blockerId: string, blockedId: string): Promise<void> {

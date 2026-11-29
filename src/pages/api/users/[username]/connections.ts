@@ -42,7 +42,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const users = db.users();
     const followers = db.followers();
 
-    const target = await users.findOne({ username });
+    const target = await users.findOne({ username, isEmailConfirmed: { $ne: false } });
     if (!target) {
       return res.status(404).json({ message: "User not found" });
     }

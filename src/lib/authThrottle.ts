@@ -104,6 +104,23 @@ export function passkeyThrottleRules(step: "options" | "verify", address: string
   ]);
 }
 
+/**
+ * Social sign-in (NextAuth sign-in and callback), which looks accounts up and can create or link
+ * them. Counted per address: there is no account to name before the provider has answered.
+ */
+export function oauthThrottleRules(address: string): ThrottleRule[] {
+  return whenKnown(address, [{ name: "oauth-address", subject: address, limit: 30, windowSeconds: 10 * 60 }]);
+}
+
+/**
+ * Opening a confirmation link, and using the token that finishes a social sign-in that needs
+ * consent. Both are signed and single-purpose, so guessing is not the worry; each call costs
+ * database reads, and the second one can start a session.
+ */
+export function emailLinkThrottleRules(step: "confirm-link" | "provider-consent", address: string): ThrottleRule[] {
+  return whenKnown(address, [{ name: `${step}-address`, subject: address, limit: 30, windowSeconds: 10 * 60 }]);
+}
+
 /** The caller's address. Forwarded headers are only believed on Vercel, which overwrites them. */
 export function clientAddress(
   headers: Record<string, string | string[] | undefined>,

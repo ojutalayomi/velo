@@ -34,7 +34,7 @@ const RightSideBar = ({ className, ...props }: { className?: string; props?: HTM
       setLoading(true);
     }, 100);
     axiosApi("/api")
-      .get("/users?getSuggestions=true&limit=5")
+      .get("/explore/people?limit=5")
       .then((suggestionsRes) => {
         const root = suggestionsRes.data as { data?: SocialMediaUser[] };
         const rows = root?.data ?? [];

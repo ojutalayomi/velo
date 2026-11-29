@@ -7,6 +7,7 @@ import FacebookProvider from "next-auth/providers/facebook";
 import GoogleProvider from "next-auth/providers/google";
 import { v4 as uuidv4 } from "uuid";
 
+import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { isSessionActive, sessionKey } from "@/lib/sessions";
 import { isUserSuspended } from "@/lib/suspension";
@@ -97,12 +98,15 @@ export const authOptions: NextAuthOptions = {
         const { searchParams } = new URL((await headers()).get("referer") || "");
         const backTo = searchParams.get("backTo") || "";
 
+        // The provider's spelling of the address may differ in case from the one we stored.
+        const email = normalizeEmail(user.email as string);
+
         // Check if user exists
         const existingUser = new SocialMediaUser(
-          (await users.findOne({ email: user.email as string })) as UserSchema
+          (await users.findOne({ email }, { collation: EMAIL_COLLATION })) as UserSchema | null
         );
 
-        if (existingUser) {
+        if (!existingUser.isUserNull()) {
           // Check if user has this provider already
           const hasProvider =
             existingUser.providers &&
@@ -111,7 +115,7 @@ export const authOptions: NextAuthOptions = {
           if (hasProvider) {
             // User already has this provider, update and proceed
             await users.updateOne(
-              { email: user.email as string },
+              { _id: existingUser._id },
               {
                 $set: {
                   lastLogin: new Date().toISOString(),
@@ -130,7 +134,7 @@ export const authOptions: NextAuthOptions = {
             const secret = new TextEncoder().encode(process.env.JWT_SECRET);
 
             const providerConsentToken = await new SignJWT({
-              email: user.email,
+              email,
               provider: account?.provider,
               providerId: profile?.sub,
               backTo: backTo || "/home",
@@ -151,7 +155,7 @@ export const authOptions: NextAuthOptions = {
           userId: uuidv4(),
           firstname: user.name?.split(" ")[0] || "",
           lastname: user.name?.split(" ")[1] || "",
-          email: user.email as string,
+          email,
           name: user.name as string,
           password: "",
           providers: {
@@ -183,7 +187,7 @@ export const authOptions: NextAuthOptions = {
 
         await newUser.setSession(db, userAgent, "app", undefined, setCookie);
 
-        return `/accounts/signup-complete?email=${encodeURIComponent(user.email || "")}&backTo=${backTo}`;
+        return `/accounts/signup-complete?email=${encodeURIComponent(email)}&backTo=${backTo}`;
       } catch (error) {
         const { searchParams } = new URL((await headers()).get("referer") || "");
         const backTo = searchParams.get("backTo") || "";
@@ -195,7 +199,9 @@ export const authOptions: NextAuthOptions = {
     async session({ session, user }: { session: any; user: User | AdapterUser }) {
       try {
         const db = await new MongoDBClient().init();
-        const dbUser = await db.users().findOne({ email: user.email as string });
+        const dbUser = await db
+          .users()
+          .findOne({ email: normalizeEmail(user.email as string) }, { collation: EMAIL_COLLATION });
 
         if (dbUser) {
           session.user = {

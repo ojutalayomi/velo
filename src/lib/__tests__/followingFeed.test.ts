@@ -138,6 +138,26 @@ it("uses one older-than query per source for a page past the window", async () =
   expect(older.every((c) => c.limit <= 500 + 40 + 1)).toBe(true);
 });
 
+describe("home feed ranking", () => {
+  const mk = (i: number, hoursAgo: number, UserId: string): FeedCandidate => ({
+    _id: hex(i),
+    src: "posts",
+    UserId,
+    TimeOfPost: new Date(NOW - hoursAgo * 3_600_000).toISOString(),
+    NoOfLikes: 0,
+  });
+  const fresh = mk(1, 5, "stranger");
+  const followed = mk(2, 6, "friend");
+  const load: CandidateLoader = async (src) => (src === "posts" ? [fresh, followed] : []);
+
+  it("lifts posts by people the viewer follows", async () => {
+    const boosted = await selectFollowingPage({ load, skip: 0, limit: 10, ranked: true, mode: "forYou", followedIds: new Set(["friend"]), now: NOW });
+    expect(boosted.items.map((p) => p.UserId)).toEqual(["friend", "stranger"]);
+    const plain = await selectFollowingPage({ load, skip: 0, limit: 10, ranked: true, mode: "forYou", followedIds: new Set(), now: NOW });
+    expect(plain.items.map((p) => p.UserId)).toEqual(["stranger", "friend"]);
+  });
+});
+
 describe("mongo loader", () => {
   const recorder = (rows: Record<string, unknown>[]) => {
     const seen: { filter: unknown; sort: unknown; limit: number; projection: unknown }[] = [];

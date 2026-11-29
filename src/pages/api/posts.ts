@@ -3,8 +3,8 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
-import { buildRankingStages } from "@/lib/feedRanking";
 import { getFollowedIds } from "@/lib/followedIds";
+import { HOME_RANKED_WINDOW, hydrateFeedItems, mongoOpenLoader, selectFollowingPage } from "@/lib/followingFeed";
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient } from "@/lib/mongodb";
 import { readablePostsFilter } from "@/lib/postAudience";
@@ -26,7 +26,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const { limit: pageLimit, skip } = parsePaging(req);
 
     const db = await new MongoDBClient().init();
-    const user = payload?._id ? await db.users().findOne({ _id: new ObjectId(payload._id) }) : null;
+    const user = payload?._id ? await db.users().findOne({ _id: new ObjectId(payload._id) }, { projection: { _id: 1 } }) : null;
 
     // `?sort=latest` keeps the old newest-first order; default is the ranked "For you" feed.
     const latest = req.query.sort === "latest";
@@ -63,27 +63,19 @@ async function fetchPostsPage(
   limit: number,
   opts: { ranked: boolean; followedIds: string[]; hiddenIds: string[]; readable: Record<string, unknown> }
 ) {
-  const fetchLimit = limit + 1;
-
-  const cursor = db.posts().aggregate([
-    {
-      $unionWith: {
-        coll: "Posts_Shares",
-        pipeline: [],
-      },
-    },
-    // Not hidden by an admin, not blocked or muted, published, and visible to this viewer.
-    { $match: { hidden: { $ne: true }, ...excludeAuthors(opts.hiddenIds), ...opts.readable } },
-    ...(opts.ranked
-      ? buildRankingStages("forYou", { followedIds: opts.followedIds })
-      : [{ $sort: { TimeOfPost: -1 } }]),
-    { $skip: skip },
-    { $limit: fetchLimit },
-  ]);
-
-  const batch = await cursor.toArray();
-  const hasMore = batch.length > limit;
-  const posts = await withAuthors(db, batch.slice(0, limit) as unknown as PostSchema[]);
+  // Not hidden by an admin, not blocked or muted, published, and visible to this viewer.
+  const match = { hidden: { $ne: true }, ...excludeAuthors(opts.hiddenIds), ...opts.readable };
+  const { items, hasMore } = await selectFollowingPage({
+    load: mongoOpenLoader(db, match),
+    skip,
+    limit,
+    ranked: opts.ranked,
+    mode: "forYou",
+    followedIds: new Set(opts.followedIds),
+    window: HOME_RANKED_WINDOW,
+  });
+  const batch = await hydrateFeedItems<PostSchema>(db, items);
+  const posts = await withAuthors(db, batch);
 
   return { posts, hasMore };
 }

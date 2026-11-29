@@ -23,6 +23,8 @@ export const FEED_SOURCES: readonly FeedSource[] = ["posts", "shares"];
 
 /** How many of the newest posts per source are ranked together. */
 export const RANKED_WINDOW = 200;
+/** The home feed ranks everyone, so it takes a larger slice of the newest posts than the following feed. */
+export const HOME_RANKED_WINDOW = 1000;
 /** The newest-first mode is not used by the app; this keeps a hand-made deep `skip` cheap. */
 export const MAX_LATEST_DEPTH = 2000;
 
@@ -68,7 +70,9 @@ export async function selectFollowingPage(opts: {
   /** Rank by engagement and age (the default feed); false is plain newest first. */
   ranked: boolean;
   /** Which ranking formula to use when `ranked`. */
-  mode?: "following" | "hot" | "popular";
+  mode?: "following" | "forYou" | "hot" | "popular";
+  /** Authors the viewer follows; modes with a follow boost (forYou) lift their posts. */
+  followedIds?: ReadonlySet<string>;
   now?: number;
   window?: number;
 }): Promise<{ items: FeedCandidate[]; hasMore: boolean }> {
@@ -97,7 +101,11 @@ export async function selectFollowingPage(opts: {
   const cut = boundary as FeedCandidate | null;
   const inWindow = trimmed.flat().filter((c) => !cut || compareNewer(c, cut) >= 0);
 
-  const ordered = rankPosts(inWindow, { mode: opts.mode ?? "following", now: bucketNow(opts.now) });
+  const ordered = rankPosts(inWindow, {
+    mode: opts.mode ?? "following",
+    now: bucketNow(opts.now),
+    followedIds: opts.followedIds,
+  });
   const items = ordered.slice(skip, end);
   if (end < ordered.length) return { items, hasMore: true };
   if (!cut) return { items, hasMore: false };

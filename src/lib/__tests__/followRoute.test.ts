@@ -10,6 +10,7 @@ let followRows: Set<string>;
 let userUpdates: Call[];
 let blocks: { blockerId: string; blockedId: string }[];
 let userIds: Set<string>;
+const userReads = { count: 0 };
 const emit = jest.fn();
 const verifyToken = jest.fn();
 
@@ -20,10 +21,17 @@ jest.mock("@/lib/mongodb", () => ({
     async init() {
       return {
         users: () => ({
-          findOne: async (f: { _id: { toString(): string } }) => (userIds.has(f._id.toString()) ? { _id: f._id, username: "u", followers: 1, following: 1 } : null),
+          findOne: async (f: { _id: { toString(): string } }) => {
+            userReads.count++;
+            return userIds.has(f._id.toString()) ? { _id: f._id, username: "u", followers: 1, following: 1 } : null;
+          },
           updateOne: async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
             userUpdates.push({ filter, update });
             return {};
+          },
+          findOneAndUpdate: async (filter: { _id: { toString(): string } }, update: Record<string, unknown>) => {
+            userUpdates.push({ filter, update });
+            return userIds.has(filter._id.toString()) ? { _id: filter._id, username: "u", followers: 2, following: 2 } : null;
           },
         }),
         followers: () => ({
@@ -59,6 +67,7 @@ const counterIncs = () => userUpdates.map((u) => JSON.stringify(u.update));
 beforeEach(() => {
   followRows = new Set();
   userUpdates = [];
+  userReads.count = 0;
   blocks = [];
   userIds = new Set([A, B]);
   emit.mockReset();
@@ -171,4 +180,46 @@ it("never returns the underlying error text", async () => {
   const out = await follow();
   userIds.has = originalHas;
   expect(out).toEqual({ status: 500, body: { message: "Internal Server Error" } });
+});
+
+describe("how many reads a follow costs", () => {
+  it("reads the target once and the counters come back from the updates, not extra reads", async () => {
+    await follow();
+    expect(userReads.count).toBe(1); // the target, to answer 404 / already following
+    expect(userUpdates).toHaveLength(2);
+  });
+
+  it("an already-following tap reads nothing about the follower", async () => {
+    await follow();
+    userReads.count = 0;
+    await follow();
+    expect(userReads.count).toBe(1);
+  });
+
+  it("tells the socket server both people after the counters moved", async () => {
+    await follow();
+    expect(emit).toHaveBeenCalledWith(
+      A,
+      "follow",
+      expect.objectContaining({
+        followedDetails: expect.objectContaining({ followers: 2, isFollowing: true }),
+        followerDetails: expect.objectContaining({ following: 2 }),
+      })
+    );
+  });
+
+  it("an unfollow that removed nothing makes one read and tells nobody", async () => {
+    userReads.count = 0;
+    expect(await call({ followerId: A, followedId: B, follow: false })).toMatchObject({ body: { notFollowing: true } });
+    expect(userReads.count).toBe(1);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("a real unfollow reads both accounts once, after removing, and tells the socket server", async () => {
+    await follow();
+    userReads.count = 0;
+    await call({ followerId: A, followedId: B, follow: false });
+    expect(userReads.count).toBe(2);
+    expect(emit).toHaveBeenCalledWith(A, "unfollow", expect.objectContaining({ following: false }));
+  });
 });

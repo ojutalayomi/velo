@@ -6,7 +6,9 @@
 export function createTtlCache<V>(
   ttlMs: number,
   clock: () => number = Date.now,
-  maxEntries: number = Number.POSITIVE_INFINITY
+  maxEntries: number = Number.POSITIVE_INFINITY,
+  /** Return false for a value that should not be remembered (for example "not found"). */
+  keep: (value: V) => boolean = () => true
 ) {
   const entries = new Map<string, { expiresAt: number; value: Promise<V> }>();
   return (key: string, load: () => Promise<V>): Promise<V> => {
@@ -15,6 +17,10 @@ export function createTtlCache<V>(
     entries.delete(key);
     const value = Promise.resolve()
       .then(load)
+      .then((result) => {
+        if (!keep(result) && entries.get(key)?.value === value) entries.delete(key);
+        return result;
+      })
       .catch((error: unknown) => {
         if (entries.get(key)?.value === value) entries.delete(key);
         throw error;

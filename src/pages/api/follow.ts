@@ -42,8 +42,6 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const followers = db.followers();
     const users = db.users();
 
-    const followerDetails = await users.findOne({ _id: new ObjectId(followerId) }, { projection });
-
     if (follow) {
       // Following needs a real account, and nobody may follow across a block in either direction.
       // One message for both, so it doesn't say who blocked whom.
@@ -81,13 +79,19 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         });
       }
 
-      await Promise.all([
-        users.updateOne({ _id: new ObjectId(followedId) }, { $inc: { followers: 1 } }),
-        users.updateOne({ _id: new ObjectId(followerId) }, { $inc: { following: 1 } }),
+      // Each counter update hands back the account as it now stands, so nothing is read again.
+      const [followedDetails, followerDetails] = await Promise.all([
+        users.findOneAndUpdate(
+          { _id: new ObjectId(followedId) },
+          { $inc: { followers: 1 } },
+          { projection, returnDocument: "after" }
+        ),
+        users.findOneAndUpdate(
+          { _id: new ObjectId(followerId) },
+          { $inc: { following: 1 } },
+          { projection, returnDocument: "after" }
+        ),
       ]);
-
-      // Emit follow event
-      const followedDetails = await users.findOne({ _id: new ObjectId(followedId) }, { projection });
       if (followedDetails) followedDetails.isFollowing = true;
       try {
         await emitViaSocketServer(followerId, "follow", {
@@ -108,16 +112,23 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     // Unfollowing is always allowed, even across a block or for an account that is gone.
     const removed = await removeFollow(db, followerId, followedId);
-    const followedDetails = await users.findOne({ _id: new ObjectId(followedId) }, { projection });
-    if (followedDetails) followedDetails.isFollowing = false;
 
     if (!removed) {
+      const followedDetails = await users.findOne({ _id: new ObjectId(followedId) }, { projection });
+      if (followedDetails) followedDetails.isFollowing = false;
       return res.status(200).json({
         message: "User is not following the target user",
         notFollowing: true,
         followedDetails,
       });
     }
+
+    // Only a real unfollow tells anyone, so only then are both accounts read (together).
+    const [followedDetails, followerDetails] = await Promise.all([
+      users.findOne({ _id: new ObjectId(followedId) }, { projection }),
+      users.findOne({ _id: new ObjectId(followerId) }, { projection }),
+    ]);
+    if (followedDetails) followedDetails.isFollowing = false;
 
     try {
       await emitViaSocketServer(followerId, "unfollow", {

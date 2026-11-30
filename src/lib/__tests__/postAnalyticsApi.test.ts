@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { clearAnalyticsPostLookups } from "@/lib/postAnalyticsServer";
 import handle from "@/pages/api/analytics/track";
 
 jest.mock("@/lib/auth", () => ({ verifyToken: jest.fn() }));
@@ -50,6 +51,7 @@ function response() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  clearAnalyticsPostLookups();
   process.env.POST_ANALYTICS_SECRET = "test-secret";
   process.env.POST_ANALYTICS_ORIGIN = "http://velo.test";
   posts = { findOne: jest.fn().mockResolvedValue({ Visibility: "everyone", UserId: ownerId }) };
@@ -162,16 +164,19 @@ describe("POST /api/analytics/track", () => {
       { Visibility: "unknown", UserId: userId },
       { Visibility: "friends", UserId: ownerId },
     ]) {
+      clearAnalyticsPostLookups(); // this test swaps the stored post under the same id
       posts.findOne.mockResolvedValue(post);
       const res = response();
       await handle(request({ cookies: { velo_12: "token" } }), res);
       expect(res.status).toHaveBeenCalledWith(404);
     }
     expect(analytics.insertOne).not.toHaveBeenCalled();
+    clearAnalyticsPostLookups();
     posts.findOne.mockResolvedValue({ Visibility: "none", UserId: userId });
     const owner = response();
     await handle(request({ cookies: { velo_12: "token" } }), owner);
     expect(owner.status).toHaveBeenCalledWith(200);
+    clearAnalyticsPostLookups();
     posts.findOne.mockResolvedValue({ Visibility: "friends", UserId: ownerId });
     followers.findOne.mockResolvedValue({});
     const mutual = response();
@@ -226,5 +231,45 @@ describe("POST /api/analytics/track", () => {
     expect(res.status).toHaveBeenCalledWith(503);
     expect(analytics.insertOne).not.toHaveBeenCalled();
     log.mockRestore();
+  });
+});
+
+describe("post lookups for analytics events", () => {
+  const send = async () => {
+    const res = response();
+    await handle(request(), res);
+    return res;
+  };
+
+  it("reads the post once for a burst of events about it", async () => {
+    for (let i = 0; i < 25; i++) expect((await send()).status).toHaveBeenCalledWith(200);
+    expect(posts.findOne).toHaveBeenCalledTimes(1);
+    expect(comments.findOne).not.toHaveBeenCalled();
+  });
+
+  it("asks for only the fields it needs", async () => {
+    await send();
+    expect(posts.findOne).toHaveBeenCalledWith(
+      { PostID: "post-one" },
+      { projection: { Visibility: 1, UserId: 1, scheduledFor: 1 } }
+    );
+  });
+
+  it("never remembers a missing post, so a post created a moment later is found", async () => {
+    posts.findOne.mockResolvedValueOnce(null);
+    expect((await send()).status).toHaveBeenCalledWith(404);
+    expect((await send()).status).toHaveBeenCalledWith(200);
+    expect(posts.findOne).toHaveBeenCalledTimes(2);
+  });
+
+  it("still decides access per request even when the post is remembered", async () => {
+    posts.findOne.mockResolvedValue({ Visibility: "me", UserId: ownerId });
+    expect((await send()).status).toHaveBeenCalledWith(404); // an anonymous visitor
+    expect(posts.findOne).toHaveBeenCalledTimes(1);
+    jest.mocked(verifyToken).mockResolvedValue({ _id: ownerId } as never);
+    const res = response();
+    await handle(request({ cookies: { velo_12: "t" } }), res);
+    expect(res.status).toHaveBeenCalledWith(200); // the owner, same remembered post
+    expect(posts.findOne).toHaveBeenCalledTimes(1);
   });
 });

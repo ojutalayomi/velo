@@ -4,12 +4,17 @@ import handle from "@/pages/api/comments/[postId]";
 let findFilter: Record<string, unknown> | undefined;
 let readable: boolean;
 let hidden: boolean;
+let userLookups: unknown[] = [];
 const verifyToken = jest.fn();
 
 jest.mock("@/lib/auth", () => ({ verifyToken: (...a: unknown[]) => verifyToken(...a) }));
+let postLookups = 0;
 jest.mock("@/lib/postAudience", () => ({
-  canViewerReadPostId: async () => readable,
-  isPostHidden: async () => hidden,
+  // One lookup answers "exists", "hidden" and "readable" together.
+  loadPostForViewer: async () => {
+    postLookups++;
+    return readable && !hidden ? { PostID: "p1" } : null;
+  },
 }));
 jest.mock("@/lib/hiddenAuthors", () => ({
   getHiddenAuthorIds: async () => ["blocked1", "muted1"],
@@ -21,7 +26,12 @@ jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
     async init() {
       return {
-        users: () => ({ findOne: async () => ({ _id: { toString: () => "viewer1" } }) }),
+        users: () => ({
+          findOne: async (...args: unknown[]) => {
+            userLookups.push(args);
+            return { _id: { toString: () => "viewer1" } };
+          },
+        }),
         postsComments: () => ({
           find: (filter: Record<string, unknown>) => {
             findFilter = filter;
@@ -43,6 +53,8 @@ function call(cookies: Record<string, string> = {}) {
 
 beforeEach(() => {
   findFilter = undefined;
+  postLookups = 0;
+  userLookups = [];
   readable = true;
   hidden = false;
   verifyToken.mockReset();
@@ -78,4 +90,14 @@ it("still returns the replies in the same shape", async () => {
   expect(out.status).toBe(200);
   expect(out.body.data.comments).toEqual([{ PostID: "c1", UserId: "u2" }]);
   expect(out.body.data.message).toBe("Success");
+});
+
+it("reads the post once, however many questions are asked of it", async () => {
+  await call({ velo_12: "tok" });
+  expect(postLookups).toBe(1);
+});
+
+it("loads only the viewer's id, not the whole account", async () => {
+  await call({ velo_12: "tok" });
+  expect(userLookups[0]).toEqual([expect.anything(), { projection: { _id: 1 } }]);
 });

@@ -6,6 +6,7 @@ import { parsePostAnalyticsEvent, postAnalyticsEventKey } from "@/lib/postAnalyt
 import {
   canReadAnalyticsPost,
   consumePostAnalyticsRate,
+  findAnalyticsPost,
   ensurePostAnalyticsIndexes,
   isDuplicateAnalyticsError,
   isSameOriginAnalyticsRequest,
@@ -61,10 +62,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return res.status(429).json({ error: "Analytics rate limit exceeded" });
     }
 
-    const post =
-      (await db.posts().findOne({ PostID: event.postId })) ||
-      (await db.postsComments().findOne({ PostID: event.postId })) ||
-      (await db.postsShares().findOne({ PostID: event.postId }));
+    const post = await findAnalyticsPost(db, event.postId);
     // Use the same response for missing and inaccessible posts.
     if (!post || !(await canReadAnalyticsPost(db, post, userId))) {
       return res.status(404).json({ error: "Post not found" });

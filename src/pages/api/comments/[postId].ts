@@ -1,6 +1,6 @@
 import { addInteractionFlags } from "@/lib/apiUtils";
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
-import { canViewerReadPostId, isPostHidden } from "@/lib/postAudience";
+import { loadPostForViewer } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import { pagingMeta, DEFAULT_COMMENT_LIMIT, MAX_API_LIMIT, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
@@ -37,13 +37,16 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const commentsCollection = db.postsComments();
     const fetchLimit = pageLimit + 1;
 
-    // The replies of a post you can't read are not yours to read either.
-    if (!(await canViewerReadPostId(db, postId, payload?._id)) || (await isPostHidden(db, postId))) {
+    // The replies of a post you can't read (or that was hidden) are not yours to read either. The
+    // viewer's blocked and muted authors do not depend on the post, so both are read together.
+    const [post, hiddenIds] = await Promise.all([
+      loadPostForViewer(db, postId, payload?._id),
+      // Replies an admin hid stay hidden, and so do replies by anyone this viewer blocked or muted.
+      payload?._id ? getHiddenAuthorIds(db, payload._id) : Promise.resolve([] as string[]),
+    ]);
+    if (!post) {
       return res.status(404).json({ error: "Post not found" });
     }
-
-    // Replies an admin hid stay hidden, and so do replies by anyone this viewer blocked or muted.
-    const hiddenIds = payload?._id ? await getHiddenAuthorIds(db, payload._id) : [];
 
     const docs = await commentsCollection
       .find({ ParentId: postId, hidden: { $ne: true }, ...excludeAuthors(hiddenIds) })
@@ -56,7 +59,9 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const comments = await withAuthors(db, docs.slice(0, pageLimit));
 
     const user =
-      payload?._id != null ? await collection.findOne({ _id: new ObjectId(payload._id) }) : null;
+      payload?._id != null
+        ? await collection.findOne({ _id: new ObjectId(payload._id) }, { projection: { _id: 1 } })
+        : null;
 
     if (user) {
       await addInteractionFlags(db, comments, user._id.toString());

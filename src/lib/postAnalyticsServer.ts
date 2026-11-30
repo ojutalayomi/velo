@@ -4,6 +4,7 @@ import type { Collection, Db } from "mongodb";
 import type { NextApiRequest } from "next";
 
 import type { MongoDBClient } from "./mongodb";
+import { createTtlCache } from "./ttlCache";
 
 export const ANALYTICS_RATE_LIMIT = 120;
 const indexes = new WeakMap<object, Map<string, Promise<void>>>();
@@ -125,4 +126,41 @@ export async function canReadAnalyticsPost(
     db.followers().findOne({ followerId: post.UserId, followedId: userId, ...active }),
   ]);
   return Boolean(outgoing && incoming);
+}
+
+/** What `canReadAnalyticsPost` needs to know about a post, and nothing else. */
+export type AnalyticsPost = { Visibility?: unknown; UserId?: unknown; scheduledFor?: unknown };
+
+const POST_LOOKUP_MS = 60_000;
+const POST_LOOKUP_ENTRIES = 5_000;
+const newPostLookups = () =>
+  createTtlCache<AnalyticsPost | null>(
+    POST_LOOKUP_MS,
+    Date.now,
+    POST_LOOKUP_ENTRIES,
+    (post) => post !== null // a post that was not found is looked up again, never remembered
+  );
+let postLookups = newPostLookups();
+
+/** For tests: forget every remembered post. */
+export function clearAnalyticsPostLookups(): void {
+  postLookups = newPostLookups();
+}
+
+/**
+ * Finds the post an event is about. Events arrive in bursts about the same few posts (everyone
+ * looking at one viral post), so the answer is remembered for a minute instead of costing one to
+ * three reads per event. It carries only visibility fields, so a post made private in that minute
+ * is still recorded against, which is harmless; who may read it is decided afresh for every event.
+ */
+export function findAnalyticsPost(db: MongoDBClient, postId: string): Promise<AnalyticsPost | null> {
+  return postLookups(postId, async () => {
+    const options = { projection: { Visibility: 1, UserId: 1, scheduledFor: 1 } };
+    return (
+      (await db.posts().findOne({ PostID: postId }, options)) ||
+      (await db.postsComments().findOne({ PostID: postId }, options)) ||
+      (await db.postsShares().findOne({ PostID: postId }, options)) ||
+      null
+    );
+  });
 }

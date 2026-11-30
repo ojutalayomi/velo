@@ -40,7 +40,14 @@ export async function canViewerReadPost(
   return canViewPost(post, viewerId, mutual);
 }
 
-type PostLike = { Visibility?: unknown; UserId?: unknown; scheduledFor?: unknown; ParentId?: unknown; Type?: unknown };
+type PostLike = {
+  Visibility?: unknown;
+  UserId?: unknown;
+  scheduledFor?: unknown;
+  ParentId?: unknown;
+  Type?: unknown;
+  hidden?: unknown;
+};
 
 async function findPostAnywhere(db: MongoDBClient, postId: string): Promise<PostLike | null> {
   return (
@@ -69,6 +76,17 @@ export async function canViewerReadThread(db: MongoDBClient, post: PostLike, vie
 export async function canViewerReadPostId(db: MongoDBClient, postId: string, viewerId?: string): Promise<boolean> {
   const post = await findPostAnywhere(db, postId);
   return !!post && (await canViewerReadThread(db, post, viewerId));
+}
+
+/**
+ * The post (or reply or quote) with this id if it exists, an admin has not hidden it and the viewer
+ * may read its whole thread; otherwise null. One lookup answers all three questions, where asking
+ * `canViewerReadPostId` and `isPostHidden` separately read the same post twice.
+ */
+export async function loadPostForViewer(db: MongoDBClient, postId: string, viewerId?: string): Promise<PostLike | null> {
+  const post = await findPostAnywhere(db, postId);
+  if (!post || post.hidden === true) return null;
+  return (await canViewerReadThread(db, post, viewerId)) ? post : null;
 }
 
 /** Whether an admin has hidden this post, reply or quote. Hidden content reads as if it were gone. */

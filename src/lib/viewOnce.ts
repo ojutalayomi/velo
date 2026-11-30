@@ -49,3 +49,19 @@ export function requestViewOnce(socket: SocketLike | null | undefined, messageId
     });
   });
 }
+
+/**
+ * Downloads a view once file with the single-use link the server gave. The link is a path on the
+ * socket server; it can be redeemed once, so the bytes are kept in memory and shown from a blob:
+ * URL. A copy of the address from the network panel is already dead.
+ */
+export async function fetchViewOnceBlob(
+  path: string,
+  socketBase: string = process.env.NEXT_PUBLIC_SOCKET_URL || "",
+  fetcher: typeof fetch = fetch
+): Promise<Blob> {
+  const target = /^https?:\/\//i.test(path) ? path : `${socketBase.replace(/\/+$/, "")}${path}`;
+  const response = await fetcher(target, { mode: "cors", credentials: "omit", cache: "no-store" });
+  if (!response.ok) throw new Error("This couldn't be loaded. It may have expired.");
+  return response.blob();
+}

@@ -41,3 +41,18 @@ describe("requestViewOnce", () => {
     expect((await requestViewOnce(slow, "m1")).ok).toBe(false);
   });
 });
+
+describe("fetchViewOnceBlob", () => {
+  it("redeems the path against the socket server, with no credentials and no cache", async () => {
+    const { fetchViewOnceBlob } = await import("@/lib/viewOnce");
+    const fetcher = jest.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["x"]) });
+    await fetchViewOnceBlob("/api/view-once/abc", "https://sock.example/", fetcher as never);
+    expect(fetcher).toHaveBeenCalledWith("https://sock.example/api/view-once/abc", { mode: "cors", credentials: "omit", cache: "no-store" });
+  });
+
+  it("fails when the link was already used", async () => {
+    const { fetchViewOnceBlob } = await import("@/lib/viewOnce");
+    const fetcher = jest.fn().mockResolvedValue({ ok: false, status: 410 });
+    await expect(fetchViewOnceBlob("/api/view-once/abc", "https://s", fetcher as never)).rejects.toThrow(/expired/);
+  });
+});

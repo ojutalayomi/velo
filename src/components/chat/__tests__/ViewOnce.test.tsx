@@ -13,19 +13,40 @@ const base = { _id: "m1", messageType: "Image", viewOnce: true, viewOnceOpenedBy
 const renderBubble = (message = base, userId = "me", senderId = "you") =>
   render(<ViewOnceBubble message={message} userId={userId} senderId={senderId} time="10:00" />);
 
+const fetchMock = jest.fn();
+beforeEach(() => {
+  fetchMock.mockReset().mockResolvedValue({ ok: true, blob: async () => new Blob(["bytes"]) });
+  global.fetch = fetchMock as never;
+  URL.createObjectURL = jest.fn(() => "blob:fake");
+  URL.revokeObjectURL = jest.fn();
+  (global as { createImageBitmap?: unknown }).createImageBitmap = jest.fn(async () => ({ width: 2, height: 2, close: jest.fn() }));
+  HTMLCanvasElement.prototype.getContext = jest.fn(() => ({ drawImage: jest.fn() })) as never;
+});
+
 describe("ViewOnceBubble", () => {
-  it("invites the recipient to open it, then shows the photo with no way to save it", async () => {
-    mockEmit.mockImplementation((_e, _p, cb) => cb(null, { ok: true, url: "https://files/x?sig=1", expiresInSeconds: 60 }));
-    renderBubble();
+  it("invites the recipient to open it, then paints the photo on a canvas with no <img> to save", async () => {
+    mockEmit.mockImplementation((_e, _p, cb) => cb(null, { ok: true, url: "/api/view-once/tok", expiresInSeconds: 60 }));
+    const { baseElement } = renderBubble();
     await userEvent.click(screen.getByRole("button", { name: /View once photo/ }));
     expect(mockEmit).toHaveBeenCalledWith("openViewOnce", { messageId: "m1" }, expect.any(Function));
-    const img = await screen.findByAltText("View once photo");
-    expect(img).toHaveAttribute("src", "https://files/x?sig=1");
-    expect(img).toHaveAttribute("draggable", "false");
+    expect(await screen.findByRole("img", { name: "View once photo" })).toBeInstanceOf(HTMLCanvasElement);
+    expect(baseElement.querySelector("img")).toBeNull();
+    // The single-use link is spent once, by the app's own download, and never put in the page.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/view-once\/tok$/);
+    expect(baseElement.innerHTML).not.toContain("view-once/tok");
+  });
+
+  it("says so when the single-use link was already spent", async () => {
+    mockEmit.mockImplementation((_e, _p, cb) => cb(null, { ok: true, url: "/api/view-once/tok", expiresInSeconds: 60 }));
+    fetchMock.mockResolvedValue({ ok: false, status: 410 });
+    renderBubble();
+    await userEvent.click(screen.getByRole("button", { name: /View once photo/ }));
+    await waitFor(() => expect(screen.queryByRole("img", { name: "View once photo" })).toBeNull());
   });
 
   it("uses a video player without download controls for videos", async () => {
-    mockEmit.mockImplementation((_e, _p, cb) => cb(null, { ok: true, url: "https://files/v", expiresInSeconds: 300 }));
+    mockEmit.mockImplementation((_e, _p, cb) => cb(null, { ok: true, url: "/api/view-once/vid", expiresInSeconds: 300 }));
     const { baseElement } = renderBubble({ ...base, messageType: "Video" });
     await userEvent.click(screen.getByRole("button", { name: /View once video/ }));
     await waitFor(() => expect(baseElement.querySelector("video")).not.toBeNull());

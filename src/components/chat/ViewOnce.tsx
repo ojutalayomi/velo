@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader, Mic, Play } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { AudioPlayer } from "@/components/audio/AudioPlayer";
@@ -13,7 +13,7 @@ import {
   FullscreenSheetClose,
   SheetIconButton,
 } from "@/components/ui/fullscreen-sheet";
-import { requestViewOnce, viewOnceKind, viewOnceState } from "@/lib/viewOnce";
+import { fetchViewOnceBlob, requestViewOnce, viewOnceKind, viewOnceState } from "@/lib/viewOnce";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import { Cross2Icon } from "@radix-ui/react-icons";
@@ -75,7 +75,7 @@ function bubbleText(state: ReturnType<typeof viewOnceState>, kind: string, opene
 export function ViewOnceBubble({ message, userId, senderId, time, statusIcon }: Props) {
   const socket = useSocket();
   const [opening, setOpening] = useState(false);
-  const [open, setOpen] = useState<{ url: string } | null>(null);
+  const [open, setOpen] = useState<{ blob: Blob } | null>(null);
 
   const state = viewOnceState(message, userId, senderId);
   const kind = viewOnceKind(message.messageType);
@@ -87,12 +87,20 @@ export function ViewOnceBubble({ message, userId, senderId, time, statusIcon }: 
     if (!canOpen || !message._id) return;
     setOpening(true);
     const result = await requestViewOnce(socket, String(message._id));
-    setOpening(false);
     if (!result.ok) {
+      setOpening(false);
       toast.error(result.error);
       return;
     }
-    setOpen({ url: result.url });
+    try {
+      // The link works once and is spent by this download; the file is shown from memory.
+      const blob = await fetchViewOnceBlob(result.url);
+      setOpen({ blob });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't open this. Try again.");
+    } finally {
+      setOpening(false);
+    }
   };
 
   const Icon = message.messageType === "VoiceNote" ? Mic : Play;
@@ -124,7 +132,7 @@ export function ViewOnceBubble({ message, userId, senderId, time, statusIcon }: 
         {statusIcon}
       </div>
 
-      {open && <ViewOnceViewer url={open.url} messageType={message.messageType} onClose={() => setOpen(null)} />}
+      {open && <ViewOnceViewer blob={open.blob} messageType={message.messageType} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -135,15 +143,36 @@ ViewOnceBubble.displayName = "ViewOnceBubble";
  * picture. The link behind it works for a few minutes and the file is deleted soon after.
  */
 export function ViewOnceViewer({
-  url,
+  blob,
   messageType,
   onClose,
 }: {
-  url: string;
+  blob: Blob;
   messageType?: string;
   onClose: () => void;
 }) {
   const [failed, setFailed] = useState(false);
+  // Video and audio play from a blob: URL that is revoked when the viewer closes. A photo never
+  // gets one for the page to hold: it is painted onto a canvas (no <img> to save or drag).
+  const [url] = useState(() => (messageType === "Video" || messageType === "VoiceNote" ? URL.createObjectURL(blob) : ""));
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  const isPhoto = messageType !== "Video" && messageType !== "VoiceNote";
+  useEffect(() => {
+    if (!isPhoto) return;
+    let cancelled = false;
+    createImageBitmap(blob)
+      .then((bitmap) => {
+        const canvas = canvasRef.current;
+        if (cancelled || !canvas) return bitmap.close();
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
+        bitmap.close();
+      })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; };
+  }, [blob, isPhoto]);
   const block = (e: React.SyntheticEvent) => e.preventDefault();
 
   return (
@@ -196,14 +225,12 @@ export function ViewOnceViewer({
             className="w-[min(90vw,24rem)] rounded-xl bg-white/10 px-3 text-white"
           />
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={url}
-            alt="View once photo"
-            draggable={false}
+          <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label="View once photo"
             onContextMenu={block}
             onDragStart={block}
-            onError={() => setFailed(true)}
             className="max-h-full max-w-full select-none object-contain [-webkit-touch-callout:none]"
           />
         )}

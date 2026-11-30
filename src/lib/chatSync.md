@@ -407,9 +407,13 @@ no change.
 
 A view once message has `attachments: []` in every payload, in `GET /api/chats`, in the Redis
 offline queue and in pushes. Its file link exists only in the answer to the `openViewOnce`
-socket event, one time per person. So there is nothing for IndexedDB, the Cache API or the
-service worker to save, and none of them may be given the link either: the viewer uses a
-plain `<img>`, `<video>` or `<audio>` element and does not call `mediaCache`.
+socket event, one time per person, and that link is not a storage link: it is a single-use path
+(`/api/view-once/<token>`) on the socket server, which streams the file once and refuses every
+later request. The client downloads it once (`fetchViewOnceBlob`) and shows it from memory: a
+photo is painted on a `<canvas>`, video and audio play from a `blob:` URL revoked on close. So
+there is nothing for IndexedDB, the Cache API or the service worker to save, and none of them may
+be given the link: the viewer does not call `mediaCache`. A copied address is dead; the bytes of
+that one load can still be saved from the network panel (nothing in a browser can prevent that).
 
 The server stores who opened it (`viewOnceOpens`, a map of user id to time) and
 `viewOnceDeleteAfter`. The file is deleted by `sweepViewOnce` (every minute) after the last

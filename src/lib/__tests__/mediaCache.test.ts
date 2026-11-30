@@ -72,6 +72,21 @@ describe("cacheMedia", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("finds a saved private file again after its signed link was renewed", async () => {
+    const first = "https://files-for-chat.s3.amazonaws.com/a/b.webm?X-Amz-Date=20260101T000000Z&X-Amz-Signature=aaa";
+    const renewed = "https://files-for-chat.s3.amazonaws.com/a/b.webm?X-Amz-Date=20260102T000000Z&X-Amz-Signature=bbb";
+    await mod.cacheMedia(first, "audio");
+    fetchMock.mockClear();
+
+    expect(await mod.getCachedMediaUrl(renewed)).toMatch(/^blob:/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mod.mediaCacheKey(first)).toBe("https://files-for-chat.s3.amazonaws.com/a/b.webm");
+  });
+
+  it("leaves other links (no signature) exactly as they are", async () => {
+    expect(mod.mediaCacheKey("https://media.klipy.com/x.gif?w=2")).toBe("https://media.klipy.com/x.gif?w=2");
+  });
+
   it("returns null for a file that was never saved", async () => {
     expect(await mod.getCachedMediaUrl("https://s3/never.webm")).toBeNull();
   });

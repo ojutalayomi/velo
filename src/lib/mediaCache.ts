@@ -34,6 +34,20 @@ export const MEDIA_LIMITS: { perFile: Record<MediaKind, number>; total: number }
 type IndexRow = { url: string; size: number; lastUsed: number };
 
 /** Only real file URLs: a blob:/data: URL is a local draft (e.g. an unsent recording). */
+/**
+ * What a file is saved under. Private files get a new signed link every so often; the saved copy
+ * must not depend on it, so the signature (the query) is dropped for those links.
+ */
+export function mediaCacheKey(url: string): string {
+  if (!/[?&]X-Amz-Signature=/i.test(url)) return url;
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return url;
+  }
+}
+
 export function isCacheableUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
@@ -135,10 +149,11 @@ export async function getCachedMediaUrl(url: string): Promise<string | null> {
   try {
     if (!isMediaCacheSupported() || !isCacheableUrl(url)) return null;
     const cache = await caches.open(MEDIA_CACHE);
-    const hit = await cache.match(url);
+    const key = mediaCacheKey(url);
+    const hit = await cache.match(key);
     if (!hit) return null;
     const blob = await hit.blob();
-    void touch(url, blob.size);
+    void touch(key, blob.size);
     return URL.createObjectURL(blob);
   } catch {
     return null;
@@ -175,10 +190,11 @@ const inFlight = new Map<string, Promise<string | null>>();
  */
 export function cacheMedia(url: string, kind: MediaKind): Promise<string | null> {
   if (!isMediaCacheSupported() || !isCacheableUrl(url)) return Promise.resolve(null);
-  const running = inFlight.get(url);
+  const key = mediaCacheKey(url);
+  const running = inFlight.get(key);
   if (running) return running;
-  const job = download(url, kind).finally(() => inFlight.delete(url));
-  inFlight.set(url, job);
+  const job = download(url, kind).finally(() => inFlight.delete(key));
+  inFlight.set(key, job);
   return job;
 }
 
@@ -201,14 +217,15 @@ async function download(url: string, kind: MediaKind): Promise<string | null> {
 
     await evictFor(blob.size);
     const cache = await caches.open(MEDIA_CACHE);
+    const key = mediaCacheKey(url);
     await cache.put(
-      url,
+      key,
       new Response(blob, {
         status: 200,
         headers: { "content-type": blob.type || response.headers.get("content-type") || "" },
       })
     );
-    await touch(url, blob.size);
+    await touch(key, blob.size);
     void requestPersistence();
     return URL.createObjectURL(blob);
   } catch {

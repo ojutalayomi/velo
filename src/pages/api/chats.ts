@@ -1,4 +1,5 @@
 import { isBotAccount } from "@/lib/botAccount";
+import { signAttachments } from "@/lib/signedChatFiles";
 import { ObjectId } from "mongodb";
 import { NextApiRequest, NextApiResponse } from "next";
 
@@ -223,6 +224,8 @@ export const chatRepository = {
           .find({ key: { $in: messages.map((message) => message.attachments).flat() } })
           .toArray(),
       ]);
+      // The bucket is private: files are handed out as signed links, never the stored address.
+      const signedFiles = await signAttachments(attachments);
       const receiptsByMessage = new Map<string, typeof readReceipts>();
       for (const receipt of readReceipts) {
         const list = receiptsByMessage.get(receipt.messageId);
@@ -305,7 +308,7 @@ export const chatRepository = {
           ...(rest.viewOnce
             ? { attachments: [], viewOnceOpenedBy: Object.keys(viewOnceOpens ?? {}) }
             : {
-                attachments: attachments.filter((attachment) =>
+                attachments: signedFiles.filter((attachment) =>
                   message.attachments.includes(attachment.key)
                 ),
               }),

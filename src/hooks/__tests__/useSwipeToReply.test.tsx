@@ -44,7 +44,7 @@ describe("useSwipeToReply", () => {
     const row = getByTestId("row");
     touch(row, "touchstart", 100, 200);
     touch(row, "touchmove", 140, 201);
-    expect(row.style.transform).toBe("translateX(40px)");
+    expect(row.style.transform).toBe("translate3d(40px,0,0)");
     expect(Number(getByTestId("icon").style.opacity)).toBeGreaterThan(0);
   });
 

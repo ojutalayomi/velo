@@ -46,13 +46,14 @@ export function useSwipeToReply({
 
     let startX = 0;
     let startY = 0;
+    let startTarget: HTMLElement | null = null;
     let mode: "idle" | "pending" | "swiping" | "scrolling" = "idle";
     let pulled = 0;
     let armed = false;
 
     const paint = (distance: number, animate: boolean) => {
       row.style.transition = animate ? "transform 180ms ease-out" : "none";
-      row.style.transform = distance ? `translateX(${distance}px)` : "";
+      row.style.transform = distance ? `translate3d(${distance}px,0,0)` : "";
       const icon = iconRef.current;
       if (icon) {
         const progress = Math.min(distance / SWIPE_THRESHOLD, 1);
@@ -68,7 +69,9 @@ export function useSwipeToReply({
       const touch = event.touches[0];
       const target = event.target as HTMLElement | null;
       if (touch.clientX < EDGE_GUARD) return;
-      if (target?.closest(OWN_GESTURE) || scrollsSideways(target, row)) return;
+      // Cheap checks only here. The layout-reading check waits until a swipe really begins.
+      if (target?.closest(OWN_GESTURE)) return;
+      startTarget = target;
       startX = touch.clientX;
       startY = touch.clientY;
       pulled = 0;
@@ -87,8 +90,13 @@ export function useSwipeToReply({
           mode = "scrolling"; // a normal vertical scroll: leave it alone
           return;
         }
-        if (dx > 12 && dx > Math.abs(dy) * 1.5) mode = "swiping";
-        else return;
+        if (!(dx > 12 && dx > Math.abs(dy) * 1.5)) return;
+        if (scrollsSideways(startTarget, row)) {
+          mode = "idle"; // a wide code block or similar scrolls sideways itself
+          return;
+        }
+        mode = "swiping";
+        row.style.willChange = "transform"; // its own layer only while it moves
       }
 
       const past = Math.max(dx - SWIPE_THRESHOLD, 0);
@@ -106,6 +114,9 @@ export function useSwipeToReply({
       if (mode === "swiping") {
         const done = pulled >= SWIPE_THRESHOLD;
         paint(0, true);
+        window.setTimeout(() => {
+          if (mode !== "swiping") row.style.willChange = "";
+        }, 220);
         if (done) trigger.current();
         // The finger lifting must not also count as a tap on the message.
         const swallow = (event: Event) => event.stopPropagation();

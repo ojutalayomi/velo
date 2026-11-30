@@ -8,8 +8,7 @@ import { getMarkdownPreference } from "@/hooks/useMarkdownPreference";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { ChevronDown, EllipsisVertical, Loader2, MessageSquare } from "lucide-react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
-import { useMessageListScroll } from "@/hooks/useMessageListScroll";
-import React, { Fragment, JSX, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { Fragment, JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { useSocket } from "@/app/providers/SocketProvider";
@@ -56,7 +55,8 @@ import { socketAuthHeaders } from "@/lib/socketToken";
 import { chatDraftKey, readDraft, useDraftSetter } from "@/hooks/useDraft";
 import { TypingBubble } from "../TypingIndicator";
 import ChatTextarea from "../ChatTextarea";
-import { DateGroup, getDayKey } from "@/app/chats/DateDivider";
+import { jumpToMessage } from "@/lib/chatJump";
+import MessageList, { MessageListHandle } from "../MessageList";
 import { DELETED_MARKER } from "@/lib/messageDeletion";
 import MessageTab from "../MessageTab";
 import { MultiSelect } from "../MultiSelect";
@@ -71,10 +71,6 @@ type QuoteProp = {
   message: Message;
   state: boolean | undefined;
 };
-
-// Only the newest messages are mounted when a chat opens; older ones are revealed on scroll.
-const INITIAL_VISIBLE = 40;
-const REVEAL_STEP = 40;
 
 const initialQuoteState = {
   message: {
@@ -111,7 +107,6 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   const [load, setLoading] = useState<boolean>();
   const [err, setError] = useState<boolean>();
   const [otherPerson, setOtherPerson] = useState<UserData>({} as UserData);
-  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
   const pid =
     params?.id === "me"
       ? (conversations.find((c) => c.type === "Personal")?.id as string)
@@ -145,13 +140,10 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [convo?.id]);
 
-  useEffect(() => {
-    setVisibleCount(INITIAL_VISIBLE);
-  }, [pid]);
   const { chaT } = useSelector((state: RootState) => state.navigation);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastTypingEmitRef = useRef(0);
-  const messageBoxRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<MessageListHandle>(null);
   const olderLoadThrottleRef = useRef(0);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -210,11 +202,6 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
       return msg.chatId === pid;
     });
   }, [messages, pid]);
-
-  const visibleMessages = useMemo(
-    () => (Messages.length > visibleCount ? Messages.slice(-visibleCount) : Messages),
-    [Messages, visibleCount]
-  );
 
   const getCachedData = useCallback(
     (id: string) => {
@@ -595,62 +582,16 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
     },
   ];
 
-  const lastMessageIdRef = useRef<string | null>(null);
-  const atBottomRef = useRef(true);
+  const scrollToBottom = () => listRef.current?.scrollToBottom();
 
-  useLayoutEffect(() => {
-    const box = messageBoxRef.current;
-    const last = Messages?.[Messages.length - 1];
-    if (!box || !last) return;
-    const lastId = String(last._id);
-    const isFirst = lastMessageIdRef.current === null;
-    const isNew = lastMessageIdRef.current !== lastId;
-    lastMessageIdRef.current = lastId;
-    if (!isNew) return; // older messages were prepended; keep position
-    const mine = last.sender?.id === userdata?._id;
-    if (isFirst) box.scrollTop = box.scrollHeight;
-    else if (atBottomRef.current || mine) scrollToBottom();
-  }, [Messages]);
-
-
-  const scrollToBottom = () => {
-    if (messageBoxRef.current) {
-      messageBoxRef.current.scrollTo({
-        top: messageBoxRef.current.scrollHeight,
-        behavior: "smooth",
-      });
-    }
+  // The list asks for older messages when the top is reached.
+  const loadOlder = () => {
+    if (!messagesHasMore || loadingMoreMessages) return;
+    const now = Date.now();
+    if (now - olderLoadThrottleRef.current < 900) return;
+    olderLoadThrottleRef.current = now;
+    void dispatch(fetchMoreChatMessages() as never);
   };
-
-  const loadOlder = (box: HTMLDivElement) => {
-    const prevSH = box.scrollHeight;
-    const prevST = box.scrollTop;
-    const keepPosition = () => {
-      // Runs after the older rows are in the DOM, while scrolling is idle.
-      box.scrollTop = prevST + (box.scrollHeight - prevSH);
-    };
-    if (visibleCount < Messages.length) {
-      setVisibleCount((c) => c + REVEAL_STEP);
-      requestAnimationFrame(keepPosition);
-      return;
-    }
-    if (messagesHasMore && !loadingMoreMessages && box.scrollHeight > box.clientHeight + 40) {
-      const now = Date.now();
-      if (now - olderLoadThrottleRef.current < 900) return;
-      olderLoadThrottleRef.current = now;
-      void (async () => {
-        await dispatch(fetchMoreChatMessages() as never);
-        requestAnimationFrame(keepPosition);
-      })();
-    }
-  };
-
-  const handleScroll = useMessageListScroll({
-    boxRef: messageBoxRef,
-    atBottomRef,
-    onNearBottomChange: (near) => setShowScrollButton(!near),
-    loadOlder,
-  });
 
   // Skips deleted-message placeholders, which would otherwise match words like "deleted".
   const searchResults = useMemo(() => {
@@ -782,7 +723,8 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
                         setSearchQuery("");
                         setSearchFocus(false);
                         openSearchBar(false);
-                        router.replace(`/chats/${result.chatId}#${result._id}`, { scroll: true });
+                        router.replace(`/chats/${result.chatId}`, { scroll: false });
+                        jumpToMessage(String(result._id));
                       }}
                     />
                   ))
@@ -802,99 +744,77 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
 
       <PinnedBar chatId={pid} />
 
-      <div
-        ref={messageBoxRef}
-        className="flex flex-1 scroll-pt-20 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-2 pb-12 pt-4"
-        style={wallpaperStyle(chatSettings?.wallpaper)}
-        onScroll={handleScroll}
-      >
-        <div className="relative flex cursor-pointer flex-col items-center gap-2">
-          {load && !otherPerson?.name ? (
-            <div className="size-20 animate-pulse rounded-full bg-gray-200" />
-          ) : (
-            <>
-              <div className="relative">
-                <Avatar className="size-20">
-                  <AvatarFallback className="capitalize">
-                    {otherPerson?.name?.slice(0, 2)}
-                  </AvatarFallback>
-                  <AvatarImage
-                    src={otherPerson?.displayPicture}
-                    className="displayPicture size-20 rounded-full object-cover dark:border-slate-200"
-                    width={80}
-                    height={80}
-                    alt="Display Picture"
-                  />
-                </Avatar>
-                {convo?.online && (
-                  <div className="absolute bottom-1 right-1 size-4 rounded-full border-2 border-white bg-green-500 dark:border-zinc-900"></div>
-                )}
-              </div>
-            </>
-          )}
-
-          <div className="text-center">
-            <p className="flex items-center justify-center text-sm font-bold dark:text-slate-200">
+      <div className="relative min-h-0 flex-1">
+        <MessageList
+          ref={listRef}
+          chatKey={pid}
+          messages={Messages}
+          currentUserId={userdata._id}
+          setQuote={setQuote}
+          loadingMore={loadingMoreMessages}
+          onLoadOlder={loadOlder}
+          onAtBottomChange={(atBottom) => setShowScrollButton(!atBottom)}
+          style={wallpaperStyle(chatSettings?.wallpaper)}
+          header={
+            <div className="relative flex cursor-pointer flex-col items-center gap-2">
               {load && !otherPerson?.name ? (
-                <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                <div className="size-20 animate-pulse rounded-full bg-gray-200" />
               ) : (
                 <>
-                  {otherPerson?.name ? (
-                    otherPerson.name
-                  ) : (
-                    <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
-                  )}
-                  {otherPerson?.verified && <Statuser className="size-4" />}
+                  <div className="relative">
+                    <Avatar className="size-20">
+                      <AvatarFallback className="capitalize">
+                        {otherPerson?.name?.slice(0, 2)}
+                      </AvatarFallback>
+                      <AvatarImage
+                        src={otherPerson?.displayPicture}
+                        className="displayPicture size-20 rounded-full object-cover dark:border-slate-200"
+                        width={80}
+                        height={80}
+                        alt="Display Picture"
+                      />
+                    </Avatar>
+                    {convo?.online && (
+                      <div className="absolute bottom-1 right-1 size-4 rounded-full border-2 border-white bg-green-500 dark:border-zinc-900"></div>
+                    )}
+                  </div>
                 </>
               )}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {load || !otherPerson?.username ? (
-                <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
-              ) : (
-                "@" + otherPerson.username
-              )}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {load || !otherPerson?.bio ? (
-                <span className="mb-1 h-4 w-36 animate-pulse rounded bg-gray-200" />
-              ) : (
-                otherPerson.bio
-              )}
-            </p>
-          </div>
-        </div>
-        <div className="my-4 flex-1">
-          {loadingMoreMessages && (
-            <div className="flex justify-center py-2">
-              <Loader2 className="size-6 animate-spin text-gray-400" aria-label="Loading older" />
+
+              <div className="text-center">
+                <p className="flex items-center justify-center text-sm font-bold dark:text-slate-200">
+                  {load && !otherPerson?.name ? (
+                    <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                  ) : (
+                    <>
+                      {otherPerson?.name ? (
+                        otherPerson.name
+                      ) : (
+                        <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                      )}
+                      {otherPerson?.verified && <Statuser className="size-4" />}
+                    </>
+                  )}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {load || !otherPerson?.username ? (
+                    <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                  ) : (
+                    "@" + otherPerson.username
+                  )}
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  {load || !otherPerson?.bio ? (
+                    <span className="mb-1 h-4 w-36 animate-pulse rounded bg-gray-200" />
+                  ) : (
+                    otherPerson.bio
+                  )}
+                </p>
+              </div>
             </div>
-          )}
-          {visibleMessages.reduce((groups: { key: string; ts: string; items: typeof Messages }[], message) => {
-            const key = getDayKey(message.timestamp);
-            const last = groups[groups.length - 1];
-            if (last && last.key === key) last.items.push(message);
-            else groups.push({ key, ts: message.timestamp, items: [message] });
-            return groups;
-          }, []).map((group) => (
-            <DateGroup key={group.key} timestamp={group.ts}>
-              {group.items.map((message, i) => (
-                <MessageTab
-                  key={message._id as string}
-                  message={message}
-                  setQuote={setQuote}
-                  isFirstInGroup={
-                    i === 0 ||
-                    group.items[i - 1].sender?.id !== message.sender?.id ||
-                    group.items[i - 1].messageType === "Announcement" ||
-                    message.messageType === "Announcement"
-                  }
-                />
-              ))}
-            </DateGroup>
-          ))}
-        </div>
-        <TypingBubble users={convo?.isTypingList?.filter((i) => i.chatId === pid) ?? []} />
+          }
+          footer={<TypingBubble users={convo?.isTypingList?.filter((i) => i.chatId === pid) ?? []} />}
+        />
       </div>
 
       {showScrollButton && (

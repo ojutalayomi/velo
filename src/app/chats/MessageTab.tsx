@@ -21,7 +21,7 @@ import {
 import { toast } from "@/lib/toast";
 import { canPinMessages, pinBlockReason } from "@/lib/pinRules";
 import { privateReplyBlockReason, privateReplyRoute } from "@/lib/privateReply";
-import React, { memo, TouchEvent, useEffect, useMemo, useState } from "react";
+import React, { memo, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector, useStore } from "react-redux";
 
@@ -72,6 +72,8 @@ import {
 } from "@/lib/messageDeletion";
 import { addSelectedMessage, removeSelectedMessage, setPendingPrivateReply } from "@/redux/utilsSlice";
 
+import { jumpToMessage } from "@/lib/chatJump";
+import { useLongPress } from "@/hooks/useLongPress";
 import { useSwipeToReply } from "@/hooks/useSwipeToReply";
 import { canForward, canQuote } from "@/lib/messageActions";
 
@@ -357,29 +359,12 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
   const urls = pollData || callRecord || isLinkMessage || locationData || contactData || gifData ? [] : extractUrls(messageContent);
   const firstUrl = urls[0]; // Only show preview for the first URL
 
-  const handleTouch = (e: TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length === 1) {
-      const longPressTimer = setTimeout(() => {
-        dispatch(
-          IsSelected
-            ? removeSelectedMessage(message._id as string)
-            : addSelectedMessage(message._id as string)
-        );
-      }, 1000);
-
-      const cancelLongPress = () => {
-        clearTimeout(longPressTimer);
-      };
-
-      document.addEventListener("touchend", cancelLongPress);
-      document.addEventListener("touchmove", cancelLongPress);
-
-      return () => {
-        document.removeEventListener("touchend", cancelLongPress);
-        document.removeEventListener("touchmove", cancelLongPress);
-      };
-    }
-  };
+  // Hold a message to select it. (Listeners live on the element and go away with it.)
+  const selectPress = useLongPress(() =>
+    dispatch(IsSelected ? removeSelectedMessage(message._id as string) : addSelectedMessage(message._id as string))
+  );
+  // Hold the bubble to open its menu.
+  const menuPress = useLongPress(() => setOpen(true));
 
   const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -388,19 +373,6 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
         ? removeSelectedMessage(message._id as string)
         : addSelectedMessage(message._id as string)
     );
-  };
-
-  const handleTouch1 = (e: TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length === 1) {
-      const longPressTimer = setTimeout(() => setOpen(true), 1000);
-      const cancelLongPress = () => clearTimeout(longPressTimer);
-      document.addEventListener("touchend", cancelLongPress);
-      document.addEventListener("touchmove", cancelLongPress);
-      return () => {
-        document.removeEventListener("touchend", cancelLongPress);
-        document.removeEventListener("touchmove", cancelLongPress);
-      };
-    }
   };
 
   const handleContextMenu1 = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -432,7 +404,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
         ref={rowRef}
         id={message._id as string}
         onClick={handleClick}
-        onTouchStart={handleTouch}
+        {...selectPress}
         // onContextMenu={handleContextMenu}
         className={`${senderId === userdata._id ? "items-end" : "items-start"} ${IsSelected && "bg-brand/20 py-2"} ${isFirstInGroup ? "mt-2" : "mt-0.5"} relative flex flex-col px-1 transition-colors duration-300 dark:text-gray-400`}
       >
@@ -511,7 +483,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
                         : `${isFirstInGroup ? "rounded-tl-none" : ""} bg-white text-gray-900 dark:bg-zinc-800 dark:text-white`
                     }`
               } text-left`}
-              onTouchStart={handleTouch1}
+              {...menuPress}
               onContextMenu={handleContextMenu1}
             >
               {/* Sender name for other users */}
@@ -764,17 +736,7 @@ const QuoteComponent = ({ message, senderId }: { message: MessageAttributes; sen
   const profiles = quotedChat?.profiles;
 
   const handleQuoteClick = () => {
-    const messageElement = document.getElementById(message.quotedMessageId as string);
-    if (messageElement) {
-      messageElement.scrollIntoView({ behavior: "smooth" });
-      // Add a brief highlight effect
-      messageElement.classList.add("bg-brand/20");
-      messageElement.classList.add("py-2");
-      setTimeout(() => {
-        messageElement.classList.remove("bg-brand/20");
-        messageElement.classList.remove("py-2");
-      }, 2000);
-    }
+    jumpToMessage(message.quotedMessageId as string);
   };
 
   if (!quotedMessageId) return null;

@@ -13,19 +13,10 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/ui/responsive-dialog";
 import { useUser } from "@/app/providers/UserProvider";
+import { jumpToMessage } from "@/lib/chatJump";
 import { canPinMessages } from "@/lib/pinRules";
 import { messageText } from "@/lib/polls";
 import type { RootState } from "@/redux/store";
-
-/** Scroll to a message in the open chat and flash it, like tapping a quote does. */
-export function jumpToMessage(id: string) {
-  const el = document.getElementById(id);
-  if (!el) return false;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
-  el.classList.add("bg-brand/20", "py-2");
-  setTimeout(() => el.classList.remove("bg-brand/20", "py-2"), 2000);
-  return true;
-}
 
 /**
  * Pinned messages strip under the chat header. Shows one pin at a time ("n of N"); tapping it

@@ -80,6 +80,7 @@ import { cn, FILE_VALIDATION_CONFIG, formatFileSize, validateFile } from "@/lib/
 import { useAppDispatch } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
 import { setToggleDialog } from "@/redux/utilsSlice";
+import { jumpToMessage } from "@/lib/chatJump";
 
 /** Phones and tablets (a coarse primary pointer) get Enter as a newline key. */
 const TOUCH_QUERY = "(pointer: coarse)";
@@ -272,17 +273,7 @@ const ChatTextarea = ({
   }, [toggleDialog]);
 
   const handleQuoteClick = () => {
-    const messageElement = document.getElementById(quote.message?._id as string);
-    if (messageElement) {
-      messageElement.scrollIntoView({ behavior: "smooth" });
-      // Add a brief highlight effect
-      messageElement.classList.add("bg-brand/20");
-      messageElement.classList.add("rounded-lg");
-      setTimeout(() => {
-        messageElement.classList.remove("bg-brand/20");
-        messageElement.classList.remove("rounded-lg");
-      }, 2000);
-    }
+    jumpToMessage(quote.message?._id as string);
   };
 
   const extractUrls = (text: string) => {

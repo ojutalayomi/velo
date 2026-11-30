@@ -14,3 +14,16 @@ const IMAGE_URL_RE = new RegExp(IMAGE_URL_PATTERN, "i");
 export function isImageUrl(url: string): boolean {
   return IMAGE_URL_RE.test(url);
 }
+
+export type MediaKind = "image" | "video";
+
+/**
+ * What a post leads with, stored on it as `MediaKind` (the socket server sets it when the post is
+ * made; keep its copy in `velo-socket/src/lib/mediaKind.ts` in step). Not an image means video,
+ * which is how the explore videos tab has always treated it. No media, no kind.
+ */
+export function mediaKindOf(media: readonly unknown[] | null | undefined): MediaKind | undefined {
+  const first = media?.[0];
+  if (typeof first !== "string" || first === "") return undefined;
+  return isImageUrl(first) ? "image" : "video";
+}

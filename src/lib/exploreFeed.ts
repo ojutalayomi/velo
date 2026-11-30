@@ -1,4 +1,5 @@
 import { bucketNow, rankPosts } from "@/lib/feedRanking";
+import { IMAGE_URL_PATTERN } from "@/lib/mediaType";
 import {
   type FeedCandidate,
   FEED_SOURCES,
@@ -63,4 +64,24 @@ export function pickRankedPage(
   const visible = hidden.size ? list.filter((c) => !c.UserId || !hidden.has(c.UserId)) : list;
   const page = visible.slice(skip, skip + limit + 1);
   return { items: page.slice(0, limit), hasMore: page.length > limit };
+}
+
+/**
+ * Posts made before `MediaKind` existed carry none, so until `backfill:media-kind` has run the
+ * photos and videos tabs also test the first link of those posts the old way. Once the backfill
+ * is done and checked, set this to false: the tabs then read only the indexed field.
+ */
+export const INCLUDE_UNTAGGED_MEDIA = true;
+
+/** The extra condition for the photos and videos tabs; nothing for "all". */
+export function mediaKindClause(filter: "all" | "photos" | "videos"): Record<string, unknown> {
+  if (filter === "all") return {};
+  const kind = filter === "photos" ? "image" : "video";
+  const tagged = { MediaKind: kind };
+  if (!INCLUDE_UNTAGGED_MEDIA) return tagged;
+  const firstLink =
+    filter === "photos"
+      ? { $exists: true, $regex: IMAGE_URL_PATTERN, $options: "i" }
+      : { $exists: true, $not: new RegExp(IMAGE_URL_PATTERN, "i") };
+  return { $or: [tagged, { MediaKind: { $exists: false }, "Image.0": firstLink }] };
 }

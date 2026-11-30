@@ -30,6 +30,7 @@
     "format": "prettier --write .",
     "backfill:bookmarks": "npx --yes tsx --env-file=.env.local src/scripts/backfill-bookmark-search-text.ts",
     "cleanup:message-senders": "npx --yes tsx --env-file=.env.local src/scripts/trim-message-senders.ts",
+    "backfill:media-kind": "npx --yes tsx --env-file=.env.local src/scripts/backfill-media-kind.ts",
     "cleanup:post-authors": "npx --yes tsx --env-file=.env.local src/scripts/trim-post-authors.ts",
     "seed:feed-demo": "npx --yes tsx src/scripts/seed-feed-demo-posts.ts",
     "report:post-analytics": "npx --yes tsx src/scripts/post-analytics-report.ts",

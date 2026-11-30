@@ -4,9 +4,8 @@ import { addInteractionFlags } from "@/lib/apiUtils";
 import { withAuthors } from "@/lib/postAuthors";
 import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
-import { getRankedList, pickRankedPage } from "@/lib/exploreFeed";
+import { getRankedList, mediaKindClause, pickRankedPage } from "@/lib/exploreFeed";
 import { type FeedCandidate, hydrateFeedItems, mongoOpenLoader, selectFollowingPage } from "@/lib/followingFeed";
-import { IMAGE_URL_PATTERN } from "@/lib/mediaType";
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient } from "@/lib/mongodb";
 import { readablePostsFilter } from "@/lib/postAudience";
@@ -86,11 +85,7 @@ async function fetchExplorePosts(
       ...excludeAuthors(hiddenIds),
       ...readable,
     };
-    if (filter === "photos") {
-      match["Image.0"] = { $exists: true, $regex: IMAGE_URL_PATTERN, $options: "i" };
-    } else if (filter === "videos") {
-      match["Image.0"] = { $exists: true, $not: new RegExp(IMAGE_URL_PATTERN, "i") };
-    }
+    Object.assign(match, mediaKindClause(filter));
     page = await selectFollowingPage({ load: mongoOpenLoader(db, match), skip, limit, ranked: false });
   }
 

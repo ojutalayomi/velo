@@ -64,3 +64,9 @@ it("reports a failing index and keeps going", async () => {
   expect(reports.some((r) => r.status === "failed" && r.error === "boom")).toBe(true);
   expect(reports.some((r) => r.status === "created")).toBe(true);
 });
+
+it("indexes explore's kind tabs with the kind first and newest after it", () => {
+  const kinds = PERFORMANCE_INDEXES.filter((i) => Object.keys(i.key)[0] === "MediaKind");
+  expect(kinds.map((i) => i.collection).sort()).toEqual(["Posts", "Posts_Shares"]);
+  for (const index of kinds) expect(Object.keys(index.key)).toEqual(["MediaKind", "TimeOfPost", "_id"]);
+});

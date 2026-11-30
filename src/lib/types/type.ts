@@ -558,6 +558,8 @@ export interface Payload {
 export interface PostSchema {
   _id: string;
   UserId: string;
+  /** Set when the post is made, from the first link in `Image` ("none" without media); absent on posts older than the field until the backfill. */
+  MediaKind?: "image" | "video" | "none";
   TimeOfPost: string;
   /** "none" only appears on posts saved before "me" existed: public, with replies off. */
   Visibility: "everyone" | "friends" | "me" | "none";

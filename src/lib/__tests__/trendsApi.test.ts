@@ -28,8 +28,12 @@ function request(limit?: string | string[], method = "GET") {
 async function call(req: NextApiRequest) {
   const res = response();
   await handle(req, res as unknown as NextApiResponse);
-  expect(res.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store");
   return res;
+}
+/** The last Cache-Control the handler set: that is the one the client receives. */
+function cacheControl(res: ReturnType<typeof response>) {
+  const calls = res.setHeader.mock.calls.filter(([name]) => name === "Cache-Control");
+  return calls[calls.length - 1]?.[1];
 }
 beforeEach(() => {
   jest.clearAllMocks();
@@ -46,6 +50,7 @@ describe("GET /api/trends", () => {
     async (limit, count) => {
       const res = await call(request(limit));
       expect(res.status).toHaveBeenCalledWith(200);
+      expect(cacheControl(res)).toBe("public, s-maxage=60, stale-while-revalidate=60");
       expect(res.json).toHaveBeenCalledWith({ ...snapshot, data: snapshot.data.slice(0, count) });
       expect(snapshot.data).toHaveLength(20);
       expect(getTrendsSnapshot).toHaveBeenCalledTimes(1);
@@ -56,12 +61,14 @@ describe("GET /api/trends", () => {
     async (limit) => {
       const res = await call(request(limit));
       expect(res.status).toHaveBeenCalledWith(400);
+      expect(cacheControl(res)).toBe("no-store");
       expect(getTrendsSnapshot).not.toHaveBeenCalled();
     }
   );
   it("rejects non-GET methods with Allow", async () => {
     const res = await call(request(undefined, "POST"));
     expect(res.status).toHaveBeenCalledWith(405);
+    expect(cacheControl(res)).toBe("no-store");
     expect(res.setHeader).toHaveBeenCalledWith("Allow", "GET");
     expect(getTrendsSnapshot).not.toHaveBeenCalled();
   });
@@ -71,6 +78,7 @@ describe("GET /api/trends", () => {
     try {
       const res = await call(request());
       expect(res.status).toHaveBeenCalledWith(500);
+      expect(cacheControl(res)).toBe("no-store");
       expect(res.json).toHaveBeenCalledWith({ message: "Internal Server Error" });
     } finally {
       log.mockRestore();

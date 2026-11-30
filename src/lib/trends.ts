@@ -1,6 +1,16 @@
 /** Client-safe trends contract. Keep database and other server imports out of this module. */
 export const TREND_WINDOW_HOURS = 24;
 export const TREND_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/**
+ * How long a shared HTTP cache (the CDN) may reuse a successful trends response, and keep serving
+ * it while it fetches a new one. Without this every serverless instance computes the snapshot
+ * itself. The response is the same for everyone and carries no personal data. A trend can
+ * therefore be at most TREND_CACHE_TTL_MS + both of these old, which is fine for a list that
+ * covers a 24 hour window.
+ */
+export const TREND_EDGE_MAX_AGE_SECONDS = 60;
+export const TREND_EDGE_STALE_SECONDS = 60;
 export const TREND_MAX_LIMIT = 20;
 export const TREND_SIDEBAR_LIMIT = 5;
 export const TREND_MIN_AUTHORS = 3;

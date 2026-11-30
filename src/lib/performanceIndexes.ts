@@ -46,6 +46,8 @@ export const PERFORMANCE_INDEXES: WantedIndex[] = [
 
   // Notifications list and unread badge
   { collection: "Notifications", key: { userId: 1, createdAt: -1, _id: -1 }, name: "perf_notifications_user_time" },
+  // The unread badge: a count answered from the index alone, with or without blocked actors.
+  { collection: "Notifications", key: { userId: 1, readAt: 1, actorId: 1 }, name: "perf_notifications_unread" },
 ];
 
 const sameKey = (a: Record<string, number>, b: Record<string, number>) =>

@@ -5,7 +5,11 @@ import { useCallback, useEffect } from "react";
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import { useAppDispatch } from "@/redux/hooks";
+import { createJitteredRunner } from "@/lib/jitteredRunner";
 import { setUnreadCount } from "@/redux/notificationSlice";
+
+/** Reconnects after an outage arrive together; each client waits up to this long before asking. */
+const RECONNECT_REFRESH_SPREAD_MS = 3_000;
 
 interface NotificationCountPayload {
   unreadCount?: number;
@@ -56,14 +60,17 @@ export default function NotificationLiveSync() {
 
     const handleCount = (payload: NotificationCountPayload) => applyCount(payload?.unreadCount);
 
+    const onReconnect = createJitteredRunner(refresh, RECONNECT_REFRESH_SPREAD_MS);
+
     socket.on("notification:new", handleCount);
     socket.on("notification:removed", handleCount);
-    socket.on("connect", refresh);
+    socket.on("connect", onReconnect.trigger);
 
     return () => {
       socket.off("notification:new", handleCount);
       socket.off("notification:removed", handleCount);
-      socket.off("connect", refresh);
+      socket.off("connect", onReconnect.trigger);
+      onReconnect.cancel();
     };
   }, [applyCount, refresh, socket]);
 

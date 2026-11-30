@@ -28,3 +28,20 @@ export function createTtlCache<V>(
     return value;
   };
 }
+
+/**
+ * Callers who ask for the same key while a load is running share it; nothing is kept afterwards,
+ * so every later call reads fresh data. For counts that must be exact but are asked for in bursts.
+ */
+export function createSingleFlight<V>() {
+  const running = new Map<string, Promise<V>>();
+  return (key: string, load: () => Promise<V>): Promise<V> => {
+    const existing = running.get(key);
+    if (existing) return existing;
+    const started = Promise.resolve()
+      .then(load)
+      .finally(() => running.delete(key));
+    running.set(key, started);
+    return started;
+  };
+}

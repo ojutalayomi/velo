@@ -159,4 +159,43 @@ describe("GET /api/notifications/unread-count", () => {
     const response = await getUnreadCountRoute();
     expect(response.status).toBe(500);
   });
+
+  it("is never kept by a shared cache, whatever the outcome", async () => {
+    getUnreadCountMock.mockResolvedValue(1);
+    expect((await getUnreadCountRoute()).headers.get("Cache-Control")).toBe("private, no-store");
+    getSessionUserIdMock.mockResolvedValue(null);
+    expect((await getUnreadCountRoute()).headers.get("Cache-Control")).toBe("private, no-store");
+    getSessionUserIdMock.mockResolvedValue("user-1");
+    getUnreadCountMock.mockRejectedValue(new Error("boom"));
+    expect((await getUnreadCountRoute()).headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("asks the database once when the same user's tabs ask at the same moment", async () => {
+    let release!: (n: number) => void;
+    getUnreadCountMock.mockImplementation(() => new Promise<number>((resolve) => (release = resolve)));
+    const calls = Promise.all(Array.from({ length: 10 }, () => getUnreadCountRoute()));
+    await new Promise((resolve) => setImmediate(resolve));
+    release(4);
+    const bodies = await Promise.all((await calls).map((r) => r.json()));
+    expect(bodies).toEqual(Array.from({ length: 10 }, () => ({ unreadCount: 4 })));
+    expect(getUnreadCountMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not remember the answer: the next call reads the live count", async () => {
+    getUnreadCountMock.mockResolvedValueOnce(3).mockResolvedValueOnce(0);
+    expect(await (await getUnreadCountRoute()).json()).toEqual({ unreadCount: 3 });
+    expect(await (await getUnreadCountRoute()).json()).toEqual({ unreadCount: 0 });
+  });
+
+  it("keeps different users apart", async () => {
+    getUnreadCountMock.mockImplementation(async (_db: unknown, id: string) => (id === "user-1" ? 1 : 2));
+    const [a, b] = await Promise.all([
+      getUnreadCountRoute(),
+      (async () => {
+        getSessionUserIdMock.mockResolvedValueOnce("user-2");
+        return getUnreadCountRoute();
+      })(),
+    ]);
+    expect(new Set([(await a.json()).unreadCount, (await b.json()).unreadCount])).toEqual(new Set([1, 2]));
+  });
 });

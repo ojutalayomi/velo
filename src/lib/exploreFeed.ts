@@ -71,7 +71,7 @@ export function pickRankedPage(
  * photos and videos tabs also test the first link of those posts the old way. Once the backfill
  * is done and checked, set this to false: the tabs then read only the indexed field.
  */
-export const INCLUDE_UNTAGGED_MEDIA = true;
+export const INCLUDE_UNTAGGED_MEDIA = false;
 
 /** The extra condition for the photos and videos tabs; nothing for "all". */
 export function mediaKindClause(filter: "all" | "photos" | "videos"): Record<string, unknown> {

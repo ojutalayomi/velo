@@ -3,7 +3,8 @@
  * before the field existed, so the explore photos and videos tabs can read it from an index.
  *
  * Order: deploy the socket server (it sets the field on new posts), run this, check the count
- * reaches zero, then set INCLUDE_UNTAGGED_MEDIA to false in lib/exploreFeed.ts and deploy web.
+ * reaches zero, then deploy web. The explore photos and videos tabs read only this field, so a post
+ * left untagged does not appear in them; rerun this to tag it.
  *
  *   npx tsx --env-file=.env.local src/scripts/backfill-media-kind.ts          # dry run, changes nothing
  *   npx tsx --env-file=.env.local src/scripts/backfill-media-kind.ts --apply  # does it

@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { ObjectId } from "mongodb";
 
-import { INCLUDE_UNTAGGED_MEDIA, mediaKindClause } from "@/lib/exploreFeed";
+import { mediaKindClause } from "@/lib/exploreFeed";
 import { planMediaKindUpdates, toBulkOps, UNTAGGED, UNTAGGED_MEDIA, UNTAGGED_TEXT_ONLY } from "@/lib/mediaKindBackfill";
 import { IMAGE_URL_PATTERN, isImageUrl, mediaKindOf } from "@/lib/mediaType";
 
@@ -39,8 +39,7 @@ describe("mediaKindClause", () => {
     expect(mediaKindClause("all")).toEqual({});
   });
 
-  it("reads only the stored kind now that every post is tagged", () => {
-    expect(INCLUDE_UNTAGGED_MEDIA).toBe(false);
+  it("reads only the stored kind", () => {
     expect(mediaKindClause("photos")).toEqual({ MediaKind: "image" });
     expect(mediaKindClause("videos")).toEqual({ MediaKind: "video" });
   });

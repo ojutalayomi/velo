@@ -118,7 +118,11 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
   const time = useMemo(() => updateLiveTime("chat-time", message.timestamp), [message.timestamp]);
   const socket = useSocket();
   // Select just this slice: the rest of `utils` (online users...) changes often and must not re-render every row.
-  const selectedMessages = useSelector((state: RootState) => state.utils.selectedMessages);
+  // Booleans, not the array: a row only re-renders when its own selected state (or "any selected") flips.
+  const IsSelected = useSelector((state: RootState) =>
+    state.utils.selectedMessages.includes(String(message._id))
+  );
+  const anySelected = useSelector((state: RootState) => state.utils.selectedMessages.length > 0);
   const adminIds = useSelector(
     (state: RootState) => state.chat.conversations.find((c) => c.id === message.chatId)?.adminIds
   );
@@ -201,7 +205,6 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
   };
 
   // Update the optionss array to use the defined type
-  const IsSelected = selectedMessages.includes(String(message._id));
   const [forwardOpen, setForwardOpen] = useState(false);
   const quoteMessage = () =>
     setQuote({
@@ -211,7 +214,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
   const quotable = canQuote(message);
   // Swipe right to quote on touch screens, except while a selection is in progress.
   const { rowRef, iconRef } = useSwipeToReply({
-    enabled: quotable && selectedMessages.length === 0,
+    enabled: quotable && !anySelected,
     onTrigger: quoteMessage,
   });
   // Group messages from other members can be answered in a one-to-one chat with the sender.
@@ -410,7 +413,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
     if ((e.target as HTMLElement).closest("a")) return;
     // Once selecting has started, a tap toggles the message in or out of the selection.
     if (IsSelected) dispatch(removeSelectedMessage(message._id as string));
-    else if (selectedMessages.length) dispatch(addSelectedMessage(message._id as string));
+    else if (anySelected) dispatch(addSelectedMessage(message._id as string));
   };
 
   if (message.messageType === "Announcement") {
@@ -748,11 +751,12 @@ ReactionSection.displayName = "ReactionSection";
 
 const QuoteComponent = ({ message, senderId }: { message: MessageAttributes; senderId: string }) => {
   const { userdata } = useUser();
-  const messages = useSelector((state: RootState) => state.chat.messages);
-
   // The quoted message is usually in this chat, but a private reply quotes one from the group it
-  // came from, so look it up among all the messages.
-  const quotedMessageId = messages?.find((m) => (m._id as string) === message.quotedMessageId);
+  // came from, so look it up among all the messages. Selecting just that one message (the same
+  // object until it changes) keeps this bubble from re-rendering whenever any other message does.
+  const quotedMessageId = useSelector((state: RootState) =>
+    state.chat.messages?.find((m) => (m._id as string) === message.quotedMessageId)
+  );
   const fromOtherChat = Boolean(quotedMessageId && quotedMessageId.chatId !== message.chatId);
   const quotedChat = useSelector((state: RootState) =>
     state.chat.conversations.find((c) => c.id === quotedMessageId?.chatId)

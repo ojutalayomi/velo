@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { ObjectId } from "mongodb";
 
-import { mediaKindClause } from "@/lib/exploreFeed";
+import { INCLUDE_UNTAGGED_MEDIA, mediaKindClause } from "@/lib/exploreFeed";
 import { planMediaKindUpdates, toBulkOps, UNTAGGED, UNTAGGED_MEDIA, UNTAGGED_TEXT_ONLY } from "@/lib/mediaKindBackfill";
 import { IMAGE_URL_PATTERN, isImageUrl, mediaKindOf } from "@/lib/mediaType";
 
@@ -39,26 +39,19 @@ describe("mediaKindClause", () => {
     expect(mediaKindClause("all")).toEqual({});
   });
 
-  it("reads the stored kind, and for the time being tests old untagged posts the old way", () => {
-    for (const [filter, kind] of [["photos", "image"], ["videos", "video"]] as const) {
-      const clause = mediaKindClause(filter) as { $or: Record<string, unknown>[] };
-      expect(clause.$or[0]).toEqual({ MediaKind: kind });
-      expect(clause.$or[1]).toMatchObject({ MediaKind: { $exists: false } });
-      expect(clause.$or[1]["Image.0"]).toBeDefined();
-    }
+  it("reads only the stored kind now that every post is tagged", () => {
+    expect(INCLUDE_UNTAGGED_MEDIA).toBe(false);
+    expect(mediaKindClause("photos")).toEqual({ MediaKind: "image" });
+    expect(mediaKindClause("videos")).toEqual({ MediaKind: "video" });
   });
 
-  it("matches the same posts as the old regex test, tagged or not", () => {
-    const photo = "https://x/a.jpg";
-    const video = "https://x/a.mp4";
-    const legacyPhotos = (clause: { $or: Record<string, unknown>[] }) => clause.$or[1]["Image.0"] as { $regex: string; $options: string };
-    const photos = legacyPhotos(mediaKindClause("photos") as never);
-    const re = new RegExp(photos.$regex, photos.$options);
-    expect(re.test(photo)).toBe(true);
-    expect(re.test(video)).toBe(false);
-    const videos = (mediaKindClause("videos") as { $or: Record<string, unknown>[] }).$or[1]["Image.0"] as { $not: RegExp };
-    expect(videos.$not.test(video)).toBe(false);
-    expect(videos.$not.test(photo)).toBe(true);
+  it("never falls back to testing the first link, so the kind index serves the whole query", () => {
+    for (const filter of ["photos", "videos"] as const) {
+      const text = JSON.stringify(mediaKindClause(filter));
+      expect(text).not.toContain("$regex");
+      expect(text).not.toContain("$or");
+      expect(text).not.toContain("Image.0");
+    }
   });
 });
 

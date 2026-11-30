@@ -1,10 +1,9 @@
-import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
-import { DISCOVERABLE_USERS } from "@/lib/discoverableUsers";
+import { suggestPeople } from "@/lib/explorePeople";
 import { MongoDBClient } from "@/lib/mongodb";
 import type { Payload } from "@/lib/types/type";
 
@@ -27,43 +26,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const { limit, skip } = parsePaging(req, { defaultLimit: 12, maxLimit: 30 });
     const db = await new MongoDBClient().init();
 
-    const excluded = new Set<string>();
-    if (payload?._id) {
-      const viewerId = String(payload._id);
-      excluded.add(viewerId);
-      const [following, blocks] = await Promise.all([
-        db.followers().find({ followerId: viewerId }, { projection: { followedId: 1 } }).toArray(),
-        db
-          .blockedUsers()
-          .find(
-            { $or: [{ blockerId: viewerId }, { blockedId: viewerId }] },
-            { projection: { blockerId: 1, blockedId: 1 } }
-          )
-          .toArray(),
-      ]);
-      following.forEach((f) => excluded.add(String(f.followedId)));
-      blocks.forEach((b) => {
-        excluded.add(String(b.blockerId));
-        excluded.add(String(b.blockedId));
-      });
-    }
-    const excludedIds = [...excluded].filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+    const { users, hasMore } = await suggestPeople(db, payload?._id ? String(payload._id) : null, skip, limit);
 
-    const raw = await db
-      .users()
-      .find({
-        username: { $exists: true, $ne: "" },
-        ...DISCOVERABLE_USERS,
-        ...(excludedIds.length ? { _id: { $nin: excludedIds } } : {}),
-      })
-      .sort({ followers: -1, _id: 1 })
-      .skip(skip)
-      .limit(limit + 1)
-      .toArray();
-
-    const hasMore = raw.length > limit;
-    const data = raw.slice(0, limit).map((user) => {
-      const safe = new SocialMediaUser(user as UserSchema).getClientSafeData();
+    const data = users.map((user) => {
+      const safe = new SocialMediaUser(user as unknown as UserSchema).getClientSafeData();
       safe.isFollowing = false;
       return safe;
     });

@@ -220,34 +220,37 @@ export default function MessageList({
     [header, footer, loadingMore]
   );
 
-  // Fills its parent (which must be `relative`, with a size from the flex layout). The absolute
-  // wrapper matters: `height: 100%` alone collapses to the content's height inside a flex child,
-  // and the list then grows as rows mount instead of scrolling.
+  // This component owns its whole box: a flex child that takes the space left in the page, with
+  // the list absolutely filling it. Both layers matter. `height: 100%` alone collapses to the
+  // content's height inside a flex child, and the list then grows as rows mount instead of
+  // scrolling (`npm run check:message-list` tests this in a real browser).
   return (
-    <div className="absolute inset-0">
-      <GroupedVirtuoso
-        key={chatKey}
-        ref={virtuoso}
-        className="overflow-x-hidden overscroll-contain"
-        style={{ height: "100%", ...style }}
-        groupCounts={groupCounts}
-        firstItemIndex={firstItemIndex}
-        initialTopMostItemIndex={{ index: "LAST", align: "end" }}
-        itemContent={itemContent}
-        groupContent={groupContent}
-        computeItemKey={itemKey}
-        components={COMPONENTS}
-        context={context}
-        defaultItemHeight={64}
-        increaseViewportBy={{ top: 600, bottom: 400 }}
-        atBottomThreshold={100}
-        atBottomStateChange={(atBottom) => latest.current.onAtBottomChange(atBottom)}
-        followOutput={(atBottom) => (atBottom ? "smooth" : false)}
-        startReached={() => latest.current.onLoadOlder()}
-        rangeChanged={(range) => {
-          visibleEnd.current = range.endIndex;
-        }}
-      />
+    <div data-testid="message-list" className="relative min-h-0 flex-1">
+      <div className="absolute inset-0">
+        <GroupedVirtuoso
+          key={chatKey}
+          ref={virtuoso}
+          className="overflow-x-hidden overscroll-contain"
+          style={{ height: "100%", ...style }}
+          groupCounts={groupCounts}
+          firstItemIndex={firstItemIndex}
+          initialTopMostItemIndex={{ index: "LAST", align: "end" }}
+          itemContent={itemContent}
+          groupContent={groupContent}
+          computeItemKey={itemKey}
+          components={COMPONENTS}
+          context={context}
+          defaultItemHeight={64}
+          increaseViewportBy={{ top: 600, bottom: 400 }}
+          atBottomThreshold={100}
+          atBottomStateChange={(atBottom) => latest.current.onAtBottomChange(atBottom)}
+          followOutput={(atBottom) => (atBottom ? "smooth" : false)}
+          startReached={() => latest.current.onLoadOlder()}
+          rangeChanged={(range) => {
+            visibleEnd.current = range.endIndex;
+          }}
+        />
+      </div>
     </div>
   );
 }

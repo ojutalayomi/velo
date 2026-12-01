@@ -42,7 +42,8 @@
     "migrate:emails": "npx --yes tsx --env-file=.env.local src/scripts/normalize-emails.ts",
     "migrate:session-tokens": "npx --yes tsx --env-file=.env.local src/scripts/hash-session-tokens.ts",
     "backfill:trends": "npx --yes tsx --env-file=.env.local src/scripts/backfill-post-trends.ts",
-    "migration": "node ./playground/play.js"
+    "migration": "node ./playground/play.js",
+    "check:message-list": "node qa/message-list/check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.758.0",
@@ -132,6 +133,7 @@
     "@types/web-push": "^3.6.4",
     "bcrypt": "^5.1.1",
     "cookie": "^1.0.2",
+    "esbuild": "^0.28.2",
     "eslint": "^9.23.0",
     "eslint-config-next": "^16.4.2",
     "eslint-config-prettier": "^10.1.8",
@@ -148,6 +150,7 @@
     "nodemailer": "^10.6.1",
     "postcss": "^8.4.49",
     "prettier": "^3.6.2",
+    "puppeteer-core": "^25.19.0",
     "sass": "^1.83.0",
     "tailwindcss": "^4.3.5",
     "ts-node": "^10.9.2",

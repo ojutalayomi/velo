@@ -646,76 +646,74 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
 
       <PinnedBar chatId={gid} />
 
-      <div className="relative min-h-0 flex-1">
-        <MessageList
-          ref={listRef}
-          chatKey={gid}
-          messages={Messages}
-          currentUserId={userdata._id}
-          setQuote={setQuote}
-          loadingMore={loadingMoreMessages}
-          onLoadOlder={loadOlder}
-          onAtBottomChange={(atBottom) => setShowScrollButton(!atBottom)}
-          style={wallpaperStyle(chatSettings?.wallpaper)}
-          header={
-            <div className="relative flex cursor-pointer flex-col items-center gap-2">
-              {load ? (
-                <div className="size-20 animate-pulse rounded-full bg-gray-200" />
-              ) : (
-                <>
-                  <div className="relative">
-                    <Avatar className="size-20" data-src={group?.displayPicture}>
-                      <AvatarFallback className="capitalize">
-                        {group?.name?.slice(0, 2) || ""}
-                      </AvatarFallback>
-                      <AvatarImage
-                        src={group?.displayPicture}
-                        className="displayPicture size-20 rounded-full object-cover dark:border-slate-200"
-                        width={80}
-                        height={80}
-                        alt="Display Picture"
-                      />
-                    </Avatar>
-                    {convo?.verified && (
-                      <div className="absolute bottom-1 right-1">
-                        <Statuser className="size-4" />
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
+      <MessageList
+        ref={listRef}
+        chatKey={gid}
+        messages={Messages}
+        currentUserId={userdata._id}
+        setQuote={setQuote}
+        loadingMore={loadingMoreMessages}
+        onLoadOlder={loadOlder}
+        onAtBottomChange={(atBottom) => setShowScrollButton(!atBottom)}
+        style={wallpaperStyle(chatSettings?.wallpaper)}
+        header={
+          <div className="relative flex cursor-pointer flex-col items-center gap-2">
+            {load ? (
+              <div className="size-20 animate-pulse rounded-full bg-gray-200" />
+            ) : (
+              <>
+                <div className="relative">
+                  <Avatar className="size-20" data-src={group?.displayPicture}>
+                    <AvatarFallback className="capitalize">
+                      {group?.name?.slice(0, 2) || ""}
+                    </AvatarFallback>
+                    <AvatarImage
+                      src={group?.displayPicture}
+                      className="displayPicture size-20 rounded-full object-cover dark:border-slate-200"
+                      width={80}
+                      height={80}
+                      alt="Display Picture"
+                    />
+                  </Avatar>
+                  {convo?.verified && (
+                    <div className="absolute bottom-1 right-1">
+                      <Statuser className="size-4" />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
 
-              <div className="text-center max-w-full">
-                <p className="flex items-center justify-center text-sm font-bold dark:text-slate-200">
-                  {load ? (
-                    <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
-                  ) : (
-                    <>
-                      {group?.name ? (
-                        group.name || ""
-                      ) : (
-                        <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
-                      )}
-                      {/* {group?.verified && 
-                        <Statuser className='size-4' />
-                      } */}
-                    </>
-                  )}
-                </p>
-                {/* <p className="text-xs text-gray-500 dark:text-gray-400">{load || !group?.username ? <span className="w-24 h-4 bg-gray-200 rounded animate-pulse mb-1" /> : '@'+group.username }</p> */}
-                <p className="wrap-break-word text-xs text-gray-500 dark:text-gray-400">
-                  {load || !group?.description ? (
-                    <span className="mb-1 h-4 w-36 animate-pulse rounded bg-gray-200" />
-                  ) : (
-                    group.description
-                  )}
-                </p>
-              </div>
+            <div className="text-center max-w-full">
+              <p className="flex items-center justify-center text-sm font-bold dark:text-slate-200">
+                {load ? (
+                  <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                ) : (
+                  <>
+                    {group?.name ? (
+                      group.name || ""
+                    ) : (
+                      <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                    )}
+                    {/* {group?.verified && 
+                      <Statuser className='size-4' />
+                    } */}
+                  </>
+                )}
+              </p>
+              {/* <p className="text-xs text-gray-500 dark:text-gray-400">{load || !group?.username ? <span className="w-24 h-4 bg-gray-200 rounded animate-pulse mb-1" /> : '@'+group.username }</p> */}
+              <p className="wrap-break-word text-xs text-gray-500 dark:text-gray-400">
+                {load || !group?.description ? (
+                  <span className="mb-1 h-4 w-36 animate-pulse rounded bg-gray-200" />
+                ) : (
+                  group.description
+                )}
+              </p>
             </div>
-          }
-          footer={<TypingBubble users={filteredIsTypingList ?? []} showAvatars />}
-        />
-      </div>
+          </div>
+        }
+        footer={<TypingBubble users={filteredIsTypingList ?? []} showAvatars />}
+      />
       <div
         className={`absolute bottom-20 right-0 mr-4 flex items-center gap-2 rounded-full bg-gray-100 p-2 shadow-lg dark:bg-zinc-900 dark:text-slate-200 ${showScrollButton ? "opacity-100" : "pointer-events-none opacity-0"}`}
       >

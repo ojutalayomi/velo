@@ -744,78 +744,76 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
 
       <PinnedBar chatId={pid} />
 
-      <div className="relative min-h-0 flex-1">
-        <MessageList
-          ref={listRef}
-          chatKey={pid}
-          messages={Messages}
-          currentUserId={userdata._id}
-          setQuote={setQuote}
-          loadingMore={loadingMoreMessages}
-          onLoadOlder={loadOlder}
-          onAtBottomChange={(atBottom) => setShowScrollButton(!atBottom)}
-          style={wallpaperStyle(chatSettings?.wallpaper)}
-          header={
-            <div className="relative flex cursor-pointer flex-col items-center gap-2">
-              {load && !otherPerson?.name ? (
-                <div className="size-20 animate-pulse rounded-full bg-gray-200" />
-              ) : (
-                <>
-                  <div className="relative">
-                    <Avatar className="size-20">
-                      <AvatarFallback className="capitalize">
-                        {otherPerson?.name?.slice(0, 2)}
-                      </AvatarFallback>
-                      <AvatarImage
-                        src={otherPerson?.displayPicture}
-                        className="displayPicture size-20 rounded-full object-cover dark:border-slate-200"
-                        width={80}
-                        height={80}
-                        alt="Display Picture"
-                      />
-                    </Avatar>
-                    {convo?.online && (
-                      <div className="absolute bottom-1 right-1 size-4 rounded-full border-2 border-white bg-green-500 dark:border-zinc-900"></div>
-                    )}
-                  </div>
-                </>
-              )}
+      <MessageList
+        ref={listRef}
+        chatKey={pid}
+        messages={Messages}
+        currentUserId={userdata._id}
+        setQuote={setQuote}
+        loadingMore={loadingMoreMessages}
+        onLoadOlder={loadOlder}
+        onAtBottomChange={(atBottom) => setShowScrollButton(!atBottom)}
+        style={wallpaperStyle(chatSettings?.wallpaper)}
+        header={
+          <div className="relative flex cursor-pointer flex-col items-center gap-2">
+            {load && !otherPerson?.name ? (
+              <div className="size-20 animate-pulse rounded-full bg-gray-200" />
+            ) : (
+              <>
+                <div className="relative">
+                  <Avatar className="size-20">
+                    <AvatarFallback className="capitalize">
+                      {otherPerson?.name?.slice(0, 2)}
+                    </AvatarFallback>
+                    <AvatarImage
+                      src={otherPerson?.displayPicture}
+                      className="displayPicture size-20 rounded-full object-cover dark:border-slate-200"
+                      width={80}
+                      height={80}
+                      alt="Display Picture"
+                    />
+                  </Avatar>
+                  {convo?.online && (
+                    <div className="absolute bottom-1 right-1 size-4 rounded-full border-2 border-white bg-green-500 dark:border-zinc-900"></div>
+                  )}
+                </div>
+              </>
+            )}
 
-              <div className="text-center">
-                <p className="flex items-center justify-center text-sm font-bold dark:text-slate-200">
-                  {load && !otherPerson?.name ? (
-                    <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
-                  ) : (
-                    <>
-                      {otherPerson?.name ? (
-                        otherPerson.name
-                      ) : (
-                        <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
-                      )}
-                      {otherPerson?.verified && <Statuser className="size-4" />}
-                    </>
-                  )}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {load || !otherPerson?.username ? (
-                    <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
-                  ) : (
-                    "@" + otherPerson.username
-                  )}
-                </p>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {load || !otherPerson?.bio ? (
-                    <span className="mb-1 h-4 w-36 animate-pulse rounded bg-gray-200" />
-                  ) : (
-                    otherPerson.bio
-                  )}
-                </p>
-              </div>
+            <div className="text-center">
+              <p className="flex items-center justify-center text-sm font-bold dark:text-slate-200">
+                {load && !otherPerson?.name ? (
+                  <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                ) : (
+                  <>
+                    {otherPerson?.name ? (
+                      otherPerson.name
+                    ) : (
+                      <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                    )}
+                    {otherPerson?.verified && <Statuser className="size-4" />}
+                  </>
+                )}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {load || !otherPerson?.username ? (
+                  <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
+                ) : (
+                  "@" + otherPerson.username
+                )}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {load || !otherPerson?.bio ? (
+                  <span className="mb-1 h-4 w-36 animate-pulse rounded bg-gray-200" />
+                ) : (
+                  otherPerson.bio
+                )}
+              </p>
             </div>
-          }
-          footer={<TypingBubble users={convo?.isTypingList?.filter((i) => i.chatId === pid) ?? []} />}
-        />
-      </div>
+          </div>
+        }
+        footer={<TypingBubble users={convo?.isTypingList?.filter((i) => i.chatId === pid) ?? []} />}
+      />
 
       {showScrollButton && (
         <div className="absolute bottom-20 right-0 mr-4 flex items-center gap-2 rounded-full bg-gray-100 p-2 shadow-lg dark:bg-zinc-900 dark:text-slate-200">

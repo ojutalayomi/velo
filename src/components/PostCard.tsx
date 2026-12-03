@@ -1,4 +1,6 @@
 "use client";
+import { LinkPreview } from "@/components/LinkPreview";
+import { linkOnlyPostUrl } from "@/lib/postLinkPreview";
 import { PostGif } from "@/components/post/PostGif";
 import { PollCard } from "@/components/PollCard";
 import {
@@ -80,6 +82,7 @@ import ThreadsSlide from "../templates/ThreadSlides";
 type PostComponentProps = {
   postData: Post["post"];
   showMedia?: boolean;
+  showMoreInfo?: boolean;
 };
 
 interface Option {
@@ -128,7 +131,7 @@ const actionIconWrap =
   "-m-1.5 grid place-items-center rounded-full p-1.5 transition-colors duration-150 ease-out-expo";
 const actionCount = "min-w-4 text-xs tabular-nums";
 
-const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
+const PostCard = ({ postData, showMedia = true, showMoreInfo = false }: PostComponentProps) => {
   const dispatch = useAppDispatch();
   const pathname = usePathname();
   const socket = useSocket();
@@ -147,8 +150,6 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
   const [showFullCaption, setShowFullCaption] = useState(false);
   const reactionSnapshotRef = useRef<ClientPostSchema | null>(null);
   const pendingDeleteRef = useRef<ClientPostSchema | null>(null);
-
-  const containsPost = pathname?.includes("/posts") ?? false;
 
   // The store is authoritative for anything another card or view updated
   // (likes, comments, shares); merge it over the local snapshot on render.
@@ -405,7 +406,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
    * click that bubbled up from a dialog/menu portal or ended a text selection is ignored.
    */
   const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
-    if (containsPost) return; // already on the post's own page
+    if (showMoreInfo) return; // already on the post's own page
     const target = e.target as HTMLElement | null;
     if (!target || !e.currentTarget.contains(target)) return; // from a portal
     if (target.closest(CARD_OWN_CLICK)) return;
@@ -605,8 +606,9 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
   if (isRemoved) return <></>;
   if (!data.PostID) return isResolvingPost ? <RenderLoadingPlaceholder /> : <></>;
 
+  const linkUrl = linkOnlyPostUrl(data);
   const isCaptionTruncated =
-    Boolean(data.Caption) && data.Caption.length > 250 && !containsPost && !showFullCaption;
+    Boolean(data.Caption) && data.Caption.length > 250 && !showMoreInfo && !showFullCaption;
 
   return (
     <article
@@ -616,11 +618,11 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
       onClick={handleCardClick}
       className={cn(
         "w-full bg-white text-foreground dark:bg-zinc-900",
-        !containsPost && "cursor-pointer",
-        containsPost ? "border border-border/70" : "border-b border-border/70"
+        !showMoreInfo && "cursor-pointer",
+        showMoreInfo ? "border border-border/70" : "border-b border-border/70"
       )}
     >
-      <div className={cn(containsPost ? "p-4 sm:p-5" : "px-4 py-3 sm:px-5")}>
+      <div className={cn(showMoreInfo ? "p-4 sm:p-5" : "px-4 py-3 sm:px-5")}>
         {postData.Type === "repost" && (
           <div className="mb-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
             <Repeat2 className="size-[15px] shrink-0 text-brand" />
@@ -656,7 +658,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
             </div>
             <div className="truncate text-sm text-muted-foreground">
               @{data.Username}
-              {!containsPost && <span> · {time}</span>}
+              {!showMoreInfo && <span> · {time}</span>}
             </div>
           </div>
 
@@ -711,6 +713,8 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
           />
         )}
 
+        {linkUrl && <LinkPreview url={linkUrl} />}
+
         {data.Gif && showMedia && <PostGif gif={data.Gif} className="mt-3" />}
 
         {(data.Image?.length ?? 0) > 0 && showMedia && (
@@ -725,7 +729,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
           />
         )}
 
-        {containsPost ? (
+        {showMoreInfo ? (
           <div className="mt-3 border-t border-border/70 pt-2 text-sm text-muted-foreground">
             <div>{timeFormatter(data.TimeOfPost).replaceAll(":", " : ")}</div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/70 pb-2">
@@ -771,7 +775,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
             <span className={cn(actionIconWrap, "group-hover:bg-brand/10")}>
               <Heart className={cn("size-[19px]", data.Liked && "fill-brand text-brand")} />
             </span>
-            {!containsPost && (
+            {!showMoreInfo && (
               <span className={cn(actionCount, "group-hover:text-brand", data.Liked && "text-brand")}>
                 {formatNo(data.NoOfLikes)}
               </span>
@@ -800,7 +804,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
               <span className={cn(actionIconWrap, "group-hover:bg-sky-500/10")}>
                 <MessageCircle className="size-[19px]" />
               </span>
-              {!containsPost && (
+              {!showMoreInfo && (
                 <span className={cn(actionCount, "group-hover:text-sky-500")}>
                   {formatNo(data.NoOfComment)}
                 </span>
@@ -819,7 +823,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
             <span className={cn(actionIconWrap, "group-hover:bg-emerald-500/10")}>
               <Repeat2 className={cn("size-[19px]", data.Shared && "text-brand")} />
             </span>
-            {!containsPost && (
+            {!showMoreInfo && (
               <span
                 className={cn(
                   actionCount,
@@ -842,7 +846,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
             <span className={cn(actionIconWrap, "group-hover:bg-brand/10")}>
               <Bookmark className={cn("size-[19px]", data.Bookmarked && "fill-brand text-brand")} />
             </span>
-            {!containsPost && (
+            {!showMoreInfo && (
               <span
                 className={cn(
                   actionCount,

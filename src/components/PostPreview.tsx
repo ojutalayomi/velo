@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import type { PaginationMeta } from "@/lib/apiPagination";
+import { togglePostBookmark, togglePostLike } from "@/lib/postSocialActions";
 import { ClientPostSchema } from "@/lib/types/type";
 import { cn } from "@/lib/utils";
 import { useAppDispatch } from "@/redux/hooks";
@@ -66,6 +67,9 @@ const PostPreview: React.FC = () => {
     setReplyPostId(id);
     setReplyText("");
   }
+
+  // A comment is never put in the store, so it only exists as the fetched `currentPost`.
+  const mediaPost = post ?? (currentPost?.PostID === id ? currentPost : null);
 
   const fetchPost = useCallback(async () => {
     try {
@@ -124,65 +128,32 @@ const PostPreview: React.FC = () => {
     }
   };
 
-  const handleLike = () => {
-    if (!post || !id || !userdata._id) return;
+  // The post on this page: from the store, or (for a comment, which is never stored) the fetched copy.
+  // Updating the store too keeps a feed card for the same post in step; for a comment it is a no-op.
+  const applyReaction = (next: ClientPostSchema, updates: Partial<ClientPostSchema>) => {
+    dispatch(updatePost({ id: next.PostID, updates }));
+    setCurrentPost(next);
+  };
 
-    if (post.Liked) {
-      dispatch(updatePost({ id, updates: { NoOfLikes: post.NoOfLikes - 1, Liked: false } }));
-      socket?.emit("reactToPost", {
-        type: "unlike",
-        key: "NoOfLikes",
-        value: "dec",
-        postId: id,
-      });
-    } else {
-      dispatch(updatePost({ id, updates: { NoOfLikes: post.NoOfLikes + 1, Liked: true } }));
-      socket?.emit("reactToPost", {
-        type: "like",
-        key: "NoOfLikes",
-        value: "inc",
-        postId: id,
-      });
-    }
+  const handleLike = () => {
+    if (!mediaPost || !userdata._id) return;
+    const { next, emit } = togglePostLike(mediaPost);
+    applyReaction(next, { NoOfLikes: next.NoOfLikes, Liked: next.Liked });
+    socket?.emit("reactToPost", emit);
   };
 
   const handleReshare = () => {
-    if (!post || !id || !userdata._id) return;
-
-    if (currentPost?.Shared) {
-      dispatch(updatePost({ id, updates: { NoOfShares: post.NoOfShares - 1, Shared: false } }));
-    } else {
-      dispatch(updatePost({ id, updates: { NoOfShares: post.NoOfShares + 1, Shared: true } }));
-    }
+    if (!mediaPost || !userdata._id) return;
+    const shared = !mediaPost.Shared;
+    const next = { ...mediaPost, Shared: shared, NoOfShares: Math.max(0, mediaPost.NoOfShares + (shared ? 1 : -1)) };
+    applyReaction(next, { NoOfShares: next.NoOfShares, Shared: next.Shared });
   };
 
   const handleBookmark = () => {
-    if (!post || !id || !userdata._id) return;
-
-    if (currentPost?.Bookmarked) {
-      dispatch(
-        updatePost({
-          id,
-          updates: { NoOfBookmarks: post.NoOfBookmarks - 1, Bookmarked: false },
-        })
-      );
-      socket?.emit("reactToPost", {
-        type: "unbookmark",
-        key: "NoOfBookmarks",
-        value: "dec",
-        postId: id,
-      });
-    } else {
-      dispatch(
-        updatePost({ id, updates: { NoOfBookmarks: post.NoOfBookmarks + 1, Bookmarked: true } })
-      );
-      socket?.emit("reactToPost", {
-        type: "bookmark",
-        key: "NoOfBookmarks",
-        value: "inc",
-        postId: id,
-      });
-    }
+    if (!mediaPost || !userdata._id) return;
+    const { next, emit } = togglePostBookmark(mediaPost);
+    applyReaction(next, { NoOfBookmarks: next.NoOfBookmarks, Bookmarked: next.Bookmarked });
+    socket?.emit("reactToPost", emit);
   };
 
   useEffect(() => {
@@ -250,8 +221,8 @@ const PostPreview: React.FC = () => {
             <div className="flex size-full items-center justify-center">
               <div className="loader show size-7" />
             </div>
-          ) : post ? (
-            <MediaSlides className="size-full" postData={post || {}} />
+          ) : mediaPost ? (
+            <MediaSlides className="size-full" postData={mediaPost} />
           ) : (
             postError && (
               <div className="flex size-full flex-col items-center justify-center">

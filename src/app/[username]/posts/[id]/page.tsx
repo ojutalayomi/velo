@@ -339,7 +339,7 @@ const PostContent: React.FC = () => {
               </div>
             </div>
           ) : post ? (
-            <PostCard key={post._id} postData={post} />
+            <PostCard key={post._id} postData={post} showMoreInfo/>
           ) : (
             errorMessage.post && (
               <div className="flex h-[90%] w-full items-center justify-center">

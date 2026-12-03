@@ -2,15 +2,26 @@
 
 import { Loader2 } from "lucide-react";
 import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { CaptionSearchFeed } from "@/components/CaptionSearchFeed";
+import { CaptionSearchFeed, type SearchTab } from "@/components/CaptionSearchFeed";
 
 function SearchPageInner() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const q = searchParams?.get("q") ?? "";
+  const tab: SearchTab = searchParams?.get("tab") === "people" ? "people" : "posts";
 
-  return <CaptionSearchFeed variant="search" queryFromUrl={q} />;
+  // The tab lives in the URL so back, reload and shared links keep it.
+  const changeTab = (next: SearchTab) => {
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (next === "people") params.set("tab", "people");
+    else params.delete("tab");
+    router.replace(`${pathname}?${params.toString()}`);
+  };
+
+  return <CaptionSearchFeed variant="search" queryFromUrl={q} tab={tab} onTabChange={changeTab} />;
 }
 
 function SearchFallback() {

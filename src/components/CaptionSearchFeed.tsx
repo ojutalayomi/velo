@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import PostCard from "@/components/PostCard";
+import { PeopleSearchResults } from "@/components/PeopleSearchResults";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
@@ -13,9 +14,11 @@ import type { PaginationMeta } from "@/lib/apiPagination";
 import type { ClientPostSchema } from "@/lib/types/type";
 import { cn } from "@/lib/utils";
 
+export type SearchTab = "posts" | "people";
+
 export type CaptionSearchFeedProps =
   | { variant: "hashtag"; tag: string }
-  | { variant: "search"; queryFromUrl: string };
+  | { variant: "search"; queryFromUrl: string; tab?: SearchTab; onTabChange?: (tab: SearchTab) => void };
 
 function buildFetchUrl(props: CaptionSearchFeedProps, skip: number): string | null {
   const limit = DEFAULT_POST_LIMIT;
@@ -28,7 +31,7 @@ function buildFetchUrl(props: CaptionSearchFeedProps, skip: number): string | nu
     return `/api/hashtag/${encodeURIComponent(t)}?${params.toString()}`;
   }
   const q = props.queryFromUrl.trim();
-  if (!q) return null;
+  if (!q || props.tab === "people") return null;
   const params = new URLSearchParams();
   params.set("q", q);
   params.set("skip", String(skip));
@@ -83,6 +86,8 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
   const variant = props.variant;
   const tag = props.variant === "hashtag" ? props.tag.trim() : undefined;
   const queryFromUrl = props.variant === "search" ? props.queryFromUrl.trim() : undefined;
+  const searchTab: SearchTab = props.variant === "search" ? props.tab ?? "posts" : "posts";
+  const onTabChange = props.variant === "search" ? props.onTabChange : undefined;
 
   useEffect(() => {
     const url = buildFetchUrl(props, 0);
@@ -149,7 +154,7 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
     return () => {
       cancelled = true;
     };
-  }, [variant, tag, queryFromUrl, reloadTick]);
+  }, [variant, tag, queryFromUrl, searchTab, reloadTick]);
 
   const loadMore = useCallback(async () => {
     const url = buildFetchUrl(props, nextSkipRef.current);
@@ -183,7 +188,10 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
     e.preventDefault();
     const q = searchInput.trim();
     if (!q) return;
-    router.push(`/${props.variant}/${encodeURIComponent(q)}`);
+    // Search results live at /search?q=...; hashtags at /hashtag/<tag>. (/search/<q> does not exist.)
+    router.push(
+      props.variant === "search" ? `/search?q=${encodeURIComponent(q)}${searchTab === "people" ? "&tab=people" : ""}` : `/hashtag/${encodeURIComponent(q.replace(/^#/, ""))}`
+    );
   };
 
   const retry = () => setReloadTick((t) => t + 1);
@@ -203,7 +211,11 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              {props.variant === "hashtag" ? "Posts with this hashtag" : "Posts matching your search"}
+              {props.variant === "hashtag"
+                ? "Posts with this hashtag"
+                : searchTab === "people"
+                  ? "People matching your search"
+                  : "Posts matching your search"}
             </p>
           </div>
         </div>
@@ -225,8 +237,34 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
             />
           </form>
         </div>
+        {onTabChange ? (
+          <div role="tablist" aria-label="Search results" className="mx-auto flex max-w-2xl border-t border-zinc-200/80 dark:border-zinc-800">
+            {(["posts", "people"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={searchTab === t}
+                onClick={() => onTabChange(t)}
+                className={cn(
+                  "flex-1 py-3 text-sm font-medium capitalize transition-colors",
+                  searchTab === t
+                    ? "border-b-2 border-brand text-zinc-900 dark:text-zinc-50"
+                    : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
+                )}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </header>
 
+      {props.variant === "search" && searchTab === "people" ? (
+        <main className="mx-auto max-w-2xl pb-16">
+          <PeopleSearchResults query={props.queryFromUrl} />
+        </main>
+      ) : (
       <main className="mx-auto max-w-2xl pb-16">
         {props.variant === "search" && !props.queryFromUrl.trim() ? (
           <div className="rounded-2xl border border-dashed border-zinc-300 bg-white/60 px-6 py-16 text-center dark:border-zinc-700 dark:bg-zinc-900/40">
@@ -295,6 +333,7 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
           </div>
         ) : null}
       </main>
+      )}
     </div>
   );
 }

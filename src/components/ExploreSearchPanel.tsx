@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Search, X } from "lucide-react";
+import { Hash, Loader2, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
@@ -204,6 +204,13 @@ export function ExploreSearchPanel({ variant, className }: ExploreSearchPanelPro
   }, [router]);
 
   const showPeople = cleanQuery(query).length >= 1;
+  // A single word can also be a hashtag.
+  const hashtag = /^\S+$/.test(cleanQuery(query)) ? cleanQuery(query) : "";
+  const openHashtag = (tag: string) => {
+    router.push(`/hashtag/${encodeURIComponent(tag)}`);
+    setOpen(false);
+    setQuery("");
+  };
 
   const inputRing = open
     ? "border-brand ring-2 ring-brand/25 dark:ring-brand/30"
@@ -296,6 +303,40 @@ export function ExploreSearchPanel({ variant, className }: ExploreSearchPanelPro
           ))}
         </ul>
       )}
+
+      {showPeople ? (
+        <div className="border-b border-zinc-200 pb-2 pt-2 dark:border-zinc-800">
+          <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">Posts</p>
+          <ul>
+            <li className="px-2">
+              <button
+                type="button"
+                className="flex w-full min-w-0 items-center gap-3 rounded-lg p-2 text-left hover:bg-zinc-200/80 dark:hover:bg-zinc-800/90"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => goSearch(query)}
+              >
+                <Search className="size-4 shrink-0 text-zinc-500" aria-hidden />
+                <span className="truncate text-sm text-zinc-900 dark:text-zinc-100">
+                  Search posts for &ldquo;{query.trim()}&rdquo;
+                </span>
+              </button>
+            </li>
+            {hashtag ? (
+              <li className="px-2">
+                <button
+                  type="button"
+                  className="flex w-full min-w-0 items-center gap-3 rounded-lg p-2 text-left hover:bg-zinc-200/80 dark:hover:bg-zinc-800/90"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => openHashtag(hashtag)}
+                >
+                  <Hash className="size-4 shrink-0 text-zinc-500" aria-hidden />
+                  <span className="truncate text-sm text-zinc-900 dark:text-zinc-100">#{hashtag}</span>
+                </button>
+              </li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
 
       {showPeople ? (
         <div className="pt-2">

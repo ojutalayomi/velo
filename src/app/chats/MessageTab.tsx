@@ -423,6 +423,18 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
         <div
           className={`flex ${message.messageType !== "Markdown" ? "max-w-[85%] tablets1:max-w-[75%]" : "max-w-full"} flex-1 ${senderId === userdata._id ? "ml-auto flex-row-reverse" : "mr-auto"} relative items-end gap-1.5`}
         >
+          {/* Group chats: the sender's picture sits beside the first message of a run; the later
+              ones keep an empty slot so every bubble in the run lines up. */}
+          {message.chatType === "Group" && senderId !== userdata._id && (
+            <div className="w-8 shrink-0 self-start">
+              {isFirstInGroup && (
+                <Avatar className="size-8">
+                  <AvatarImage src={displayPicture} alt={sender} />
+                  <AvatarFallback className="text-xs capitalize">{sender.slice(0, 2)}</AvatarFallback>
+                </Avatar>
+              )}
+            </div>
+          )}
           <div
             className={`flex max-w-full flex-1 flex-col gap-1 ${senderId === userdata._id ? "items-end" : "items-start"}`}
           >
@@ -677,7 +689,7 @@ const ReactionSection = ({
 
   return (
     <div
-      className={`relative z-10 -mt-2.5 flex flex-wrap items-center gap-1 px-1 ${fromMe ? "justify-end" : "justify-start"}`}
+      className={`relative z-10 mt-1 flex flex-wrap items-center gap-1 px-1 ${fromMe ? "justify-end" : "justify-start"}`}
     >
       {shown.map((group) => {
         const names = group.userIds.map((id) =>

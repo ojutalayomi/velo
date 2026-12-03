@@ -59,11 +59,13 @@ const MediaCollage = ({ media, voiceNote = false }: MediaCollageProps) => {
   const excess = mediaLength - 4;
   const mediaType = media.map((m) => m.type?.split("/")[0])[0];
   const isImage = mediaType === "image";
+  // One picture is shown at its own proportions; several are cropped into a grid.
+  const singleImage = isImage && mediaLength === 1;
   // Voice notes sent before the VoiceNote type existed are recognised by their name.
   const isAudio = mediaType === "audio" && (voiceNote || media.every((m) => isVoiceNoteName(m.name)));
 
   return (
-    <div className="w-full overflow-hidden rounded-xl">
+    <div className={cn("overflow-hidden rounded-xl", singleImage ? "w-fit max-w-full" : "w-full")}>
       <MediaDialogComponent files={media} mediaDialog={mediaDialog} toggleMediaDialog={toggleMediaDialog} />
 
       {isAudio ? (
@@ -99,12 +101,27 @@ const MediaCollage = ({ media, voiceNote = false }: MediaCollageProps) => {
                 onClick={() => toggleMediaDialog({ open: true, index: key })}
                 className={cn(
                   "group relative cursor-pointer overflow-hidden rounded-xl bg-gray-100 transition hover:ring-2 hover:ring-brand/60 dark:bg-neutral-800",
-                  single ? "aspect-video" : wideThird ? "col-span-2 aspect-video" : "aspect-square"
+                  single
+                    ? "block min-h-24 min-w-24 max-w-full"
+                    : wideThird
+                      ? "col-span-2 aspect-video"
+                      : "aspect-square"
                 )}
               >
                 <CachedMedia url={m.url} kind="image">
                   {(src, save) => (
-                    <img src={src} alt={m.name} onLoad={save} loading="lazy" decoding="async" className="size-full object-cover" />
+                    <img
+                      src={src}
+                      alt={m.name}
+                      onLoad={save}
+                      loading="lazy"
+                      decoding="async"
+                      className={
+                        single
+                          ? "block h-auto max-h-[min(70vh,480px)] w-auto max-w-full"
+                          : "size-full object-cover"
+                      }
+                    />
                   )}
                 </CachedMedia>
                 <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] text-white">

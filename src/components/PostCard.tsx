@@ -118,6 +118,10 @@ function mergeFreshPost(prev: ClientPostSchema, fresh: ClientPostSchema): Client
   return changed ? (merged as unknown as ClientPostSchema) : prev;
 }
 
+/** Elements inside a post that handle their own clicks, so tapping them must not open the post. */
+const CARD_OWN_CLICK =
+  "a, button, input, textarea, select, label, video, audio, [role='button'], [role='link'], [role='slider'], [role='dialog'], [data-no-nav]";
+
 const actionBase =
   "group flex select-none items-center gap-1 rounded-full text-muted-foreground outline-hidden duration-150 ease-out-expo motion-reduce:transition-colors motion-safe:transition-[color,transform] motion-safe:active:scale-[0.94]";
 const actionIconWrap =
@@ -395,6 +399,20 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
     }
   };
 
+  /**
+   * Tapping anywhere on the post opens it, not just the caption (a post can have no caption: a poll,
+   * a picture, a GIF). Links, buttons, media players and the like keep their own behaviour, and a
+   * click that bubbled up from a dialog/menu portal or ended a text selection is ignored.
+   */
+  const handleCardClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (containsPost) return; // already on the post's own page
+    const target = e.target as HTMLElement | null;
+    if (!target || !e.currentTarget.contains(target)) return; // from a portal
+    if (target.closest(CARD_OWN_CLICK)) return;
+    if (window.getSelection()?.toString()) return;
+    handleActivePost(`/${data.Username}/posts/${data.PostID}`);
+  };
+
   const handleClick = (clicked: string) => {
     if (!userdata._id) {
       router.push("/accounts/login");
@@ -595,8 +613,10 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
       id={data.PostID.slice(0, -4)}
       data-id={data.PostID}
       data-post-analytics-id={postData.PostID}
+      onClick={handleCardClick}
       className={cn(
         "w-full bg-white text-foreground dark:bg-zinc-900",
+        !containsPost && "cursor-pointer",
         containsPost ? "border border-border/70" : "border-b border-border/70"
       )}
     >
@@ -643,10 +663,7 @@ const PostCard = ({ postData, showMedia = true }: PostComponentProps) => {
           <Options options={options} setOpen={setOptionsOpen} />
         </div>
 
-        <div
-          className="mt-1 cursor-pointer"
-          onClick={() => handleActivePost(`/${data.Username}/posts/${data.PostID}`)}
-        >
+        <div className="mt-1">
           {data.Caption ? (
             <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-relaxed">
               {isCaptionTruncated ? (
@@ -880,7 +897,10 @@ function QuotedPostCard({
       role="link"
       tabIndex={0}
       className="mt-3 max-w-md cursor-pointer rounded-2xl border border-border/70 p-3 transition-colors duration-150 ease-out-expo hover:bg-muted/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/50 sm:p-4"
-      onClick={() => handleActivePost(`/${originalPost.Username}/posts/${originalPost.PostID}`)}
+      onClick={(e) => {
+        e.stopPropagation();
+        handleActivePost(`/${originalPost.Username}/posts/${originalPost.PostID}`);
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();

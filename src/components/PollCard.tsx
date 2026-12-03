@@ -35,6 +35,7 @@ export function PollCard({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const closed = isPollClosed(poll);
+  const expiresAt = poll.expiresAt;
 
   const refresh = useCallback(async () => {
     if (busyRef.current) return;
@@ -48,11 +49,20 @@ export function PollCard({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
+    const closedNow = () => !!expiresAt && Date.parse(expiresAt) <= Date.now();
+    // A closed poll can't change, so one fetch (for the final results and your own vote) is enough.
+    if (closedNow()) return;
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
+      if (closedNow()) {
+        // It closed while this was open: fetch the final results one last time and stop.
+        clearInterval(timer);
+        void refresh();
+      } else if (document.visibilityState === "visible") {
+        void refresh();
+      }
     }, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, expiresAt]);
 
   const vote = async (index: number) => {
     if (closed || busy) return;

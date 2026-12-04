@@ -10,6 +10,7 @@ import MessageList from "../MessageList";
 // and records what the list hands to it; the virtualizer itself is the library's job.
 const mockScrollToIndex = jest.fn();
 let mockProps: Record<string, any> = {};
+jest.mock("@/hooks/useFreshAttachmentLinks", () => ({ useFreshAttachmentLinks: jest.fn() }));
 jest.mock("react-virtuoso", () => {
   const React = jest.requireActual("react");
   return {

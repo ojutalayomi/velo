@@ -437,3 +437,15 @@ recipient opened it plus a grace period longer than any link, or 24 hours after 
   connect is not cached; the next request retries.
 - After falling back to a saved profile while the browser still reports "online",
   the profile is refreshed on the next load, not the moment requests start working.
+
+
+## Chat file links expire
+
+Files in `files-for-chat` are private: every attachment link is signed when it is read (`lib/signedChatFiles.ts`
+here, `velo-socket/src/lib/signedFiles.ts` there) and works for 24 to 36 hours. Messages saved in IndexedDB keep
+the link they had, so `hooks/useFreshAttachmentLinks.ts` (used by `MessageList`) replaces the stale ones:
+`lib/signedLinks.ts` decides which (unsigned chat-file links, or less than an hour left), `POST /api/chat-files/refresh`
+(`lib/chatFileRefresh.ts`) signs new ones for messages in chats the caller belongs to (never view once), and the
+`applyFreshLinks` reducer swaps only the urls, matched by file key. A failed attempt is retried after 5 minutes, and
+open chats are rechecked every 10. The media cache is keyed without the signature (`mediaCacheKey`), so renewing a
+link never loses a saved file.

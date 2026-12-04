@@ -238,6 +238,19 @@ const chatSlice = createSlice({
           : msg
       );
     },
+    /** New file links for messages already held (their saved links expired). Only urls change. */
+    applyFreshLinks: (state, action: PayloadAction<Record<string, { key: string; url: string }[]>>) => {
+      const links = action.payload;
+      state.messages = state.messages.map((msg) => {
+        const fresh = links[String(msg._id)];
+        if (!fresh || !msg.attachments?.length) return msg;
+        const byKey = new Map(fresh.map((l) => [l.key, l.url]));
+        return {
+          ...msg,
+          attachments: msg.attachments.map((a) => (a && byKey.has(a.key) ? { ...a, url: byKey.get(a.key) } : a)),
+        };
+      });
+    },
     deleteMessage: (state, action: PayloadAction<string>) => {
       state.messages = state.messages?.filter((msg) => msg._id !== action.payload);
     },
@@ -290,6 +303,7 @@ export const {
   addMessage,
   editMessage,
   updateMessage,
+  applyFreshLinks,
   markMessagesRead,
   deleteMessage,
   setSettings,

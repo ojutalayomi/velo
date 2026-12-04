@@ -15,6 +15,7 @@ import {
 } from "react";
 import { GroupedVirtuoso, GroupedVirtuosoHandle } from "react-virtuoso";
 
+import { useFreshAttachmentLinks } from "@/hooks/useFreshAttachmentLinks";
 import { registerMessageJumper } from "@/lib/chatJump";
 import type { MessageAttributes } from "@/lib/types/type";
 
@@ -133,6 +134,8 @@ export default function MessageList({
   style?: CSSProperties;
 }) {
   const virtuoso = useRef<GroupedVirtuosoHandle>(null);
+  // Saved file links expire; replace the stale ones of this chat's messages.
+  useFreshAttachmentLinks(messages);
   const { rows, days, groupCounts } = useMemo(() => buildRows(messages), [messages]);
 
   // Older messages arriving at the top must not move what the reader is looking at, so the list is

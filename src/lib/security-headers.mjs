@@ -13,8 +13,18 @@
 
 const BUCKETS = ["post-s", "files-for-chat", "profile-display-images", "profile-banner-images"];
 
+/**
+ * Regions our buckets are read from. A CSP host may only put a wildcard in its first label, so
+ * `bucket.s3.*.amazonaws.com` is invalid (browsers drop it): each region is spelled out. Signed
+ * links for private files use the regional spelling, so it must be listed.
+ */
+export const BUCKET_REGIONS = ["us-east-1"];
+
 /** `bucket.s3.amazonaws.com` and its regional spelling, for each of our buckets. */
-export const bucketHosts = BUCKETS.flatMap((bucket) => [`${bucket}.s3.amazonaws.com`, `${bucket}.s3.*.amazonaws.com`]);
+export const bucketHosts = BUCKETS.flatMap((bucket) => [
+  `${bucket}.s3.amazonaws.com`,
+  ...BUCKET_REGIONS.map((region) => `${bucket}.s3.${region}.amazonaws.com`),
+]);
 
 /** Older links are path-style: `s3.amazonaws.com/<bucket>/<key>`. */
 export const pathStylePrefixes = BUCKETS.map((bucket) => `https://s3.amazonaws.com/${bucket}/`);

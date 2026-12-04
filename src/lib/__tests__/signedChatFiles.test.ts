@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { signAttachments, signingWindowStart, SIGN_WINDOW_MS, LINK_LIFETIME_SECONDS } from "@/lib/signedChatFiles";
+import { signAttachments, signingKeyId, signingWindowStart, SIGN_WINDOW_MS, LINK_LIFETIME_SECONDS } from "@/lib/signedChatFiles";
 
 const T0 = Date.UTC(2026, 0, 1, 3, 30);
 const att = (key: string) => ({ key, url: `https://files-for-chat.s3.amazonaws.com/${key}`, name: key });
@@ -34,4 +34,12 @@ it("keeps failed uploads empty, reads legacy rows by url, and does not mutate th
   expect(out[1].url).toBe("");
   expect(out[2].url).toMatch(/old%20name\.png\?/);
   expect(input[0].url).toBe("https://files-for-chat.s3.amazonaws.com/k1");
+});
+
+it("signs with our own key even when the host injects its own AWS_ACCESS_KEY_ID", () => {
+  process.env.AWS_ACCESS_KEY_ = "AKIAOURKEYOURKEYOURK";
+  process.env.AWS_ACCESS_KEY_ID = "ASIAINJECTEDBYTHEHOST";
+  expect(signingKeyId()).toBe("AKIAOURKEYOURKEYOURK");
+  delete process.env.AWS_ACCESS_KEY_;
+  expect(signingKeyId()).toBe("ASIAINJECTEDBYTHEHOST");
 });

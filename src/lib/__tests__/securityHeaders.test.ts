@@ -51,6 +51,8 @@ describe("socketOrigins", () => {
 });
 
 it("lists only our own buckets", () => {
-  expect(bucketHosts).toEqual(expect.arrayContaining(["post-s.s3.amazonaws.com", "files-for-chat.s3.*.amazonaws.com"]));
+  expect(bucketHosts).toEqual(expect.arrayContaining(["post-s.s3.amazonaws.com", "files-for-chat.s3.us-east-1.amazonaws.com"]));
+  // Browsers reject a wildcard anywhere but the first label, and then ignore the whole source.
+  expect(bucketHosts.every((h: string) => !h.includes("*"))).toBe(true);
   expect(bucketHosts.every((h: string) => !h.startsWith("*"))).toBe(true);
 });

@@ -11,6 +11,9 @@ import { CHAT_FILES_BUCKET } from "@/lib/chatFiles";
 export const SIGN_WINDOW_MS = 12 * 60 * 60 * 1000;
 export const LINK_LIFETIME_SECONDS = (3 * SIGN_WINDOW_MS) / 1000;
 
+/** Which access key signs the links (exported for the test). */
+export const signingKeyId = () => process.env.AWS_ACCESS_KEY_ || process.env.AWS_ACCESS_KEY_ID || "";
+
 export type Presign = (bucket: string, key: string, signingDate: Date, expiresIn: number) => Promise<string>;
 
 let client: S3Client | null = null;
@@ -18,7 +21,8 @@ const defaultPresign: Presign = (bucket, key, signingDate, expiresIn) => {
   client ??= new S3Client({
     region: process.env.AWS_REGION,
     credentials: {
-      accessKeyId: process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ || "",
+      // Ours first: hosting platforms inject their own AWS_ACCESS_KEY_ID, which cannot read our buckets.
+      accessKeyId: signingKeyId(),
       secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
     },
   });

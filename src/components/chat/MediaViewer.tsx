@@ -20,7 +20,8 @@ import type { Attachment } from "@/lib/types/type";
 import { cn, formatFileSize } from "@/lib/utils";
 
 type MediaViewerProps = {
-  files: Attachment[];
+  /** `label` (e.g. "Cover photo") is shown as the title instead of the file name. */
+  files: (Attachment & { label?: string })[];
   open: boolean;
   /** The file to show first when the viewer opens. */
   index: number;
@@ -100,7 +101,7 @@ export function MediaViewer({ files, open, index, onOpenChange }: MediaViewerPro
           </FullscreenSheetClose>
           <div className="min-w-0 flex-1">
             <FullscreenSheetTitle className="truncate text-sm font-medium">
-              {active?.name || "Preview"}
+              {active?.label || active?.name || "Preview"}
             </FullscreenSheetTitle>
             <p className="truncate text-xs text-white/60">
               {hasMany ? `${current + 1} of ${count}` : null}

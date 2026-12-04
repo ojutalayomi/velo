@@ -1,28 +1,21 @@
 "use client";
-import { ArrowLeft, Cake, Check, Link, Plus, Pin, Loader2 } from "lucide-react";
-import NextLink from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { toast } from "@/lib/toast";
 
 import { useSocket } from "@/app/providers/SocketProvider";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { MediaViewer } from "@/components/chat/MediaViewer";
-import { Button } from "@/components/ui/button";
-import { Statuser } from "@/components/VerificationComponent";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import type { PaginationMeta } from "@/lib/apiPagination";
 import { submitFollowUpdate } from "@/lib/followApi";
 import { countsAsPost, onPostRemoved, onPostRestored } from "@/lib/postEvents";
 import { Attachment, ClientPostSchema } from "@/lib/types/type";
 import { UserData } from "@/lib/types/user";
-import { cn } from "@/lib/utils";
 import { RootState } from "@/redux/store";
-import { timeFormatter } from "@/templates/PostProps";
 
 import ContentSection from "./ContentTabs";
-import ProfileMenu from "./ProfileMenu";
+import ProfileHeader from "./ProfileHeader";
 import { useUser } from "../providers/UserProvider";
 
 function postDedupeKey(p: ClientPostSchema) {
@@ -55,8 +48,6 @@ export default function Profile({
     postCardsRef.current = postCards;
   }, [postCards]);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const [showTitle, setShowTitle] = useState(false);
-  const nameRef = useRef<HTMLDivElement>(null);
 
   const openMessage = useCallback(() => {
     const otherId = String(profileData._id);
@@ -106,18 +97,6 @@ export default function Profile({
       offRestored();
     };
   }, [pd._id, removeCard]);
-
-  // The top bar shows the name and post count once the name in the profile has scrolled away.
-  useEffect(() => {
-    const el = nameRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setShowTitle(!entry.isIntersecting && entry.boundingClientRect.top < 0),
-      { threshold: 0 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [profileData._id]);
 
   useEffect(() => {
     if (!socket) return;
@@ -322,200 +301,22 @@ export default function Profile({
     if (i >= 0) setViewerIndex(i);
   };
 
+  const isOwnProfile = profileData._id === userdata._id;
+
   return (
     <div className="h-screen max-h-screen w-full overflow-auto dark:bg-black">
-      {/* Over the cover at first (the content slides under it); a solid bar with the name and
-          post count once the name in the profile has scrolled away. */}
-      <div
-        className={cn(
-          "sticky top-0 z-20 -mb-14 flex h-14 w-full items-center gap-3 px-3 transition-colors duration-200",
-          showTitle && "border-b bg-white/80 backdrop-blur-lg dark:border-zinc-800 dark:bg-black/70"
-        )}
-      >
-        <button
-          type="button"
-          aria-label="Back"
-          onClick={() => navigate()}
-          className={cn(
-            "flex size-9 items-center justify-center rounded-full transition-colors",
-            showTitle
-              ? "text-gray-700 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-zinc-800"
-              : "bg-black/45 text-white backdrop-blur-sm hover:bg-black/60"
-          )}
-        >
-          <ArrowLeft className="size-5" />
-        </button>
-        <div
-          aria-hidden={!showTitle}
-          className={cn(
-            "min-w-0 transition-opacity duration-200",
-            showTitle ? "opacity-100" : "pointer-events-none opacity-0"
-          )}
-        >
-          <p className="flex items-center gap-1 font-semibold">
-            <span className="truncate">
-              {profileData.firstname && profileData.lastname
-                ? profileData.firstname + " " + profileData.lastname
-                : "Velo"}
-            </span>
-            {profileData.verified && <Statuser className="size-4 shrink-0" />}
-          </p>
-          <p className="text-xs text-gray-600 dark:text-gray-400">
-            {postCount} post{postCount === 1 ? "" : "s"}
-          </p>
-        </div>
-      </div>
-      {/* Cover Photo */}
-      <div className="relative h-48 w-full bg-gray-200 dark:bg-gray-800">
-        {profileData.coverPhoto && (
-          <button
-            type="button"
-            aria-label="View cover photo"
-            onClick={() => openPhoto(profileData.coverPhoto)}
-            className="absolute inset-0 z-0 block size-full cursor-zoom-in"
-          />
-        )}
-        {profileData.coverPhoto && (
-          <Avatar className="size-full rounded-none object-cover">
-            <AvatarImage
-              className="aspect-auto size-full rounded-none object-cover"
-              src={profileData.coverPhoto}
-            />
-            <AvatarFallback className="size-full rounded-none">
-              {profileData.firstname && profileData.lastname
-                ? profileData.firstname[0] + profileData.lastname[0] + " • Velo"
-                : "Velo"}
-            </AvatarFallback>
-          </Avatar>
-        )}
-      </div>
-
-      <div className="relative mx-auto px-4">
-        {/* Profile Picture */}
-        <div className="absolute -top-16 left-4 size-32">
-          <button
-            type="button"
-            aria-label="View profile photo"
-            disabled={!profileData.displayPicture}
-            onClick={() => openPhoto(profileData.displayPicture)}
-            className="block size-full overflow-hidden rounded-full border-4 border-white enabled:cursor-zoom-in dark:border-black"
-          >
-            <Avatar className="size-full">
-              <AvatarImage className="size-full" src={profileData.displayPicture} />
-              <AvatarFallback className="size-full">
-                {profileData.firstname && profileData.lastname
-                  ? profileData.firstname[0] + profileData.lastname[0]
-                  : ""}
-              </AvatarFallback>
-            </Avatar>
-          </button>
-        </div>
-
-        <div className="absolute -top-4 right-4 flex items-center gap-2">
-          <ProfileMenu
-            username={profileData.username}
-            profileId={profileData._id as unknown as string}
-          />
-          {(profileData._id !== userdata._id && !profileData.isPrivate) && (
-            <Button
-              onClick={openMessage}
-              className="rounded-full bg-brand/90 px-4 py-2 text-white hover:bg-brand/80"
-            >
-              Message
-            </Button>
-          )}
-          <div className="overflow-hidden rounded-full border-2 border-white dark:border-black">
-            {profileData._id === userdata._id ? (
-              <Button
-                onClick={() => router.push(`/${profileData.username}/edit`)}
-                className="rounded-full bg-brand/90 px-4 py-2 text-white hover:bg-brand/80"
-              >
-                Edit profile
-              </Button>
-            ) : (
-              <Button
-                onClick={() => handleFollow(!profileData.isFollowing)}
-                className="flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-white hover:bg-brand/90"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : profileData.isFollowing ? (
-                  <Check className="size-4" />
-                ) : (
-                  <Plus className="size-4" />
-                )}
-                {isLoading ? "Loading..." : profileData.isFollowing ? "Following" : "Follow"}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Profile Info */}
-        <div className="pb-2 pt-16">
-          <div className="mb-2 flex items-start justify-between">
-            <div ref={nameRef}>
-              <div className="flex items-center gap-1">
-                <h1 className="text-xl font-bold dark:text-white">{profileData.name}</h1>
-                {profileData.verified && <Statuser className="size-4" />}
-              </div>
-              <p className="text-gray-600 dark:text-gray-400">@{profileData.username}</p>
-            </div>
-          </div>
-
-          {/* Bio & Stats */}
-          {profileData.bio && <p className="text-gray-800 dark:text-gray-200">{profileData.bio}</p>}
-          <div className="flex flex-wrap gap-4">
-            {profileData.location && (
-              <span className="ml-0! flex items-center gap-1 text-gray-600 dark:text-gray-400">
-                <Pin className="size-4" /> {profileData.location}
-              </span>
-            )}
-            {profileData.dob && (
-              <span className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
-                <Cake className="size-4" />
-                {timeFormatter(
-                  new Date(profileData.dob).toISOString(),
-                  String(profileData._id) === userdata._id,
-                  false
-                )}
-              </span>
-            )}
-            {profileData.website && (
-              <span className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
-                <Link className="size-4" />
-                <a
-                  href={profileData.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-500 hover:underline"
-                >
-                  {profileData.website.replace("https://", "")}
-                </a>
-              </span>
-            )}
-          </div>
-          {/* Stats */}
-          <div className="flex gap-6 text-gray-600 dark:text-gray-400">
-            <NextLink
-              href={`/${profileData.username}/connections?tab=followers`}
-              className="hover:underline"
-            >
-              {profileData.followers ?? 0} follower{profileData.followers === 1 ? "" : "s"}
-            </NextLink>
-            <NextLink
-              href={`/${profileData.username}/connections?tab=following`}
-              className="hover:underline"
-            >
-              {profileData.following ?? 0} following
-            </NextLink>
-            <span>
-              {postCount} post
-              {postCount === 1 ? "" : "s"}
-            </span>
-          </div>
-        </div>
-      </div>
+      <ProfileHeader
+        profileData={profileData}
+        isOwnProfile={isOwnProfile}
+        canMessage={!isOwnProfile && !profileData.isPrivate}
+        postCount={postCount}
+        followBusy={isLoading}
+        onBack={() => navigate()}
+        onMessage={openMessage}
+        onEdit={() => router.push(`/${profileData.username}/edit`)}
+        onFollow={handleFollow}
+        onOpenPhoto={openPhoto}
+      />
       <ContentSection
         profileData={profileData}
         posts={postCards}

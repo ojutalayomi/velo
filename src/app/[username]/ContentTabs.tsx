@@ -7,17 +7,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { JSX, useEffect, useMemo, useState } from "react";
+import { JSX, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import type SwiperCore from "swiper";
+import { Swiper, SwiperSlide } from "swiper/react";
+import "swiper/css";
 
 import PostCard from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Carousel, CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { ClientPostSchema } from "@/lib/types/type";
 import { UserData } from "@/lib/types/user";
 import { RootState } from "@/redux/store";
+import { cn } from "@/lib/utils";
 import ThreadsSlide from "@/templates/ThreadSlides";
 
 type ID = "comment" | "post" | "share" | "media" | "bookmark";
@@ -44,12 +46,11 @@ export default function ContentSection({
   postsLoadingMore?: boolean;
 }) {
   const userdata = useSelector((state: RootState) => state.user.userdata);
-  const [api, setApi] = useState<CarouselApi>();
-  const [activeTab, setActiveTab] = useState<string>(tabs[0].id);
+  const [swiper, setSwiper] = useState<SwiperCore | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
   const router = useRouter();
 
-  // Private tabs are removed on other users' profiles, so carousel indexes must
-  // map onto this filtered list, not the full `tabs` array.
+  // Private tabs are removed on other users' profiles.
   const isOwnProfile = userdata._id === profileData._id?.toString();
   const visibleTabs = useMemo(
     () =>
@@ -70,114 +71,89 @@ export default function ContentSection({
     }
   };
 
-  // Handle tab change
-  const handleTabChange = (value: ID | (string & {})) => {
-    if (!api) return;
-    setActiveTab(value);
-    api.scrollTo(
-      visibleTabs.findIndex((tab) => tab.id === value),
-      true
-    );
-  };
-
-  useEffect(() => {
-    if (!api) {
-      return;
-    }
-
-    const updateActiveTab = () => {
-      const index = api.selectedScrollSnap();
-      if (index >= 0 && index < visibleTabs.length) {
-        setActiveTab(visibleTabs[index].id);
-      }
-    };
-
-    updateActiveTab();
-    api.on("select", updateActiveTab);
-    return () => {
-      api.off("select", updateActiveTab);
-    };
-  }, [api, visibleTabs]);
-
   return (
-    <div className="w-full px-2">
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-        {/* Fixed TabsList */}
-        <TabsList
-          className={`grid ${isOwnProfile ? "grid-cols-5" : "grid-cols-2"} bg-transparent`}
-        >
-          {visibleTabs.map((tab, index) => {
-            return (
-              <TabsTrigger
-                key={index + tab.id}
-                value={tab.id}
-                aria-label={tab.label}
-                className="gap-1.5"
-              >
-                <tab.icon className="size-4 shrink-0" />
-                {activeTab === tab.id && <span>{tab.label}</span>}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-
-        <Carousel setApi={setApi} className="min-h-screen w-full border-t">
-          <CarouselContent>
-            {visibleTabs.map((tab, index) => {
-              return (
-                <CarouselItem key={tab.id + index} className="w-full" data-label={tab.label}>
-                  {(() => {
-                    const filteredPosts = filterPosts(tab.id);
-                    // console.log("%s -> %s", tab.id, filteredPosts.length);
-                    return (
-                      <TabsContent
-                        value={tab.id}
-                        className={`${tab.id === "media" && filteredPosts.length > 0 ? "grid! grid-cols-3 gap-1 lg:grid-cols-4" : ""} mt-0 data-[state=active]:block`}
-                      >
-                        {filteredPosts.length === 0 && (
-                          <EmptyStateCard
-                            postType={tab.id}
-                            {...(isOwnProfile
-                              ? { onAction: () => router.push("/compose/post") }
-                              : {})}
-                          />
-                        )}
-                        {filteredPosts.map((post, index) => {
-                          if (tab.id === "media") {
-                            return (
-                              <ThreadsSlide
-                                className="aspect-square"
-                                postData={post}
-                                isLink
-                                fill
-                                key={`${post._id}-${index}`}
-                              />
-                            );
-                          } else {
-                            return <PostCard postData={post} key={`${post._id}-${index}`} />;
-                          }
-                        })}
-                      </TabsContent>
-                    );
-                  })()}
-                </CarouselItem>
-              );
-            })}
-          </CarouselContent>
-        </Carousel>
-        {postsHasMore && onLoadMorePosts ? (
-          <div className="flex justify-center pb-8 pt-2">
-            <Button
+    <div className="mt-3 w-full">
+      {/* Tabs: same pill style as the chat list */}
+      <div role="tablist" className="flex items-center gap-2 border-y px-3 py-2 dark:text-slate-200">
+        {visibleTabs.map((tab, index) => {
+          const active = index === activeIndex;
+          return (
+            <button
+              key={tab.id}
               type="button"
-              variant="outline"
-              disabled={postsLoadingMore}
-              onClick={() => void onLoadMorePosts()}
+              role="tab"
+              aria-selected={active}
+              aria-label={tab.label}
+              onClick={() => swiper?.slideTo(index)}
+              className={cn(
+                "flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-1 py-1 shadow-bar dark:shadow-bar-dark",
+                active && "bg-brand text-white"
+              )}
             >
-              {postsLoadingMore ? "Loading…" : "Load more posts"}
-            </Button>
-          </div>
-        ) : null}
-      </Tabs>
+              <tab.icon className="size-4 shrink-0" />
+              {active && <span className="truncate text-sm">{tab.label}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Every tab's page is rendered, so a partial swipe shows the next one instead of a blank. */}
+      <Swiper
+        onSwiper={setSwiper}
+        onSlideChange={(s) => setActiveIndex(s.activeIndex)}
+        slidesPerView={1}
+        spaceBetween={10}
+        autoHeight
+        observer
+        observeParents
+        observeSlideChildren
+        className="w-full"
+      >
+        {visibleTabs.map((tab) => {
+          const filteredPosts = filterPosts(tab.id);
+          const isMediaGrid = tab.id === "media" && filteredPosts.length > 0;
+          return (
+            <SwiperSlide key={tab.id} data-label={tab.label}>
+              <div
+                role="tabpanel"
+                className={cn(isMediaGrid && "grid grid-cols-3 gap-1 p-1 lg:grid-cols-4")}
+              >
+                {filteredPosts.length === 0 && (
+                  <EmptyStateCard
+                    postType={tab.id}
+                    {...(isOwnProfile ? { onAction: () => router.push("/compose/post") } : {})}
+                  />
+                )}
+                {filteredPosts.map((post, index) =>
+                  tab.id === "media" ? (
+                    <ThreadsSlide
+                      className="aspect-square"
+                      postData={post}
+                      isLink
+                      fill
+                      key={`${post._id}-${index}`}
+                    />
+                  ) : (
+                    <PostCard postData={post} key={`${post._id}-${index}`} />
+                  )
+                )}
+              </div>
+            </SwiperSlide>
+          );
+        })}
+      </Swiper>
+      {postsHasMore && onLoadMorePosts ? (
+        <div className="flex justify-center pb-8 pt-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={postsLoadingMore}
+            onClick={() => void onLoadMorePosts()}
+          >
+            {postsLoadingMore ? "Loading…" : "Load more posts"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

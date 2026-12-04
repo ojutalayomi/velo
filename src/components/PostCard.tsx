@@ -718,7 +718,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false }: PostComp
         {data.Gif && showMedia && <PostGif gif={data.Gif} className="mt-3" />}
 
         {(data.Image?.length ?? 0) > 0 && showMedia && (
-          <ThreadsSlide postData={data} className="mt-3 max-w-md" isLink />
+          <ThreadsSlide postData={data} className="swiper-no-swiping mt-3 max-w-md" isLink />
         )}
 
         {originalPost && (

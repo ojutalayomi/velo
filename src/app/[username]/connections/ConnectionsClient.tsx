@@ -11,10 +11,10 @@ import { Statuser } from "@/components/VerificationComponent";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { PaginationMeta } from "@/lib/apiPagination";
 import { submitFollowUpdate } from "@/lib/followApi";
 import type { UserData } from "@/lib/types/user";
+import { cn } from "@/lib/utils";
 
 type ConnectionTab = "followers" | "following";
 
@@ -158,37 +158,39 @@ export default function ConnectionsClient({
 
   return (
     <div className="h-screen max-h-screen w-full overflow-auto">
-      <div className="sticky top-0 z-10 flex w-full items-center gap-4 px-3 py-2 backdrop-blur-lg">
+      <div className="sticky top-0 z-20 flex h-14 w-full items-center gap-3 border-b bg-white/80 px-3 backdrop-blur-lg dark:border-zinc-800 dark:bg-black/70">
         <button
           type="button"
           onClick={() => router.back()}
           aria-label="Go back"
-          className="rounded-full p-1 text-gray-600 transition-colors hover:text-gray-800 dark:text-gray-100 dark:hover:text-gray-200"
+          className="flex size-9 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-zinc-800"
         >
-          <ArrowLeft className="size-7" />
+          <ArrowLeft className="size-5" />
         </button>
         <Link href={`/${username}`} className="min-w-0">
-          <p className="truncate font-semibold dark:text-white">Connections</p>
-          <p className="truncate text-sm text-gray-600 dark:text-gray-400">@{username}</p>
+          <p className="truncate font-semibold leading-tight dark:text-white">Connections</p>
+          <p className="truncate text-xs text-gray-600 dark:text-gray-400">@{username}</p>
         </Link>
       </div>
 
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full backdrop-blur-lg">
-        <TabsList className="grid h-12 w-full grid-cols-2 rounded-none border-b border-gray-200 bg-transparent p-0 text-gray-600 dark:border-gray-800 dark:text-gray-400">
-          <TabsTrigger
-            value="followers"
-            className="h-full rounded-none border-b-2 border-transparent data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-gray-950 data-[state=active]:shadow-none dark:data-[state=active]:text-white"
+      {/* Same pills as the chat list and the profile tabs. */}
+      <div role="tablist" className="flex gap-2 border-b px-3 py-2 dark:border-zinc-800 dark:text-slate-200">
+        {(["followers", "following"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab}
+            onClick={() => handleTabChange(tab)}
+            className={cn(
+              "flex-1 cursor-pointer rounded-full py-1 text-sm capitalize shadow-bar dark:shadow-bar-dark",
+              activeTab === tab && "bg-brand text-white"
+            )}
           >
-            Followers
-          </TabsTrigger>
-          <TabsTrigger
-            value="following"
-            className="h-full rounded-none border-b-2 border-transparent data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-gray-950 data-[state=active]:shadow-none dark:data-[state=active]:text-white"
-          >
-            Following
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+            {tab}
+          </button>
+        ))}
+      </div>
 
       <div className="divide-y divide-gray-100 dark:divide-gray-900">
         {loading ? (
@@ -232,6 +234,11 @@ export default function ConnectionsClient({
                     <p className="truncate text-sm text-gray-600 dark:text-gray-400">
                       @{user.username}
                     </p>
+                    {user.bio ? (
+                      <p className="mt-0.5 line-clamp-1 text-sm text-gray-800 dark:text-gray-300">
+                        {user.bio}
+                      </p>
+                    ) : null}
                   </div>
                 </Link>
 
@@ -239,8 +246,12 @@ export default function ConnectionsClient({
                   <Button
                     type="button"
                     disabled={isUpdating}
+                    variant={user.isFollowing ? "outline" : "default"}
                     onClick={() => handleFollow(user, !user.isFollowing)}
-                    className="h-9 rounded-full bg-brand px-4 text-white hover:bg-brand/90"
+                    className={cn(
+                      "h-9 rounded-full px-4",
+                      !user.isFollowing && "bg-brand text-white hover:bg-brand/90"
+                    )}
                   >
                     {isUpdating ? (
                       <Loader2 className="size-4 animate-spin" />
@@ -249,7 +260,7 @@ export default function ConnectionsClient({
                     ) : (
                       <Plus className="size-4" />
                     )}
-                    <span className="ml-2">{user.isFollowing ? "Following" : "Follow"}</span>
+                    <span>{user.isFollowing ? "Following" : "Follow"}</span>
                   </Button>
                 ) : null}
               </div>

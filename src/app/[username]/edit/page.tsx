@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import { BUCKETNAME, S3UploadBody, s3ObjectUrl } from "@/lib/types/s3";
+import { cn } from "@/lib/utils";
 import { RootState } from "@/redux/store";
 import { updateUserData } from "@/redux/userSlice";
 
@@ -187,37 +188,55 @@ export default function EditProfile() {
     }
   };
 
+  const coverSrc = formData.coverPhoto || userdata.coverPhoto;
+  const pictureSrc = formData.displayPicture || userdata.displayPicture;
+  const initials = `${userdata.firstname?.[0] ?? ""}${userdata.lastname?.[0] ?? ""}`;
+
   return (
     <div className="h-screen max-h-screen w-full flex-1 overflow-auto">
-      <div className="sticky top-0 z-10 flex w-full items-center gap-4 px-3 py-2 backdrop-blur-lg">
-        <ArrowLeft onClick={() => navigate()} className="size-6 cursor-pointer" />
-        <h1 className="text-xl font-bold">Edit Profile</h1>
+      {/* Save lives in the bar so it is always in reach, however long the form gets. */}
+      <div className="sticky top-0 z-20 flex h-14 w-full items-center gap-3 border-b bg-white/80 px-3 backdrop-blur-lg dark:border-zinc-800 dark:bg-black/70">
+        <button
+          type="button"
+          aria-label="Back"
+          onClick={() => navigate()}
+          className="flex size-9 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-zinc-800"
+        >
+          <ArrowLeft className="size-5" />
+        </button>
+        <h1 className="flex-1 text-lg font-semibold">Edit profile</h1>
+        <Button
+          type="submit"
+          form="edit-profile-form"
+          disabled={isLoading}
+          className="h-9 rounded-full bg-brand px-5 text-white hover:bg-brand/90"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="animate-spin" />
+              Saving...
+            </>
+          ) : (
+            "Save"
+          )}
+        </Button>
       </div>
 
-      <form onSubmit={handleSubmit}>
-        {/* Cover Photo */}
-        <div className="relative mb-16 h-48 w-full bg-gray-200 dark:bg-gray-800">
-          <Avatar
-            className="size-full rounded-none object-cover"
-            data-s3-url={formData.coverPhoto || userdata.coverPhoto}
-          >
-            <AvatarImage
-              className="aspect-auto size-full rounded-none object-cover"
-              src={formData.coverPhoto || userdata.coverPhoto}
-            />
-            <AvatarFallback className="size-full rounded-none">
-              {userdata.firstname?.[0]}
-              {userdata.lastname?.[0]}
-            </AvatarFallback>
-          </Avatar>
-          <Button
+      <form id="edit-profile-form" onSubmit={handleSubmit} className="mx-auto max-w-2xl pb-12">
+        {/* Cover and picture: a small camera button on each instead of a dark veil over them. */}
+        <div className="relative h-36 w-full bg-linear-to-br from-brand/35 via-brand/15 to-transparent sm:h-44">
+          {coverSrc && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={coverSrc} alt="" data-s3-url={coverSrc} className="size-full object-cover" />
+          )}
+          <button
             type="button"
-            variant="ghost"
-            className="absolute inset-0 flex size-full items-center justify-center bg-black/30 opacity-60 hover:opacity-100"
+            aria-label="Change cover photo"
             onClick={() => coverInputRef.current?.click()}
+            className="absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm transition-colors hover:bg-black/70"
           >
-            <Camera className="size-6" />
-          </Button>
+            <Camera className="size-4" />
+          </button>
           <input
             ref={coverInputRef}
             type="file"
@@ -225,175 +244,219 @@ export default function EditProfile() {
             className="hidden"
             onChange={(e) => handleImageChange(e, "coverPhoto")}
           />
-
-          {/* Profile Picture */}
-          <div className="absolute -bottom-12 left-4">
-            <div className="relative size-24">
-              <Avatar
-                className="size-24 border-4 border-white dark:border-black"
-                data-s3-url={formData.displayPicture || userdata.displayPicture}
-              >
-                <AvatarImage src={formData.displayPicture || userdata.displayPicture} />
-                <AvatarFallback>
-                  {userdata.firstname?.[0]}
-                  {userdata.lastname?.[0]}
-                </AvatarFallback>
-              </Avatar>
-              <Button
-                type="button"
-                variant="ghost"
-                className="absolute inset-0 flex h-full items-center justify-center rounded-full bg-black/30 opacity-60 hover:opacity-100"
-                onClick={() => dpInputRef.current?.click()}
-              >
-                <Camera className="size-5" />
-              </Button>
-              <input
-                ref={dpInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleImageChange(e, "displayPicture")}
-              />
-            </div>
-          </div>
         </div>
 
-        <div className="space-y-4 px-2">
-          <div>
-            <Label htmlFor="name">Name</Label>
-            <Input
-              id="name"
-              name="name"
-              value={formData.name}
-              onChange={handleInputChange}
-              maxLength={50}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="username">Username</Label>
-            <Input
-              id="username"
-              name="username"
-              value={formData.username}
-              onChange={handleInputChange}
-              maxLength={20}
-              pattern="[A-Za-z0-9_]{3,20}"
-              title="3-20 letters, numbers or underscores"
-              autoCapitalize="none"
-            />
-            <p className="mt-1 text-xs text-gray-500">
-              You can change your username once every 30 days.
-            </p>
-          </div>
-
-          <div>
-            <Label htmlFor="bio">Bio</Label>
-            <Textarea
-              id="bio"
-              name="bio"
-              value={formData.bio}
-              onChange={handleInputChange}
-              maxLength={160}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="location">Location</Label>
-            <Input
-              id="location"
-              name="location"
-              value={formData.location}
-              readOnly
-              onClick={() => setLocationOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setLocationOpen(true);
-                }
-              }}
-              className="cursor-pointer"
-              placeholder="Select location"
-            />
-            <LocationPicker
-              key={locationOpen ? "open" : "closed"}
-              open={locationOpen}
-              onOpenChange={setLocationOpen}
-              onSelect={(loc) =>
-                setFormData((prev) => ({ ...prev, location: loc.name.slice(0, 30) }))
-              }
-              initial={formData.location ? { name: formData.location } : null}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="website">Website</Label>
-            <Input
-              id="website"
-              name="website"
-              type="url"
-              value={formData.website}
-              onChange={handleInputChange}
-              placeholder="https://"
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="dob">Date of birth</Label>
-            <Input
-              id="dob"
-              name="dob"
-              type="date"
-              value={formData.dob}
-              onChange={handleInputChange}
-              max={new Date().toISOString().slice(0, 10)}
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="theme">Theme</Label>
-            <select
-              id="theme"
-              name="theme"
-              value={formData.theme}
-              onChange={handleInputChange}
-              className="h-10 w-full rounded-md border bg-transparent px-3 text-sm dark:bg-zinc-900"
+        <div className="px-4">
+          <div className="relative -mt-12 size-24">
+            <Avatar
+              className="size-24 border-4 border-white dark:border-black"
+              data-s3-url={pictureSrc}
             >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
+              <AvatarImage src={pictureSrc} />
+              <AvatarFallback className="text-2xl capitalize">{initials}</AvatarFallback>
+            </Avatar>
+            <button
+              type="button"
+              aria-label="Change profile photo"
+              onClick={() => dpInputRef.current?.click()}
+              className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border-2 border-white bg-brand text-white transition-colors hover:bg-brand/90 dark:border-black"
+            >
+              <Camera className="size-4" />
+            </button>
+            <input
+              ref={dpInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => handleImageChange(e, "displayPicture")}
+            />
           </div>
 
-          <label className="flex cursor-pointer items-start gap-3" htmlFor="isPrivate">
-            <input
-              id="isPrivate"
-              name="isPrivate"
-              type="checkbox"
-              checked={formData.isPrivate}
-              onChange={handleInputChange}
-              className="mt-1 size-4"
-            />
-            <span>
-              <span className="block text-sm font-medium">Private account</span>
-              <span className="block text-xs text-gray-500">
-                Only you can see your followers and following lists.
-              </span>
-            </span>
-          </label>
+          <div className="mt-6 space-y-6">
+            <Section title="About you">
+              <Field label="Name" htmlFor="name">
+                <Input
+                  id="name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  maxLength={50}
+                />
+              </Field>
 
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 size-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              "Save"
-            )}
-          </Button>
+              <Field
+                label="Username"
+                htmlFor="username"
+                hint="You can change your username once every 30 days."
+              >
+                <Input
+                  id="username"
+                  name="username"
+                  value={formData.username}
+                  onChange={handleInputChange}
+                  maxLength={20}
+                  pattern="[A-Za-z0-9_]{3,20}"
+                  title="3-20 letters, numbers or underscores"
+                  autoCapitalize="none"
+                />
+              </Field>
+
+              <Field label="Bio" htmlFor="bio" hint={`${formData.bio.length}/160`} hintRight>
+                <Textarea
+                  id="bio"
+                  name="bio"
+                  value={formData.bio}
+                  onChange={handleInputChange}
+                  maxLength={160}
+                  rows={3}
+                />
+              </Field>
+            </Section>
+
+            <Section title="Details">
+              <Field label="Location" htmlFor="location">
+                <Input
+                  id="location"
+                  name="location"
+                  value={formData.location}
+                  readOnly
+                  onClick={() => setLocationOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setLocationOpen(true);
+                    }
+                  }}
+                  className="cursor-pointer"
+                  placeholder="Select location"
+                />
+                <LocationPicker
+                  key={locationOpen ? "open" : "closed"}
+                  open={locationOpen}
+                  onOpenChange={setLocationOpen}
+                  onSelect={(loc) =>
+                    setFormData((prev) => ({ ...prev, location: loc.name.slice(0, 30) }))
+                  }
+                  initial={formData.location ? { name: formData.location } : null}
+                />
+              </Field>
+
+              <Field label="Website" htmlFor="website">
+                <Input
+                  id="website"
+                  name="website"
+                  type="url"
+                  value={formData.website}
+                  onChange={handleInputChange}
+                  placeholder="https://"
+                />
+              </Field>
+
+              <Field label="Date of birth" htmlFor="dob">
+                <Input
+                  id="dob"
+                  name="dob"
+                  type="date"
+                  value={formData.dob}
+                  onChange={handleInputChange}
+                  max={new Date().toISOString().slice(0, 10)}
+                />
+              </Field>
+            </Section>
+
+            <Section title="Preferences">
+              <div>
+                <Label id="theme-label">Theme</Label>
+                {/* Same pills as the tabs: one tap, no dropdown. */}
+                <div role="radiogroup" aria-labelledby="theme-label" className="mt-1.5 flex gap-2">
+                  {(["system", "light", "dark"] as const).map((theme) => (
+                    <button
+                      key={theme}
+                      type="button"
+                      role="radio"
+                      aria-checked={formData.theme === theme}
+                      onClick={() => setFormData((prev) => ({ ...prev, theme }))}
+                      className={cn(
+                        "flex-1 cursor-pointer rounded-full py-1.5 text-sm capitalize shadow-bar dark:shadow-bar-dark",
+                        formData.theme === theme && "bg-brand text-white"
+                      )}
+                    >
+                      {theme}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label id="private-label" className="block">
+                    Private account
+                  </Label>
+                  <p id="private-hint" className="mt-0.5 text-xs text-gray-500">
+                    Only you can see your followers and following lists.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={formData.isPrivate}
+                  aria-labelledby="private-label"
+                  aria-describedby="private-hint"
+                  onClick={() => setFormData((prev) => ({ ...prev, isPrivate: !prev.isPrivate }))}
+                  className={cn(
+                    "relative mt-0.5 h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors",
+                    formData.isPrivate ? "bg-brand" : "bg-gray-300 dark:bg-zinc-700"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute left-0.5 top-0.5 size-5 rounded-full bg-white shadow transition-transform",
+                      formData.isPrivate && "translate-x-5"
+                    )}
+                  />
+                </button>
+              </div>
+            </Section>
+          </div>
         </div>
       </form>
+    </div>
+  );
+}
+
+/** A titled group of fields, in a bordered card. */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-2 px-1 text-sm font-semibold text-gray-600 dark:text-gray-400">{title}</h2>
+      <div className="space-y-4 rounded-2xl border border-gray-200 p-4 dark:border-zinc-800">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function Field({
+  label,
+  htmlFor,
+  hint,
+  hintRight = false,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  hint?: string;
+  hintRight?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between">
+        <Label htmlFor={htmlFor}>{label}</Label>
+        {hint && hintRight && <span className="text-xs tabular-nums text-gray-500">{hint}</span>}
+      </div>
+      {children}
+      {hint && !hintRight && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
     </div>
   );
 }

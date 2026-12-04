@@ -68,39 +68,45 @@ beforeAll(() => {
   } as unknown as typeof IntersectionObserver;
 });
 
+// The count shows in the top bar (as text) and in the stats row (as its label).
+function expectPosts(label: string) {
+  expect(screen.getByText(label)).toBeInTheDocument();
+  expect(screen.getByLabelText(label)).toBeInTheDocument();
+}
+
 describe("Profile post count", () => {
   it("shows the server's total, not how many posts happen to be loaded", () => {
     setup();
-    expect(screen.getAllByText("42 posts")).toHaveLength(2); // top bar + stats line
+    expectPosts("42 posts");
   });
 
   it("goes down when one of your counted posts is deleted, and back if the delete fails", () => {
     setup();
     act(() => emitPostRemoved({ postId: "a", type: "post" }));
-    expect(screen.getAllByText("41 posts")).toHaveLength(2);
+    expectPosts("41 posts");
     expect(screen.queryByText("a")).toBeNull();
     act(() => emitPostRestored(cards[0]));
-    expect(screen.getAllByText("42 posts")).toHaveLength(2);
+    expectPosts("42 posts");
     expect(screen.getByText("a")).toBeInTheDocument();
   });
 
   it("counts quote posts but not comments", () => {
     setup();
     act(() => emitPostRemoved({ postId: "c", type: "comment" }));
-    expect(screen.getAllByText("42 posts")).toHaveLength(2);
+    expectPosts("42 posts");
     act(() => emitPostRemoved({ postId: "b", type: "quote" }));
-    expect(screen.getAllByText("41 posts")).toHaveLength(2);
+    expectPosts("41 posts");
   });
 
   it("handles a post that isn't loaded, using the type it was told", () => {
     setup();
     act(() => emitPostRemoved({ postId: "not-loaded", type: "post" }));
-    expect(screen.getAllByText("41 posts")).toHaveLength(2);
+    expectPosts("41 posts");
   });
 
   it("says '1 post' in the singular", () => {
     setup({ ...profile, postCount: 1 } as UserData, []);
-    expect(screen.getAllByText("1 post").length).toBeGreaterThan(0);
+    expectPosts("1 post");
   });
 });
 

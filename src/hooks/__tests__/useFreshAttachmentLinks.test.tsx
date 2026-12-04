@@ -55,3 +55,39 @@ it("does not hammer the server after a failed attempt", async () => {
   await new Promise((r) => setTimeout(r, 20));
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+it("refreshes a link that fails to load even though its dates look fine", async () => {
+  const good = "https://files-for-chat.s3.us-east-1.amazonaws.com/k?X-Amz-Date=20991231T000000Z&X-Amz-Expires=129600&X-Amz-Signature=dead";
+  const message = { ...stale("m4"), attachments: [{ key: "k", name: "n", type: "image/png", url: good }] } as unknown as MessageAttributes;
+  fetchMock.mockResolvedValue({ ok: true, json: async () => ({ links: { m4: [{ key: "k", url: "https://files-for-chat.s3.us-east-1.amazonaws.com/k?X-Amz-Signature=renewed" }] } }) });
+  const { store, wrapper } = setup([message]);
+  renderHook(() => useFreshAttachmentLinks(store.getState().chat.messages), { wrapper });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(fetchMock).not.toHaveBeenCalled(); // nothing looks stale
+
+  const img = document.createElement("img");
+  img.src = good;
+  document.body.appendChild(img);
+  img.dispatchEvent(new Event("error"));
+  await waitFor(() => expect(store.getState().chat.messages[0].attachments?.[0].url).toContain("renewed"));
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ messageIds: ["m4"] });
+
+  img.dispatchEvent(new Event("error")); // again: inside the cooldown, no second request
+  await new Promise((r) => setTimeout(r, 20));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  img.remove();
+});
+
+it("ignores failures of files that are not chat files", async () => {
+  const { store, wrapper } = setup([stale("m5")]);
+  fetchMock.mockResolvedValue({ ok: false });
+  renderHook(() => useFreshAttachmentLinks(store.getState().chat.messages), { wrapper });
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const img = document.createElement("img");
+  img.src = "https://static.klipy.com/x.gif";
+  document.body.appendChild(img);
+  img.dispatchEvent(new Event("error"));
+  await new Promise((r) => setTimeout(r, 20));
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  img.remove();
+});

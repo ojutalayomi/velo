@@ -124,7 +124,7 @@ export function LinkPreview({ url, direction }: LinkPreviewProps) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="my-2 block overflow-hidden rounded-lg bg-black/5 dark:bg-white/10"
+      className="my-2 block max-w-md overflow-hidden rounded-lg bg-black/5 dark:bg-white/10"
     >
       {metadata.image && (
         <img

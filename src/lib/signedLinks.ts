@@ -25,6 +25,15 @@ export function linkExpiresAt(url: string): number | null {
   }
 }
 
+/** Whether a link points at the private chat files bucket. */
+export function isChatFileHost(url: string): boolean {
+  try {
+    return CHAT_FILES_HOST.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Whether this attachment link should be replaced: a chat file link that is unsigned (saved before
  * files became private) or that expires within the margin. Links to anywhere else are left alone.

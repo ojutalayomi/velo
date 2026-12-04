@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { fetchUsersSearchPage } from "@/lib/getStatus";
 import { CaptionSearchFeed, type SearchTab } from "@/components/CaptionSearchFeed";
 
 function SearchPageInner() {
@@ -11,17 +12,29 @@ function SearchPageInner() {
   const router = useRouter();
   const pathname = usePathname();
   const q = searchParams?.get("q") ?? "";
-  const tab: SearchTab = searchParams?.get("tab") === "people" ? "people" : "posts";
+  const tabParam = searchParams?.get("tab");
+  const tab: SearchTab = tabParam === "people" ? "people" : "posts";
 
   // The tab lives in the URL so back, reload and shared links keep it.
   const changeTab = (next: SearchTab) => {
     const params = new URLSearchParams(searchParams?.toString() ?? "");
-    if (next === "people") params.set("tab", "people");
-    else params.delete("tab");
+    // Always explicit once chosen, so the automatic switch below never overrides a person's pick.
+    params.set("tab", next);
     router.replace(`${pathname}?${params.toString()}`);
   };
 
-  return <CaptionSearchFeed variant="search" queryFromUrl={q} tab={tab} onTabChange={changeTab} />;
+  // A search with no matching posts but matching people opens the People tab. Only when the
+  // address did not name a tab.
+  const noPosts = () => {
+    if (tabParam || !q.trim()) return;
+    void fetchUsersSearchPage(q, 0, 1)
+      .then((page) => {
+        if (page.data.length > 0) changeTab("people");
+      })
+      .catch(() => {});
+  };
+
+  return <CaptionSearchFeed variant="search" queryFromUrl={q} tab={tab} onTabChange={changeTab} onNoPosts={noPosts} />;
 }
 
 function SearchFallback() {

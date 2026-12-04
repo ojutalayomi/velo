@@ -18,7 +18,7 @@ export type SearchTab = "posts" | "people";
 
 export type CaptionSearchFeedProps =
   | { variant: "hashtag"; tag: string }
-  | { variant: "search"; queryFromUrl: string; tab?: SearchTab; onTabChange?: (tab: SearchTab) => void };
+  | { variant: "search"; queryFromUrl: string; tab?: SearchTab; onTabChange?: (tab: SearchTab) => void; onNoPosts?: () => void };
 
 function buildFetchUrl(props: CaptionSearchFeedProps, skip: number): string | null {
   const limit = DEFAULT_POST_LIMIT;
@@ -88,6 +88,11 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
   const queryFromUrl = props.variant === "search" ? props.queryFromUrl.trim() : undefined;
   const searchTab: SearchTab = props.variant === "search" ? props.tab ?? "posts" : "posts";
   const onTabChange = props.variant === "search" ? props.onTabChange : undefined;
+  const onNoPosts = props.variant === "search" ? props.onNoPosts : undefined;
+  const noPostsRef = useRef(onNoPosts);
+  useEffect(() => {
+    noPostsRef.current = onNoPosts;
+  });
 
   useEffect(() => {
     const url = buildFetchUrl(props, 0);
@@ -139,6 +144,7 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
           nextSkipRef.current = chunk.length;
         }
         setItems(chunk);
+        if (chunk.length === 0) noPostsRef.current?.();
       } catch {
         if (!cancelled) {
           setError("Something went wrong.");

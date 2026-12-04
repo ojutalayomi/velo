@@ -1,6 +1,15 @@
 "use client";
 
-import { ArrowLeft, Cake, Check, Link as LinkIcon, Loader2, MapPin, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  Cake,
+  Check,
+  Link as LinkIcon,
+  Loader2,
+  MapPin,
+  MessageCircle,
+  Plus,
+} from "lucide-react";
 import NextLink from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -14,6 +23,67 @@ import { formatNo, timeFormatter } from "@/templates/PostProps";
 import ProfileMenu from "./ProfileMenu";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+type ActionsProps = Pick<
+  Props,
+  "profileData" | "isOwnProfile" | "canMessage" | "followBusy" | "onMessage" | "onEdit" | "onFollow"
+> & {
+  /** The smaller set shown in the sticky bar: Message becomes an icon so the name keeps some room. */
+  compact?: boolean;
+};
+
+/** Menu, Message, and Edit profile or Follow: shown beside the avatar and again in the sticky bar. */
+function ProfileActions({
+  profileData,
+  isOwnProfile,
+  canMessage,
+  followBusy,
+  onMessage,
+  onEdit,
+  onFollow,
+  compact = false,
+}: ActionsProps) {
+  const height = compact ? "h-8" : "h-9";
+  return (
+    <div className="flex items-center gap-2">
+      <ProfileMenu username={profileData.username} profileId={profileData._id as unknown as string} />
+      {canMessage &&
+        (compact ? (
+          <Button
+            variant="outline"
+            aria-label="Message"
+            onClick={onMessage}
+            className="size-8 rounded-full p-0"
+          >
+            <MessageCircle />
+          </Button>
+        ) : (
+          <Button variant="outline" onClick={onMessage} className="h-9 rounded-full px-4">
+            Message
+          </Button>
+        ))}
+      {isOwnProfile ? (
+        <Button variant="outline" onClick={onEdit} className={cn(height, "rounded-full px-4")}>
+          Edit profile
+        </Button>
+      ) : (
+        <Button
+          onClick={() => onFollow(!profileData.isFollowing)}
+          disabled={followBusy}
+          variant={profileData.isFollowing ? "outline" : "default"}
+          className={cn(
+            height,
+            "rounded-full px-4",
+            !profileData.isFollowing && "bg-brand text-white hover:bg-brand/90"
+          )}
+        >
+          {followBusy ? <Loader2 className="animate-spin" /> : profileData.isFollowing ? <Check /> : <Plus />}
+          {followBusy ? "Loading..." : profileData.isFollowing ? "Following" : "Follow"}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 type Props = {
   profileData: UserData;
@@ -98,7 +168,7 @@ export default function ProfileHeader({
         <div
           aria-hidden={!showTitle}
           className={cn(
-            "min-w-0 transition-opacity duration-200",
+            "min-w-0 flex-1 transition-opacity duration-200",
             showTitle ? "opacity-100" : "pointer-events-none opacity-0"
           )}
         >
@@ -108,6 +178,19 @@ export default function ProfileHeader({
           </p>
           <p className="text-xs text-gray-600 dark:text-gray-400">{postsLabel}</p>
         </div>
+        {/* The same actions follow you down the page, so Follow is always in reach. */}
+        {showTitle && (
+          <ProfileActions
+            compact
+            profileData={profileData}
+            isOwnProfile={isOwnProfile}
+            canMessage={canMessage}
+            followBusy={followBusy}
+            onMessage={onMessage}
+            onEdit={onEdit}
+            onFollow={onFollow}
+          />
+        )}
       </div>
 
       {/* Cover: shorter than before, and a brand-tinted gradient when there is no photo. */}
@@ -142,40 +225,16 @@ export default function ProfileHeader({
             </Avatar>
           </button>
 
-          <div className="flex items-center gap-2 pt-3">
-            <ProfileMenu
-              username={profileData.username}
-              profileId={profileData._id as unknown as string}
+          <div className="pt-3">
+            <ProfileActions
+              profileData={profileData}
+              isOwnProfile={isOwnProfile}
+              canMessage={canMessage}
+              followBusy={followBusy}
+              onMessage={onMessage}
+              onEdit={onEdit}
+              onFollow={onFollow}
             />
-            {canMessage && (
-              <Button variant="outline" onClick={onMessage} className="h-9 rounded-full px-4">
-                Message
-              </Button>
-            )}
-            {isOwnProfile ? (
-              <Button variant="outline" onClick={onEdit} className="h-9 rounded-full px-4">
-                Edit profile
-              </Button>
-            ) : (
-              <Button
-                onClick={() => onFollow(!profileData.isFollowing)}
-                disabled={followBusy}
-                variant={profileData.isFollowing ? "outline" : "default"}
-                className={cn(
-                  "h-9 rounded-full px-4",
-                  !profileData.isFollowing && "bg-brand text-white hover:bg-brand/90"
-                )}
-              >
-                {followBusy ? (
-                  <Loader2 className="animate-spin" />
-                ) : profileData.isFollowing ? (
-                  <Check />
-                ) : (
-                  <Plus />
-                )}
-                {followBusy ? "Loading..." : profileData.isFollowing ? "Following" : "Follow"}
-              </Button>
-            )}
           </div>
         </div>
 

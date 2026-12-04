@@ -304,7 +304,7 @@ export default function Profile({
   const isOwnProfile = profileData._id === userdata._id;
 
   return (
-    <div className="h-screen max-h-screen w-full overflow-auto dark:bg-black">
+    <div className="h-screen max-h-screen w-full overflow-auto">
       <ProfileHeader
         profileData={profileData}
         isOwnProfile={isOwnProfile}

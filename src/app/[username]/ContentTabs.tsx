@@ -86,8 +86,10 @@ export default function ContentSection({
               aria-label={tab.label}
               onClick={() => swiper?.slideTo(index)}
               className={cn(
-                "flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-1 py-1 shadow-bar dark:shadow-bar-dark",
-                active && "bg-brand text-white"
+                "flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-1 shadow-bar dark:shadow-bar-dark",
+                // With five tabs the active one needs room for its label; the others are icon-only.
+                active && "bg-brand text-white",
+                active && visibleTabs.length > 3 && "flex-[3]"
               )}
             >
               <tab.icon className="size-4 shrink-0" />

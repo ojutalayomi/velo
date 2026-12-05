@@ -238,6 +238,15 @@ describe("StatusViewer: moving and pausing", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it("keeps the tap zones on phones but shows the arrow icons only from the sm breakpoint up", () => {
+    setup([group(status({ _id: "a" }), status({ _id: "b" }))]);
+    for (const name of ["Previous status", "Next status"]) {
+      const zone = screen.getByRole("button", { name });
+      const icon = zone.querySelector("svg");
+      expect(icon).toHaveClass("hidden", "sm:block");
+    }
+  });
+
   it("moves with the arrow keys", async () => {
     setup([group(status({ _id: "a", text: "First" }), status({ _id: "b", text: "Second" }))]);
     await userEvent.keyboard("{ArrowRight}");

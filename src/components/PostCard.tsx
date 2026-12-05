@@ -1,6 +1,6 @@
 "use client";
 import { LinkPreview } from "@/components/LinkPreview";
-import { linkOnlyPostUrl } from "@/lib/postLinkPreview";
+import { captionLink } from "@/lib/postLinkPreview";
 import { PostGif } from "@/components/post/PostGif";
 import { PollCard } from "@/components/PollCard";
 import {
@@ -153,6 +153,8 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
   const [isResolvingPost, setIsResolvingPost] = useState(true);
   const [removedPostId, setRemovedPostId] = useState<string | null>(null);
   const [showFullCaption, setShowFullCaption] = useState(false);
+  // The link whose preview card is on screen, so a caption that is only that link can give way to it.
+  const [previewedUrl, setPreviewedUrl] = useState<string | null>(null);
   const reactionSnapshotRef = useRef<ClientPostSchema | null>(null);
   const pendingDeleteRef = useRef<ClientPostSchema | null>(null);
 
@@ -611,7 +613,10 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
   if (isRemoved) return <></>;
   if (!data.PostID) return isResolvingPost ? <RenderLoadingPlaceholder /> : <></>;
 
-  const linkUrl = linkOnlyPostUrl(data);
+  const link = captionLink(data);
+  // A caption that is only a link is replaced by its card. Until the card is there (or if there is
+  // none to show) the link stays as text, so the post is never left empty.
+  const hideCaption = link?.linkOnly === true && previewedUrl === link.url;
   const isCaptionTruncated =
     Boolean(data.Caption) && data.Caption.length > 250 && !showMoreInfo && !showFullCaption;
 
@@ -627,15 +632,9 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
         showMoreInfo ? "border border-border/70" : "border-b border-border/70"
       )}
     >
-      <div
-        className={cn(
-          showMoreInfo ? "p-4 sm:p-5" : "px-4 py-3 sm:px-5",
-          // 40px avatar + 12px gap: the width of the column the thread line runs down.
-          threadIndent && "[&>:not([data-card-head])]:pl-13"
-        )}
-      >
+      <div className={showMoreInfo ? "p-4 sm:p-5" : "px-4 py-3 sm:px-5"}>
         {postData.Type === "repost" && (
-          <div data-card-head className="mb-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
+          <div className="mb-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
             <Repeat2 className="size-[15px] shrink-0 text-brand" />
             <span className="truncate">
               Reposted by{" "}
@@ -649,7 +648,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
           </div>
         )}
 
-        <div data-card-head className="flex items-start gap-3">
+        <div className="flex items-start gap-3">
           <Link href={`/${data.Username}/photo`} shallow className="mt-0.5 block shrink-0">
             <Avatar className="size-10">
               <AvatarFallback>{(data.NameOfPoster ?? "").slice(0, 2)}</AvatarFallback>
@@ -676,199 +675,209 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
           <Options options={options} setOpen={setOptionsOpen} />
         </div>
 
-        <div className="mt-1">
-          {data.Caption ? (
-            <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-relaxed">
-              {isCaptionTruncated ? (
-                <>
-                  {renderTextWithLinks(data.Caption.substring(0, 250))}
-                  <span className="text-muted-foreground">... </span>
-                  <button
-                    type="button"
-                    onClick={handleShowMore}
-                    className="font-medium text-brand underline-offset-2 hover:underline"
-                  >
-                    show more
-                  </button>
-                </>
-              ) : (
-                renderTextWithLinks(data.Caption)
-              )}
-            </p>
-          ) : null}
-        </div>
-
-        {data.Location?.name && (
-          <a
-            href={
-              data.Location.lat !== undefined && data.Location.lng !== undefined
-                ? `https://www.openstreetmap.org/?mlat=${data.Location.lat}&mlon=${data.Location.lng}#map=14/${data.Location.lat}/${data.Location.lng}`
-                : `https://www.openstreetmap.org/search?query=${encodeURIComponent(data.Location.name)}`
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="mt-1.5 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-brand"
-          >
-            <MapPin size={14} className="shrink-0" />
-            <span className="truncate">{data.Location.name}</span>
-          </a>
-        )}
-
-        {data.Poll && (
-          <PollCard
-            targetType="post"
-            targetId={data.PostID}
-            poll={data.Poll}
-            className="mt-3 rounded-xl border border-border/70 p-3"
-          />
-        )}
-
-        {linkUrl && <LinkPreview url={linkUrl} />}
-
-        {data.Gif && showMedia && <PostGif gif={data.Gif} className="mt-3" />}
-
-        {(data.Image?.length ?? 0) > 0 && showMedia && (
-          <ThreadsSlide postData={data} className="swiper-no-swiping mt-3 max-w-md" isLink />
-        )}
-
-        {originalPost && (
-          <QuotedPostCard
-            handleActivePost={handleActivePost}
-            originalPost={originalPost}
-            time1={time1}
-          />
-        )}
-
-        {showMoreInfo ? (
-          <div className="mt-3 border-t border-border/70 pt-2 text-sm text-muted-foreground">
-            <div>{timeFormatter(data.TimeOfPost).replaceAll(":", " : ")}</div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/70 pb-2">
-              <span>
-                <span className="font-semibold tabular-nums text-foreground">
-                  {formatNo(data.NoOfLikes)}
-                </span>{" "}
-                {data.NoOfLikes === 1 ? "Like" : "Likes"}
-              </span>
-              <span>
-                <span className="font-semibold tabular-nums text-foreground">
-                  {formatNo(data.NoOfComment)}
-                </span>{" "}
-                {data.NoOfComment === 1 ? "Comment" : "Comments"}
-              </span>
-              <Link
-                href={`/${data.Username}/posts/${data.PostID}/shares?tab=reposts`}
-                className="underline-offset-2 hover:underline"
-              >
-                <span className="font-semibold tabular-nums text-foreground">
-                  {formatNo(data.NoOfShares)}
-                </span>{" "}
-                {data.NoOfShares === 1 ? "Share" : "Shares"}
-              </Link>
-              <span>
-                <span className="font-semibold tabular-nums text-foreground">
-                  {formatNo(data.NoOfBookmarks)}
-                </span>{" "}
-                {data.NoOfBookmarks === 1 ? "Bookmark" : "Bookmarks"}
-              </span>
-            </div>
+        {/* 40px avatar + 12px gap: the column the thread line runs down. The indent is on one wrapper,
+            not on each child, so cards with their own border or background keep their shape. */}
+        <div className={threadIndent ? "pl-13" : undefined}>
+          <div className="mt-1">
+            {data.Caption && !hideCaption ? (
+              <p className="whitespace-pre-wrap wrap-break-word text-[15px] leading-relaxed">
+                {isCaptionTruncated ? (
+                  <>
+                    {renderTextWithLinks(data.Caption.substring(0, 250))}
+                    <span className="text-muted-foreground">... </span>
+                    <button
+                      type="button"
+                      onClick={handleShowMore}
+                      className="font-medium text-brand underline-offset-2 hover:underline"
+                    >
+                      show more
+                    </button>
+                  </>
+                ) : (
+                  renderTextWithLinks(data.Caption)
+                )}
+              </p>
+            ) : null}
           </div>
-        ) : null}
 
-        <div className="mt-3 flex items-center justify-between">
-          <button
-            type="button"
-            aria-label={data.Liked ? "Unlike post" : "Like post"}
-            aria-pressed={data.Liked}
-            onClick={() => handleClick("liked")}
-            className={cn(actionBase, "hover:text-brand", data.Liked && "text-brand")}
-          >
-            <span className={cn(actionIconWrap, "group-hover:bg-brand/10")}>
-              <Heart className={cn("size-[19px]", data.Liked && "fill-brand text-brand")} />
-            </span>
-            {!showMoreInfo && (
-              <span className={cn(actionCount, "group-hover:text-brand", data.Liked && "text-brand")}>
-                {formatNo(data.NoOfLikes)}
-              </span>
-            )}
-          </button>
-
-          <PostMaker
-            type="comment"
-            post={data}
-            open={isPostMakerModalOpen}
-            onOpenChange={setPostMakerModalOpen}
-            onPosted={(postedType) => {
-              if (postedType !== "comment") return;
-              const nextCount = data.NoOfComment + 1;
-              setData((prev) => (prev.PostID ? { ...prev, NoOfComment: nextCount } : prev));
-              dispatch(
-                updatePost({ id: data.PostID, updates: { NoOfComment: nextCount } })
-              );
-            }}
-          >
-            <div
-              role="button"
-              tabIndex={0}
-              className={cn(actionBase, "hover:text-sky-500")}
+          {data.Location?.name && (
+            <a
+              href={
+                data.Location.lat !== undefined && data.Location.lng !== undefined
+                  ? `https://www.openstreetmap.org/?mlat=${data.Location.lat}&mlon=${data.Location.lng}#map=14/${data.Location.lat}/${data.Location.lng}`
+                  : `https://www.openstreetmap.org/search?query=${encodeURIComponent(data.Location.name)}`
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="mt-1.5 inline-flex max-w-full items-center gap-1 text-sm text-muted-foreground hover:text-brand"
             >
-              <span className={cn(actionIconWrap, "group-hover:bg-sky-500/10")}>
-                <MessageCircle className="size-[19px]" />
+              <MapPin size={14} className="shrink-0" />
+              <span className="truncate">{data.Location.name}</span>
+            </a>
+          )}
+
+          {data.Poll && (
+            <PollCard
+              targetType="post"
+              targetId={data.PostID}
+              poll={data.Poll}
+              className="mt-3 rounded-xl border border-border/70 p-3"
+            />
+          )}
+
+          {link && (
+            <LinkPreview
+              key={link.url}
+              url={link.url}
+              onAvailable={(available) => setPreviewedUrl(available ? link.url : null)}
+            />
+          )}
+
+          {data.Gif && showMedia && <PostGif gif={data.Gif} className="mt-3" />}
+
+          {(data.Image?.length ?? 0) > 0 && showMedia && (
+            <ThreadsSlide postData={data} className="swiper-no-swiping mt-3 max-w-md" isLink />
+          )}
+
+          {originalPost && (
+            <QuotedPostCard
+              handleActivePost={handleActivePost}
+              originalPost={originalPost}
+              time1={time1}
+            />
+          )}
+
+          {showMoreInfo ? (
+            <div className="mt-3 border-t border-border/70 pt-2 text-sm text-muted-foreground">
+              <div>{timeFormatter(data.TimeOfPost).replaceAll(":", " : ")}</div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border/70 pb-2">
+                <span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatNo(data.NoOfLikes)}
+                  </span>{" "}
+                  {data.NoOfLikes === 1 ? "Like" : "Likes"}
+                </span>
+                <span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatNo(data.NoOfComment)}
+                  </span>{" "}
+                  {data.NoOfComment === 1 ? "Comment" : "Comments"}
+                </span>
+                <Link
+                  href={`/${data.Username}/posts/${data.PostID}/shares?tab=reposts`}
+                  className="underline-offset-2 hover:underline"
+                >
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatNo(data.NoOfShares)}
+                  </span>{" "}
+                  {data.NoOfShares === 1 ? "Share" : "Shares"}
+                </Link>
+                <span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatNo(data.NoOfBookmarks)}
+                  </span>{" "}
+                  {data.NoOfBookmarks === 1 ? "Bookmark" : "Bookmarks"}
+                </span>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="mt-3 flex items-center justify-between">
+            <button
+              type="button"
+              aria-label={data.Liked ? "Unlike post" : "Like post"}
+              aria-pressed={data.Liked}
+              onClick={() => handleClick("liked")}
+              className={cn(actionBase, "hover:text-brand", data.Liked && "text-brand")}
+            >
+              <span className={cn(actionIconWrap, "group-hover:bg-brand/10")}>
+                <Heart className={cn("size-[19px]", data.Liked && "fill-brand text-brand")} />
               </span>
               {!showMoreInfo && (
-                <span className={cn(actionCount, "group-hover:text-sky-500")}>
-                  {formatNo(data.NoOfComment)}
+                <span className={cn(actionCount, "group-hover:text-brand", data.Liked && "text-brand")}>
+                  {formatNo(data.NoOfLikes)}
                 </span>
               )}
-            </div>
-          </PostMaker>
+            </button>
 
-          <ShareButton
-            post={data}
-            triggerClassName={cn(actionBase.replace('flex', ''), "hover:text-emerald-600", data.Shared && "text-brand")}
-            onShareCommitted={(postId, updates) => {
-              setData((prev) => (prev.PostID === postId ? { ...prev, ...updates } : prev));
-              dispatch(updatePost({ id: postId, updates }));
-            }}
-          >
-            <span className={cn(actionIconWrap, "group-hover:bg-emerald-500/10")}>
-              <Repeat2 className={cn("size-[19px]", data.Shared && "text-brand")} />
-            </span>
-            {!showMoreInfo && (
-              <span
-                className={cn(
-                  actionCount,
-                  "group-hover:text-emerald-600",
-                  data.Shared && "text-brand"
-                )}
+            <PostMaker
+              type="comment"
+              post={data}
+              open={isPostMakerModalOpen}
+              onOpenChange={setPostMakerModalOpen}
+              onPosted={(postedType) => {
+                if (postedType !== "comment") return;
+                const nextCount = data.NoOfComment + 1;
+                setData((prev) => (prev.PostID ? { ...prev, NoOfComment: nextCount } : prev));
+                dispatch(
+                  updatePost({ id: data.PostID, updates: { NoOfComment: nextCount } })
+                );
+              }}
+            >
+              <div
+                role="button"
+                tabIndex={0}
+                className={cn(actionBase, "hover:text-sky-500")}
               >
-                {formatNo(data.NoOfShares)}
-              </span>
-            )}
-          </ShareButton>
+                <span className={cn(actionIconWrap, "group-hover:bg-sky-500/10")}>
+                  <MessageCircle className="size-[19px]" />
+                </span>
+                {!showMoreInfo && (
+                  <span className={cn(actionCount, "group-hover:text-sky-500")}>
+                    {formatNo(data.NoOfComment)}
+                  </span>
+                )}
+              </div>
+            </PostMaker>
 
-          <button
-            type="button"
-            aria-label={data.Bookmarked ? "Remove bookmark" : "Bookmark post"}
-            aria-pressed={data.Bookmarked}
-            onClick={() => handleClick("bookmarked")}
-            className={cn(actionBase, "hover:text-brand", data.Bookmarked && "text-brand")}
-          >
-            <span className={cn(actionIconWrap, "group-hover:bg-brand/10")}>
-              <Bookmark className={cn("size-[19px]", data.Bookmarked && "fill-brand text-brand")} />
-            </span>
-            {!showMoreInfo && (
-              <span
-                className={cn(
-                  actionCount,
-                  "group-hover:text-brand",
-                  data.Bookmarked && "text-brand"
-                )}
-              >
-                {formatNo(data.NoOfBookmarks)}
+            <ShareButton
+              post={data}
+              triggerClassName={cn(actionBase.replace('flex', ''), "hover:text-emerald-600", data.Shared && "text-brand")}
+              onShareCommitted={(postId, updates) => {
+                setData((prev) => (prev.PostID === postId ? { ...prev, ...updates } : prev));
+                dispatch(updatePost({ id: postId, updates }));
+              }}
+            >
+              <span className={cn(actionIconWrap, "group-hover:bg-emerald-500/10")}>
+                <Repeat2 className={cn("size-[19px]", data.Shared && "text-brand")} />
               </span>
-            )}
-          </button>
+              {!showMoreInfo && (
+                <span
+                  className={cn(
+                    actionCount,
+                    "group-hover:text-emerald-600",
+                    data.Shared && "text-brand"
+                  )}
+                >
+                  {formatNo(data.NoOfShares)}
+                </span>
+              )}
+            </ShareButton>
+
+            <button
+              type="button"
+              aria-label={data.Bookmarked ? "Remove bookmark" : "Bookmark post"}
+              aria-pressed={data.Bookmarked}
+              onClick={() => handleClick("bookmarked")}
+              className={cn(actionBase, "hover:text-brand", data.Bookmarked && "text-brand")}
+            >
+              <span className={cn(actionIconWrap, "group-hover:bg-brand/10")}>
+                <Bookmark className={cn("size-[19px]", data.Bookmarked && "fill-brand text-brand")} />
+              </span>
+              {!showMoreInfo && (
+                <span
+                  className={cn(
+                    actionCount,
+                    "group-hover:text-brand",
+                    data.Bookmarked && "text-brand"
+                  )}
+                >
+                  {formatNo(data.NoOfBookmarks)}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
       <AlertDialog open={blockOpen} onOpenChange={setBlockOpen}>

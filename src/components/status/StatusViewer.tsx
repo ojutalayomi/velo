@@ -489,7 +489,8 @@ export const StatusViewer = ({
           onClick={() => tapped() && goPrevious()}
           aria-label="Previous status"
         >
-          <ChevronLeft className="size-8 opacity-70" />
+          {/* The tap zones stay on phones; the arrows that point at them are for bigger screens. */}
+          <ChevronLeft className="hidden size-8 opacity-70 sm:block" />
         </button>
 
         <StatusMedia
@@ -513,7 +514,7 @@ export const StatusViewer = ({
           onClick={() => tapped() && goNext()}
           aria-label="Next status"
         >
-          <ChevronRight className="size-8 opacity-70" />
+          <ChevronRight className="hidden size-8 opacity-70 sm:block" />
         </button>
 
         <div

@@ -13,9 +13,8 @@ import {
   type StatusBackgroundId,
   statusBackground,
 } from "@/lib/statusBackgrounds";
+import { statusErrorMessage, uploadStatusFile, uploadStatusFiles } from "@/lib/statusUpload";
 import { toast } from "@/lib/toast";
-import { BUCKETNAME, S3UploadBody, s3ObjectUrl } from "@/lib/types/s3";
-import type { StatusCreateItem } from "@/lib/types/status";
 import { cn } from "@/lib/utils";
 import { voiceNoteSeconds } from "@/lib/voiceNote";
 import { useAppDispatch } from "@/redux/hooks";
@@ -41,35 +40,6 @@ function getPreviewUrl(file: File) {
     previewCache.set(file, url);
   }
   return url;
-}
-
-/** Sends one file to S3 and returns where it ended up. */
-async function uploadStatusFile(file: File): Promise<StatusCreateItem> {
-  const presign = await fetch("/api/upload", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: S3UploadBody({
-      filename: file.name,
-      contentType: file.type,
-      bucketName: BUCKETNAME.ARTICLE,
-    }),
-  });
-  if (!presign.ok) throw new Error(`Failed to prepare ${file.name}`);
-  const { url, fields } = await presign.json();
-  const formData = new FormData();
-  Object.keys(fields).forEach((key) => formData.append(key, fields[key]));
-  formData.append("file", file);
-  const upload = await fetch(url, { method: "POST", body: formData });
-  if (!upload.ok) throw new Error(`Failed to upload ${file.name}`);
-  return {
-    mediaUrl: s3ObjectUrl(url, fields.key),
-    mediaKey: fields.key as string,
-    mediaType: file.type.startsWith("video/")
-      ? "video"
-      : file.type.startsWith("audio/")
-        ? "audio"
-        : "image",
-  };
 }
 
 export const StatusComposer = ({
@@ -213,7 +183,7 @@ export const StatusComposer = ({
         });
       } else {
         // Upload everything first; the status is created in one request only if all uploads worked.
-        const items = await Promise.all(files.map(uploadStatusFile));
+        const items = await uploadStatusFiles(files);
         created = await createStatus({ ...items[0], items, caption });
         summary = `Status added (${items.length} item${items.length === 1 ? "" : "s"})`;
       }
@@ -223,7 +193,7 @@ export const StatusComposer = ({
       onOpenChange(false);
       toast.success(summary);
     } catch (error) {
-      toast.error((error as Error).message || "Could not post your status");
+      toast.error(statusErrorMessage(error));
     } finally {
       setPosting(false);
     }

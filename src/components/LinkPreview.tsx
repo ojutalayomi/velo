@@ -8,6 +8,8 @@ import { Avatar, AvatarImage } from "./ui/avatar";
 interface LinkPreviewProps {
   url: string;
   direction?: "row" | "col";
+  /** Called once the preview is known: true if there is a card to show, false if there is nothing. */
+  onAvailable?: (available: boolean) => void;
 }
 
 interface Metadata {
@@ -19,7 +21,7 @@ interface Metadata {
   site_name?: string;
 }
 
-export function LinkPreview({ url, direction }: LinkPreviewProps) {
+export function LinkPreview({ url, direction, onAvailable }: LinkPreviewProps) {
   const [metadata, setMetadata] = useState<Metadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -27,6 +29,11 @@ export function LinkPreview({ url, direction }: LinkPreviewProps) {
   const [smallImage, setSmallImage] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   const fetchPreviewRef = useRef(false);
+  // The latest callback, read when the answer arrives: the fetch itself runs once per link.
+  const onAvailableRef = useRef(onAvailable);
+  useEffect(() => {
+    onAvailableRef.current = onAvailable;
+  });
 
   useEffect(() => {
     const fetchMetadata = async () => {
@@ -40,10 +47,12 @@ export function LinkPreview({ url, direction }: LinkPreviewProps) {
         .then((response) => {
           setMetadata(response.data);
           setIsImage(!!response.data.image);
+          onAvailableRef.current?.(!!(response.data.image || response.data.favicon));
         })
         .catch((error) => {
           console.error("Error fetching metadata:", error);
           setError(true);
+          onAvailableRef.current?.(false);
         })
         .finally(() => {
           setLoading(false);

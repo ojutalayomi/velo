@@ -5,6 +5,7 @@ import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 
 import { withAsChild } from "@/components/ui/as-child";
 import { cn } from "@/lib/utils";
+import { BlockPullToRefresh } from "@/components/ui/block-pull-to-refresh";
 
 /** A bottom sheet that can be swiped down to dismiss. */
 const Drawer = DrawerPrimitive.Root;
@@ -44,6 +45,7 @@ const DrawerContent = React.forwardRef<
           )}
           {...props}
         >
+          <BlockPullToRefresh />
           <div className="mx-auto mt-4 h-2 w-[100px] shrink-0 rounded-full bg-muted" />
           <DrawerPrimitive.Content className="flex min-h-0 flex-1 flex-col">
             {children}

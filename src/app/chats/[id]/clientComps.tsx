@@ -3,6 +3,7 @@
 "use client";
 import type { SendOptions } from "@/app/chats/ChatTextarea";
 import { PinnedBar } from "@/components/chat/PinnedBar";
+import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
 import { getMarkdownPreference } from "@/hooks/useMarkdownPreference";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -82,6 +83,8 @@ const initialQuoteState = {
 };
 
 const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
+  // Dragging down in a conversation is ours (older messages load at the top), not "pull to refresh".
+  useBlockPullToRefresh();
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const dispatch = useAppDispatch();

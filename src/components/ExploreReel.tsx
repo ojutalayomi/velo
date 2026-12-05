@@ -6,6 +6,7 @@ import { toast } from "@/lib/toast";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
+import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
 import { getExplorePostsCache, setExplorePostsCache } from "@/lib/explorePostsCache";
 import { submitFollowUpdate } from "@/lib/followApi";
 import { fetchExplorePosts, getPost } from "@/lib/getStatus";
@@ -360,6 +361,8 @@ export default function ExploreReel() {
   const dispatch = useAppDispatch();
   const socket = useSocket();
   const { userdata } = useUser();
+  // Swiping down on the first reel is a scroll of ours, not "pull to refresh".
+  useBlockPullToRefresh();
   const start = searchParams?.get("start") ?? null;
 
   const [posts, setPosts] = useState<ClientPostSchema[]>([]);

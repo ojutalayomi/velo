@@ -5,6 +5,7 @@ import * as React from "react";
 
 import { withAsChild } from "@/components/ui/as-child";
 import { cn } from "@/lib/utils";
+import { BlockPullToRefresh } from "@/components/ui/block-pull-to-refresh";
 
 /**
  * A full-screen surface for viewing and composing media. Unlike `Dialog` it isn't a centred card:
@@ -32,6 +33,7 @@ const FullscreenSheetContent = React.forwardRef<HTMLDivElement, DialogPrimitive.
         )}
         {...props}
       >
+        <BlockPullToRefresh />
         {children}
       </DialogPrimitive.Popup>
     </DialogPrimitive.Portal>

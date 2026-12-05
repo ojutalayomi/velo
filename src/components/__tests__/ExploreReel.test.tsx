@@ -65,6 +65,16 @@ beforeEach(() => {
   });
 });
 
+describe("ExploreReel and pull-to-refresh", () => {
+  it("keeps the browser from reloading the page when the reader swipes down on the first reel, and gives it back when leaving", async () => {
+    const { unmount } = render(<ExploreReel />);
+    await screen.findByText("First in feed");
+    expect(document.documentElement).toHaveClass("overscroll-y-none");
+    unmount();
+    expect(document.documentElement).not.toHaveClass("overscroll-y-none");
+  });
+});
+
 describe("ExploreReel opened at a reel", () => {
   it("puts a reel that isn't in the first page of the feed first", async () => {
     mockStart = "shared";

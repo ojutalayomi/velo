@@ -4,7 +4,7 @@
 import { ObjectId } from "mongodb";
 
 import { changedSinceFilter } from "@/lib/chatSync";
-import { buildMessageFilter } from "@/lib/chatSyncServer";
+import { buildMessageFilter, loadMissingLastMessages, missingLastMessageIds } from "@/lib/chatSyncServer";
 import type { MongoDBClient } from "@/lib/mongodb";
 
 const since = "2026-06-10T11:00:00.000Z";
@@ -77,5 +77,45 @@ describe("buildMessageFilter", () => {
     expect(await buildMessageFilter(db, visible, chatIds, since)).toEqual({
       $and: [visible, changedSinceFilter(since, [])],
     });
+  });
+});
+
+describe("missingLastMessageIds", () => {
+  const a = new ObjectId();
+  const b = new ObjectId();
+
+  it("names the last messages the page does not hold, once each, as ObjectIds", () => {
+    const ids = missingLastMessageIds(
+      [{ lastMessageId: a.toString() }, { lastMessageId: a.toString() }, { lastMessageId: b.toString() }],
+      [{ _id: b }]
+    );
+    expect(ids).toEqual([a]);
+  });
+
+  it("skips chats with no messages and ids that cannot be real", () => {
+    expect(
+      missingLastMessageIds([{ lastMessageId: "" }, { lastMessageId: null }, {}, { lastMessageId: "nope" }], [])
+    ).toEqual([]);
+  });
+});
+
+describe("loadMissingLastMessages", () => {
+  it("does not touch the database when nothing is missing", async () => {
+    const chatMessages = jest.fn();
+    const id = new ObjectId();
+    const db = { chatMessages } as unknown as MongoDBClient;
+    expect(await loadMissingLastMessages(db, visible, [{ lastMessageId: id.toString() }], [{ _id: id }])).toEqual([]);
+    expect(chatMessages).not.toHaveBeenCalled();
+  });
+
+  it("loads them, and only the ones the caller may see", async () => {
+    const id = new ObjectId();
+    const row = { _id: id, text: "hi" };
+    const toArray = jest.fn(async () => [row]);
+    const find = jest.fn(() => ({ toArray }));
+    const db = { chatMessages: () => ({ find }) } as unknown as MongoDBClient;
+
+    expect(await loadMissingLastMessages(db, visible, [{ lastMessageId: id.toString() }], [])).toEqual([row]);
+    expect(find).toHaveBeenCalledWith({ $and: [visible, { _id: { $in: [id] } }] });
   });
 });

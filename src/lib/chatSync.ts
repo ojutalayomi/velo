@@ -55,6 +55,19 @@ export function deltaOverflowed(delta: AllChats): boolean {
 }
 
 /**
+ * True when some chat names a last message that isn't among `messages`. After a full load that is a
+ * message that no longer exists; after merging a delta into a cache it means the cache is missing
+ * history it should have, and the safe move is a full load.
+ */
+export function lastMessagesMissing(
+  chats: Array<{ lastMessageId?: string | null }> | undefined,
+  messages: Array<{ _id?: unknown }> | undefined
+): boolean {
+  const have = new Set((messages ?? []).map((m) => String(m._id)));
+  return (chats ?? []).some((c) => !!c.lastMessageId && !have.has(String(c.lastMessageId)));
+}
+
+/**
  * Apply a `since` response on top of the cached snapshot.
  * - Changed messages (including deletion placeholders) replace their cached copies.
  * - Messages of chats that vanished from the fresh chat list (chat deleted) are dropped.

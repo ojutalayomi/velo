@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import "./fontAwesomeLibrary";
 
+import { resetForSignIn } from "@/lib/signInReset";
 import { useAppDispatch } from "@/redux/hooks";
 import { setSuccess } from "@/redux/signupSlice";
 import { setUserData } from "@/redux/userSlice";
@@ -94,6 +95,7 @@ const Login: React.FC = () => {
     setError(null);
     try {
       const msg = await SignInComponent(values);
+      await resetForSignIn(); // before the chats load, so they are not built from the last session's leftovers
       dispatch(setUserData(msg));
       setLoginSuccess(true);
       dispatch(setSuccess(true));
@@ -193,7 +195,8 @@ const Login: React.FC = () => {
 
           <PasskeyButton
             username={formData.UsernameOrEmail || undefined}
-            onSuccess={(user) => {
+            onSuccess={async (user) => {
+              await resetForSignIn();
               dispatch(setUserData(user));
               dispatch(setSuccess(true));
               router.push(backTo || "/home");

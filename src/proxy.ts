@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { apiThrottleRules, isThrottledApiPath } from "@/lib/apiThrottle";
 import { clientAddress } from "@/lib/authThrottle";
 import { getRedis } from "@/lib/redis";
+import { clearedSessionCookieOptions } from "@/lib/sessionCookie";
 import { consumeRedisThrottles } from "@/lib/redisThrottle";
 import { isSessionActive } from "@/lib/sessions";
 
@@ -110,7 +111,7 @@ export default async function proxy(request: NextRequest) {
     // A cookie that is present but no longer good (expired, signed out elsewhere) would only be
     // sent again and again; drop it.
     if (request.cookies.has("velo_12")) {
-      redirect.cookies.set("velo_12", "", { httpOnly: true, secure: true, sameSite: "strict", maxAge: 0, path: "/" });
+      redirect.cookies.set("velo_12", "", clearedSessionCookieOptions());
     }
     return redirect;
   }

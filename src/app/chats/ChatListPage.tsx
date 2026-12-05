@@ -41,6 +41,7 @@ import { setUserBlocked } from "@/lib/userRelations";
 import { useOptionalCall } from "@/components/call/callContext";
 import { Statuser } from "@/components/VerificationComponent";
 import type { CallType } from "@/lib/call/callState";
+import { canSendMessage } from "@/lib/chatPermissions";
 import { ConvoType } from "@/lib/types/type";
 import { isSystemPreview } from "@/lib/chatPreview";
 import { formatChatTime } from "@/lib/chatTime";
@@ -80,8 +81,17 @@ const ChatProfileDialog: React.FC<{
   const { userdata } = useUser();
   const isGroup = chat.type === "Group";
   const isPersonal = chat.type === "Personal";
-  // Bots can't answer calls.
-  const callable = !isPersonal && !chat.isBot;
+  // Bots can't answer calls, and in a group where only admins may post, nobody else may call
+  // (the group's own header applies the same rule).
+  const callable =
+    !isPersonal &&
+    !chat.isBot &&
+    canSendMessage({
+      chatType: chat.type,
+      onlyAdminsCanSend: chat.onlyAdminsCanSend,
+      adminIds: chat.adminIds,
+      userId: String(userdata._id),
+    });
   const subtitle = isGroup
     ? `Group · ${chat.participants.length} ${chat.participants.length === 1 ? "member" : "members"}`
     : isPersonal

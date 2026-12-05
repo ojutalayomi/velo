@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { MongoClient, ServerApiVersion } from "mongodb";
 import { cookies } from "next/headers";
 import { MongoDBClient } from "@/lib/mongodb";
+import { clearedSessionCookieOptions, SESSION_COOKIE } from "@/lib/sessionCookie";
 import { forgetSession, rowOf } from "@/lib/sessions";
 
 export async function POST(request: NextRequest) {
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
     const db = await new MongoDBClient().init();
 
     const tokenCollection = db.tokens();
-    const token = cookieStore.get("velo_12")?.value;
+    const token = cookieStore.get(SESSION_COOKIE)?.value;
 
     if (!token) {
       return NextResponse.json({ error: "No token provided" }, { status: 400 });
@@ -25,13 +26,7 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({ message: "Logged out successfully" }, { status: 200 });
 
     // Clear the cookie
-    response.cookies.set("velo_12", "", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV !== "development",
-      sameSite: "strict",
-      maxAge: 0,
-      path: "/",
-    });
+    response.cookies.set(SESSION_COOKIE, "", clearedSessionCookieOptions());
 
     return response;
   } catch (error) {

@@ -9,10 +9,12 @@ import { useUser } from "@/app/providers/UserProvider";
 import CommentComposer from "@/components/CommentComposer";
 import PostAnalytics from "@/components/PostAnalytics";
 import PostCard from "@/components/PostCard";
+import ThreadItem from "@/components/ThreadItem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import type { PaginationMeta } from "@/lib/apiPagination";
 import { fetchCommentsPage, getPost } from "@/lib/getStatus";
+import { nextAncestorId } from "@/lib/threadChain";
 import { ClientPostSchema } from "@/lib/types/type";
 import { RootState } from "@/redux/store";
 import { Comments, Post } from "@/templates/PostProps";
@@ -50,46 +52,62 @@ const PostContent: React.FC = () => {
   const [commentsPagination, setCommentsPagination] = useState<PaginationMeta | null>(null);
   const [commentsLoadingMore, setCommentsLoadingMore] = useState(false);
 
-  // Pull-down-to-reveal parent post (only for comments)
+  // Pull-down-to-reveal the posts above this one (only for comments). Each pull loads one more
+  // parent, so the whole chain can be climbed; `ancestors` is ordered top of the thread first.
   const scrollRef = useRef<HTMLDivElement>(null);
   const mainPostRef = useRef<HTMLDivElement>(null);
   const touchStartY = useRef<number | null>(null);
   const wheelAcc = useRef(0);
-  const [parentPost, setParentPost] = useState<ClientPostSchema | null>(null);
+  const [ancestors, setAncestors] = useState<ClientPostSchema[]>([]);
   const [parentLoading, setParentLoading] = useState(false);
   const [parentError, setParentError] = useState<string | null>(null);
   const [pull, setPull] = useState(0);
   const PULL_THRESHOLD = 70;
-  const isComment = post?.Type === "comment" && !!post.ParentId;
+  // Bumped when another post is opened, so a parent still loading for the old one is dropped.
+  const chainRun = useRef(0);
+  // Height of the page before a parent was added above, to keep what the reader sees in place.
+  const heightBeforeInsert = useRef<number | null>(null);
+  const nextParentId = nextAncestorId(post, ancestors);
+  const canRevealParent = nextParentId !== null;
 
   const revealParent = useCallback(async () => {
-    if (!post?.ParentId || parentPost || parentLoading) return;
+    if (!nextParentId || parentLoading) return;
+    const run = chainRun.current;
     setParentLoading(true);
     setParentError(null);
     try {
-      const res = await getPost(post.ParentId);
-      setParentPost(res.post as ClientPostSchema);
+      const res = await getPost(nextParentId);
+      if (run !== chainRun.current) return;
+      heightBeforeInsert.current = scrollRef.current?.scrollHeight ?? null;
+      setAncestors((prev) => [res.post as ClientPostSchema, ...prev]);
     } catch (error) {
-      setParentError((error as Error).message);
+      if (run === chainRun.current) setParentError((error as Error).message);
     } finally {
-      setParentLoading(false);
+      if (run === chainRun.current) setParentLoading(false);
     }
-  }, [post?.ParentId, parentPost, parentLoading]);
+  }, [nextParentId, parentLoading]);
 
   // Reset when navigating to a different post
   useEffect(() => {
-    setParentPost(null);
+    chainRun.current += 1;
+    setAncestors([]);
+    setParentLoading(false);
     setParentError(null);
     setPull(0);
   }, [params?.id]);
 
-  // Keep the main post in view once the parent is inserted above it
+  // A parent was added above: grow the scroll position by what it added, so the reader stays on
+  // the post they were looking at (the first one lands with the opened post at the top).
   useLayoutEffect(() => {
-    if (parentPost) mainPostRef.current?.scrollIntoView({ block: "start" });
-  }, [parentPost]);
+    const el = scrollRef.current;
+    const before = heightBeforeInsert.current;
+    if (!el || before === null) return;
+    heightBeforeInsert.current = null;
+    el.scrollTop += el.scrollHeight - before;
+  }, [ancestors]);
 
   const onTouchStart = (e: React.TouchEvent) => {
-    if (!isComment || parentPost) return;
+    if (!canRevealParent) return;
     touchStartY.current = scrollRef.current?.scrollTop === 0 ? e.touches[0].clientY : null;
   };
   const onTouchMove = (e: React.TouchEvent) => {
@@ -104,7 +122,7 @@ const PostContent: React.FC = () => {
     setPull(0);
   };
   const onWheel = (e: React.WheelEvent) => {
-    if (!isComment || parentPost || scrollRef.current?.scrollTop !== 0) return;
+    if (!canRevealParent || scrollRef.current?.scrollTop !== 0) return;
     if (e.deltaY < 0) {
       wheelAcc.current += -e.deltaY;
       if (wheelAcc.current > 150) {
@@ -298,7 +316,7 @@ const PostContent: React.FC = () => {
           </div>
         </div>
         <div className="flex-1 dark:text-slate-200">
-          {isComment && !parentPost && (
+          {canRevealParent && (
             <div
               className="flex items-center justify-center overflow-hidden text-sm text-gray-500 transition-[height] dark:text-slate-400"
               style={{ height: parentLoading ? 40 : pull }}
@@ -314,12 +332,12 @@ const PostContent: React.FC = () => {
               ) : null}
             </div>
           )}
-          {parentPost && (
-            <div className="border-l-2 border-gray-300 dark:border-zinc-700">
-              <PostCard key={parentPost._id} postData={parentPost} />
-            </div>
-          )}
-          <div ref={mainPostRef}>
+          {ancestors.map((ancestor) => (
+            <ThreadItem key={ancestor._id} lineBelow>
+              <PostCard postData={ancestor} />
+            </ThreadItem>
+          ))}
+          <ThreadItem ref={mainPostRef} lineAbove={ancestors.length > 0} size="full">
           {loading.post ? (
             <div className="mt-4 flex w-full cursor-progress flex-col space-y-3 rounded-xl bg-white p-4 shadow-md dark:bg-zinc-900">
               <div className="flex items-center justify-start gap-2">
@@ -347,7 +365,7 @@ const PostContent: React.FC = () => {
               </div>
             )
           )}
-          </div>
+          </ThreadItem>
 
           <div>
             {!errorMessage.comment ? 

@@ -4,7 +4,7 @@ import { MongoDBClient, TokensSchema } from "@/lib/mongodb";
 /*
  * A session is a signed token in the `velo_12` cookie plus a row in `Tokens` made when it was
  * issued. The row holds only the SHA-256 of the token, so a copy of the database cannot be used to
- * sign in as anyone (the token is 256 bits of signature, so a plain hash is enough). The signature alone cannot be taken back (it stays valid for 15 days), so a token only
+ * sign in as anyone (the token is 256 bits of signature, so a plain hash is enough). The signature alone cannot be taken back (it stays valid for the whole session length, `SESSION_DAYS`), so a token only
  * works while its row exists: deleting the row ends the session. Sign-out, "remove this device",
  * a password reset and an admin suspension all work by deleting rows.
  *

@@ -7,6 +7,12 @@ import { UAParser } from "ua-parser-js";
 import { hashSecret } from "../accountTokens";
 import { hasBotHandle } from "../botAccount";
 import { MongoDBClient } from "../mongodb";
+import {
+  SESSION_COOKIE,
+  SESSION_JWT_EXPIRY,
+  SESSION_MS,
+  sessionCookieOptions,
+} from "../sessionCookie";
 import { AccountSuspendedError, isUserSuspended } from "../suspension";
 import { ChatParticipant, ChatType, NewChatSettings } from "../types/type";
 import { PasskeyChallenge, PasskeyCredential } from "../types/passkey";
@@ -322,7 +328,7 @@ export class SocialMediaUser implements UserSchema {
     const secret = new TextEncoder().encode(process.env.JWT_SECRET);
     const token = await new SignJWT({ _id: this._id.toString() })
       .setProtectedHeader({ alg: "HS256" })
-      .setExpirationTime("15d")
+      .setExpirationTime(SESSION_JWT_EXPIRY)
       .sign(secret);
 
     // Extract device information
@@ -337,24 +343,18 @@ export class SocialMediaUser implements UserSchema {
       tokenHash: hashSecret(token),
       deviceInfo,
       createdAt: new Date().toISOString(),
-      expiresAt: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString(),
+      expiresAt: new Date(Date.now() + SESSION_MS).toISOString(),
     });
 
-    const cookieOptions = {
-      httpOnly: true,
-      secure: true,
-      sameSite: (process.env.NODE_ENV !== "development" ? "strict" : "none") as "strict" | "none",
-      maxAge: 3600 * 24 * 15,
-      path: "/",
-    };
+    const cookieOptions = sessionCookieOptions();
 
     if (api === "page") {
-      res?.setHeader("Set-Cookie", serialize("velo_12", token, cookieOptions));
+      res?.setHeader("Set-Cookie", serialize(SESSION_COOKIE, token, cookieOptions));
       return;
     }
 
     if (setCookie) {
-      setCookie("velo_12", token, cookieOptions);
+      setCookie(SESSION_COOKIE, token, cookieOptions);
     }
   }
 }

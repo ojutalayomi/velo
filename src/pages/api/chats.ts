@@ -23,7 +23,7 @@ import {
   NewChatSettings,
 } from "@/lib/types/type";
 import { parseSince } from "@/lib/chatSync";
-import { buildMessageFilter } from "@/lib/chatSyncServer";
+import { buildMessageFilter, loadMissingLastMessages } from "@/lib/chatSyncServer";
 import { dmKeyFor } from "@/lib/dmKey";
 import { forViewer } from "@/lib/participantView";
 import { isAllowedProfilePicture } from "@/lib/signupRules";
@@ -213,7 +213,13 @@ export const chatRepository = {
         .toArray();
 
       const hasMoreMessages = messageDocs.length > msgPaging.limit;
-      const messages = await withSenders(db, messageDocs.slice(0, msgPaging.limit));
+      const page = messageDocs.slice(0, msgPaging.limit);
+      // A full load carries the newest messages overall, which can leave out the last message of a
+      // quiet chat. Add those so every chat on the list has something to preview. (A `since` load
+      // is a delta on top of what the client holds, and later pages are older history.)
+      const lastMessages =
+        !since && msgPaging.skip === 0 ? await loadMissingLastMessages(db, visibleToUser, chats, page) : [];
+      const messages = await withSenders(db, [...page, ...lastMessages]);
 
       const messageIds = messages.map((message) => message._id?.toString());
       const [readReceipts, reactions, attachments] = await Promise.all([

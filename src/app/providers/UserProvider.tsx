@@ -51,6 +51,8 @@ const UserContext = createContext<UseUserReturn | undefined>(undefined);
 
 async function requestUser(): Promise<FetchOutcome> {
   const response = await fetch("/api/getuser");
+  // A limit hit in the proxy answers with its own wording and may not be JSON at all.
+  if (response.status === 429) return { kind: "rate_limited" };
   const body = await response.json();
 
   if (response.ok) return { kind: "ok", data: body };

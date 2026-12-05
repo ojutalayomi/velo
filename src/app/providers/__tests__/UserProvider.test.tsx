@@ -5,6 +5,7 @@ import { Provider } from "react-redux";
 
 import UserProvider, { useUser } from "@/app/providers/UserProvider";
 import { announceSuspended } from "@/lib/suspendedEvent";
+import { toast } from "@/lib/toast";
 import { writeCachedUser } from "@/lib/userCache";
 import signupReducer from "@/redux/signupSlice";
 import userReducer from "@/redux/userSlice";
@@ -92,6 +93,22 @@ describe("UserProvider offline", () => {
 
     await waitFor(() => expect(screen.getByTestId("user")).toHaveTextContent("server-user"));
     expect(fetchMock).toHaveBeenCalledWith("/api/getuser");
+  });
+
+  it("treats a 429 from the proxy as a rate limit whatever its wording, instead of retrying into it", async () => {
+    // The proxy's own answer: its own message, not the route's.
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: async () => ({ message: "Too many requests. Please slow down." }),
+    });
+    savedUser("old-session-user", 24 * 60 * 60 * 1000); // must not be signed back in as this one
+
+    mount();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("User Data Is Loading", expect.anything()));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("user")).toHaveTextContent("none");
   });
 
   it("swaps the saved user for the real one when the connection returns", async () => {

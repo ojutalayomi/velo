@@ -132,6 +132,42 @@ describe("GET /api/chats (full load)", () => {
   });
 });
 
+describe("GET /api/chats: the last message of every chat", () => {
+  const quietId = new ObjectId();
+  const quiet = message({ _id: quietId, timestamp: "2026-01-01T10:00:00.000Z" });
+
+  /** The first query is the newest-messages page (empty here); the second looks the last message up. */
+  const withQuietChat = () => {
+    mockDb.chats.mockReturnValue({
+      find: jest.fn(() => cursor([{ ...groupChat, lastMessageId: quietId.toString() }])),
+    });
+    messagesFind.mockImplementation((filter: Record<string, unknown>) =>
+      cursor(JSON.stringify(filter).includes('"$in":["' + quietId.toString()) ? [quiet] : [])
+    );
+  };
+
+  it("adds a quiet chat's last message to a full load, so the list has something to preview", async () => {
+    withQuietChat();
+
+    const res = await get();
+
+    const body = res.json.mock.calls[0][0];
+    expect(body.messages.map((m: { _id: string }) => m._id)).toEqual([quietId.toString()]);
+    expect(messagesFind).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not repeat it in a delta, nor in a later page of older history", async () => {
+    withQuietChat();
+
+    await get({ since: "2026-06-10T11:00:00.000Z" });
+    expect(messagesFind).toHaveBeenCalledTimes(1);
+
+    messagesFind.mockClear();
+    await get({ messageSkip: "400" });
+    expect(messagesFind).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("GET /api/chats?since=", () => {
   const since = "2026-06-10T11:00:00.000Z";
 

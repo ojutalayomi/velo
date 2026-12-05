@@ -1,6 +1,7 @@
 import {
   changedSinceFilter,
   deltaOverflowed,
+  lastMessagesMissing,
   MAX_CACHE_AGE_MS,
   mergeDelta,
   parseSince,
@@ -161,5 +162,22 @@ describe("mergeDelta", () => {
     expect(merged.chatSettings).toHaveProperty("c3");
     expect(merged.serverTime).toBe("2026-06-10T12:00:00.000Z");
     expect(merged.pagination?.messages.hasMore).toBe(true);
+  });
+});
+
+describe("lastMessagesMissing", () => {
+  it("is false when every chat's last message is held", () => {
+    expect(
+      lastMessagesMissing([{ lastMessageId: "m1" }, { lastMessageId: "m2" }], [msg("m1", "c1"), msg("m2", "c2")])
+    ).toBe(false);
+  });
+
+  it("is true when a chat points at a message the list does not hold", () => {
+    expect(lastMessagesMissing([{ lastMessageId: "m1" }, { lastMessageId: "m9" }], [msg("m1", "c1")])).toBe(true);
+  });
+
+  it("ignores chats with no messages yet", () => {
+    expect(lastMessagesMissing([{ lastMessageId: "" }, { lastMessageId: null }, {}], [])).toBe(false);
+    expect(lastMessagesMissing(undefined, undefined)).toBe(false);
   });
 });

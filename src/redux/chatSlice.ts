@@ -5,7 +5,7 @@ import { Chat } from "@/lib/class/Chat";
 import ChatRepository from "@/lib/class/ChatRepository";
 import ChatSystem from "@/lib/class/chatSystem";
 import { type ChatSnapshot, loadChatSnapshot, saveChatMeta } from "@/lib/chatCache";
-import { deltaOverflowed, mergeDelta, sinceForCache } from "@/lib/chatSync";
+import { deltaOverflowed, lastMessagesMissing, mergeDelta, sinceForCache } from "@/lib/chatSync";
 import { networkMonitor } from "@/lib/network";
 import {
   AllChats,
@@ -365,7 +365,12 @@ async function loadFreshChats(cached: ChatSnapshot | null): Promise<AllChats> {
   if (cached && since) {
     try {
       const delta = await chatSystem.getChatsSince(since);
-      if (!deltaOverflowed(delta)) return mergeDelta(cached, delta);
+      if (!deltaOverflowed(delta)) {
+        const merged = mergeDelta(cached, delta);
+        // A cache that lacks a chat's last message is incomplete (an older version of the app, a
+        // write that never finished): trust the server's full answer instead of patching it.
+        if (!lastMessagesMissing(merged.chats, merged.messages)) return merged;
+      }
     } catch {
       // fall through to the full load
     }

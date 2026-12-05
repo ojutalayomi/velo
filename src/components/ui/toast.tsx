@@ -22,7 +22,9 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        "pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-hidden sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
+        // Above every sheet, dialog, drawer and overlay (z-50 to z-100, banners at z-999): a toast
+        // reports what just happened in them, so it can't sit underneath.
+        "pointer-events-none fixed inset-x-4 bottom-4 z-1000 mx-auto w-auto max-w-sm outline-hidden sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
         className
       )}
       {...props}

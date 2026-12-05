@@ -15,7 +15,6 @@ import {
   MessageCircleX,
   Minus,
   Repeat2,
-  Save,
   Share,
   ShieldX,
   UserRoundMinus,
@@ -33,15 +32,9 @@ import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import { renderTextWithLinks } from "@/components/RenderTextWithLinks";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import {
@@ -989,43 +982,35 @@ function Options({
   return (
     <>
       <Drawer open={isDrawerOpen} onOpenChange={handleDrawerChange}>
-        <DrawerTrigger asChild>
+        <DrawerTrigger render={
           <button
             type="button"
             aria-label="Post options"
             className="-m-2 rounded-full p-2 text-muted-foreground transition-colors duration-150 ease-out-expo hover:bg-accent tablets:hidden"
-          >
+          />
+          }>
             <Ellipsis className="size-[18px]" />
-          </button>
         </DrawerTrigger>
         <DrawerContent className="bg-gray-50 tablets:hidden dark:bg-zinc-900 dark:text-slate-200">
-          <DrawerHeader className="text-left">
-            <DrawerTitle className="text-base font-semibold">Options</DrawerTitle>
-            <DrawerDescription className="mt-1 flex flex-col gap-0.5">
-              {options.map(({ icon, text, onClick, destructive }, index) => (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => {
-                    onClick();
-                    setIsDrawerOpen(false);
-                  }}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] transition-colors duration-150 active:bg-muted",
-                    destructive ? "text-destructive" : "text-foreground"
-                  )}
-                >
-                  {icon}
-                  <span className="truncate">{text}</span>
-                </button>
-              ))}
-            </DrawerDescription>
-          </DrawerHeader>
-          <DrawerFooter className="pt-2">
-            <DrawerClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DrawerClose>
-          </DrawerFooter>
+          <div className="mt-1 flex flex-col gap-0.5">
+            {options.map(({ icon, text, onClick, destructive }, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => {
+                  onClick();
+                  setIsDrawerOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] transition-colors duration-150 active:bg-muted",
+                  destructive ? "text-destructive" : "text-foreground"
+                )}
+              >
+                {icon}
+                <span className="truncate">{text}</span>
+              </button>
+            ))}
+          </div>
         </DrawerContent>
       </Drawer>
 

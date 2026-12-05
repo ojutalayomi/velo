@@ -19,7 +19,7 @@ interface EmojiPickerProps {
 }
 
 export const EmojiPicker = React.forwardRef<
-  React.ComponentRef<typeof PopoverTrigger>,
+  HTMLButtonElement,
   EmojiPickerProps
 >(({ onChange, children, triggerClassName, asChild, noPopover }, ref) => {
   const { theme } = useTheme();
@@ -27,6 +27,9 @@ export const EmojiPicker = React.forwardRef<
 
   // An element, not an inner component: a component declared during render gets a new
   // identity on every parent re-render, which remounts the picker (the flicker on select).
+  // Base UI has no `asChild`: the drawer trigger takes a single element child through `render` instead.
+  const childAsTrigger = asChild && React.isValidElement<Record<string, unknown>>(children) ? children : undefined;
+
   const picker = (
     <Picker
       onEmojiClick={(emojiObject) => onChange(emojiObject.emoji)}
@@ -48,11 +51,15 @@ export const EmojiPicker = React.forwardRef<
       ) : isMobile ? (
         <Drawer>
           <DrawerTrigger
-            asChild={asChild}
+            render={childAsTrigger}
+            // A plain tag other than <button> (a <span>, say) is not a native button.
+            nativeButton={
+              childAsTrigger && typeof childAsTrigger.type === "string" ? childAsTrigger.type === "button" : undefined
+            }
             className={cn("cursor-pointer", triggerClassName)}
             ref={ref}
           >
-            {children || <SmilePlus className="h-4 w-4" />}
+            {childAsTrigger ? undefined : children || <SmilePlus className="h-4 w-4" />}
           </DrawerTrigger>
           <DrawerContent>
             {picker}

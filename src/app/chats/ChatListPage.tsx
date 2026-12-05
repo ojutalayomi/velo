@@ -427,9 +427,8 @@ const Card: React.FC<Props> = ({ chat }) => {
                 if (open) void refreshBlocked();
               }}
             >
-              <DrawerTrigger asChild>
-                <span className="hidden"> {/* No visible trigger, open via long-press */}</span>
-              </DrawerTrigger>
+              {/* No visible trigger, open via long-press */}
+              <DrawerTrigger render={<span className="hidden" />} nativeButton={false} />
               <DrawerContent aria-describedby="Options" aria-labelledby="Options">
                 <DrawerHeader className="hidden text-left">
                   <DrawerTitle className="text-left">Options</DrawerTitle>

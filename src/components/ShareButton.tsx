@@ -201,9 +201,7 @@ export default function ShareButton({
             </DrawerDescription>
           </DrawerHeader>
           <DrawerFooter className="pt-2">
-            <DrawerClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DrawerClose>
+            <DrawerClose render={<Button variant="outline" />}>Cancel</DrawerClose>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>

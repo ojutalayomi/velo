@@ -823,10 +823,10 @@ const OptionsComponent = ({
     <>
       {/* Mobile Drawer */}
       <Drawer open={open} onOpenChange={handleDrawerChange}>
-        <DrawerTrigger asChild>
-          <button type="button" className="hidden" aria-label="Open message options">
-            <Ellipsis size={20} className="cursor-pointer dark:text-gray-400" />
-          </button>
+        <DrawerTrigger
+          render={<button type="button" className="hidden" aria-label="Open message options" />}
+        >
+          <Ellipsis size={20} className="cursor-pointer dark:text-gray-400" />
         </DrawerTrigger>
         <DrawerContent className="tablets:hidden">
           <DrawerHeader>
@@ -850,9 +850,7 @@ const OptionsComponent = ({
             ))}
           </div>
           <DrawerFooter>
-            <DrawerClose asChild>
-              <Button variant="outline">Cancel</Button>
-            </DrawerClose>
+            <DrawerClose render={<Button variant="outline" />}>Cancel</DrawerClose>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>

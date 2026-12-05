@@ -642,7 +642,7 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+        <DrawerTrigger render={trigger} />
         <DrawerContent>
           <DrawerHeader>
             <DrawerTitle>Attach</DrawerTitle>

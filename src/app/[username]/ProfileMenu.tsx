@@ -162,10 +162,12 @@ export default function ProfileMenu({
             if (open) refreshBlockState();
           }}
         >
-          <DrawerTrigger asChild>
-            <button className="overflow-hidden rounded-full border-2 border-zinc-200 bg-white p-1 dark:border-zinc-900 dark:bg-black">
-              <Ellipsis className="size-6" />
-            </button>
+          <DrawerTrigger
+            render={
+              <button className="overflow-hidden rounded-full border-2 border-zinc-200 bg-white p-1 dark:border-zinc-900 dark:bg-black" />
+            }
+          >
+            <Ellipsis className="size-6" />
           </DrawerTrigger>
           <DrawerContent aria-describedby="Options" aria-labelledby="Options">
             <DrawerHeader className="hidden text-left">

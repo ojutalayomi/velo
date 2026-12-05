@@ -2,6 +2,7 @@
 
 export type InternalTarget =
   | { kind: "post"; username: string; id: string }
+  | { kind: "reel"; id: string }
   | { kind: "profile"; username: string }
   | { kind: "invite"; token: string }
   | { kind: "group"; id: string }
@@ -43,7 +44,9 @@ export function parseInternalLink(url: string, origins: string[]): InternalLink 
   const [first, second, third] = parts;
 
   let target: InternalTarget = { kind: "page" };
+  const reelId = parsed.searchParams.get("start");
   if (first === "invite" && second && parts.length === 2) target = { kind: "invite", token: second };
+  else if (first === "explore" && second === "reel" && parts.length === 2 && reelId) target = { kind: "reel", id: reelId };
   else if (first === "chats" && second === "group" && third && parts.length === 3) target = { kind: "group", id: third };
   else if (first === "chats" && second && second !== "group" && second !== "new" && parts.length === 2) {
     target = { kind: "chat", id: second };

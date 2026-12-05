@@ -2,6 +2,7 @@
 import handle from "@/pages/api/comments/[postId]";
 
 let findFilter: Record<string, unknown> | undefined;
+let sortUsed: Record<string, number> | undefined;
 let readable: boolean;
 let hidden: boolean;
 let userLookups: unknown[] = [];
@@ -35,7 +36,12 @@ jest.mock("@/lib/mongodb", () => ({
         postsComments: () => ({
           find: (filter: Record<string, unknown>) => {
             findFilter = filter;
-            return { sort: () => ({ skip: () => ({ limit: () => ({ toArray: async () => [{ PostID: "c1", UserId: "u2" }] }) }) }) };
+            return {
+              sort: (by: Record<string, number>) => {
+                sortUsed = by;
+                return { skip: () => ({ limit: () => ({ toArray: async () => [{ PostID: "c1", UserId: "u2" }] }) }) };
+              },
+            };
           },
         }),
       };
@@ -43,9 +49,9 @@ jest.mock("@/lib/mongodb", () => ({
   },
 }));
 
-function call(cookies: Record<string, string> = {}) {
+function call(cookies: Record<string, string> = {}, extraQuery: Record<string, string> = {}) {
   const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() };
-  return handle({ method: "POST", query: { postId: "p1" }, cookies } as never, res as never).then(() => ({
+  return handle({ method: "POST", query: { postId: "p1", ...extraQuery }, cookies } as never, res as never).then(() => ({
     status: res.status.mock.calls[0]?.[0],
     body: res.json.mock.calls[0]?.[0],
   }));
@@ -53,6 +59,7 @@ function call(cookies: Record<string, string> = {}) {
 
 beforeEach(() => {
   findFilter = undefined;
+  sortUsed = undefined;
   postLookups = 0;
   userLookups = [];
   readable = true;
@@ -100,4 +107,21 @@ it("reads the post once, however many questions are asked of it", async () => {
 it("loads only the viewer's id, not the whole account", async () => {
   await call({ velo_12: "tok" });
   expect(userLookups[0]).toEqual([expect.anything(), { projection: { _id: 1 } }]);
+});
+
+describe("comment order", () => {
+  it("lists the newest first unless asked otherwise", async () => {
+    await call();
+    expect(sortUsed).toEqual({ TimeOfPost: -1 });
+  });
+
+  it("reads a conversation from its start with order=asc (replies)", async () => {
+    await call({}, { order: "asc" });
+    expect(sortUsed).toEqual({ TimeOfPost: 1 });
+  });
+
+  it("treats any other value as the default", async () => {
+    await call({}, { order: "sideways" });
+    expect(sortUsed).toEqual({ TimeOfPost: -1 });
+  });
 });

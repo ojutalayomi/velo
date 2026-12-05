@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ExternalLink, FileText, Link2, MessageSquareText, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Clapperboard, ExternalLink, FileText, Link2, MessageSquareText, Play, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
@@ -8,6 +8,7 @@ import { useSelector } from "react-redux";
 import { LinkPreview } from "@/components/LinkPreview";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { InternalLink, InternalTarget, parseInternalLink } from "@/lib/internalLink";
+import { isImageUrl } from "@/lib/mediaType";
 import { cn } from "@/lib/utils";
 import { RootState } from "@/redux/store";
 
@@ -15,6 +16,8 @@ interface Preview {
   title: string;
   subtitle?: string;
   image?: string;
+  /** `image` is a video: the card shows its first frame. */
+  video?: boolean;
   action: string;
   Icon: typeof Link2;
 }
@@ -41,6 +44,21 @@ async function loadPreview(target: InternalTarget): Promise<Preview | null> {
         image: open ? post.Image?.[0] : undefined,
         action: "View post",
         Icon: FileText,
+      };
+    }
+    case "reel": {
+      const { post } = await getJson(`/api/post/${encodeURIComponent(target.id)}`);
+      if (!post) return null;
+      // Only a public reel's words and picture are shown in the card.
+      const open = post.Visibility === undefined || post.Visibility === "everyone";
+      const media: string | undefined = open ? post.Image?.[0] : undefined;
+      return {
+        title: post.NameOfPoster ? `${post.NameOfPoster} (@${post.Username ?? ""})` : "Reel",
+        subtitle: open ? String(post.Caption ?? "").slice(0, 140) || "Reel" : "Reel",
+        image: media,
+        video: Boolean(media) && !isImageUrl(media as string),
+        action: "Watch reel",
+        Icon: Clapperboard,
       };
     }
     case "profile": {
@@ -116,8 +134,12 @@ function useLocalPreview(target: InternalTarget): Preview | null {
 function InternalCard({ link, own }: { link: InternalLink; own: boolean }) {
   const remote = useInternalPreview(link.target, link.path);
   const local = useLocalPreview(link.target);
-  const preview: Preview = remote ??
-    local ?? { title: "Velo", subtitle: link.path, action: "Open", Icon: Link2 };
+  // A reel that can't be read (deleted, or no longer public) still opens; the reels page explains.
+  const fallback: Preview =
+    link.target.kind === "reel"
+      ? { title: "Reel", subtitle: "Open in Velo", action: "Watch reel", Icon: Clapperboard }
+      : { title: "Velo", subtitle: link.path, action: "Open", Icon: Link2 };
+  const preview: Preview = remote ?? local ?? fallback;
   const { Icon } = preview;
 
   // Opened with the router (no reload), so a call or draft in progress keeps going.
@@ -133,8 +155,31 @@ function InternalCard({ link, own }: { link: InternalLink; own: boolean }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={preview.image} alt="" className="max-h-44 w-full object-cover" />
       )}
+      {preview.image && link.target.kind === "reel" && (
+        <div className="relative h-44 w-full bg-black">
+          {preview.video ? (
+            // The first frame stands in for a poster: nothing plays until the reel is opened.
+            <video
+              src={`${preview.image}#t=0.1`}
+              muted
+              playsInline
+              preload="metadata"
+              aria-hidden
+              className="size-full object-cover"
+            />
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={preview.image} alt="" className="size-full object-cover" />
+          )}
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm">
+              <Play className="size-5 fill-current" />
+            </span>
+          </span>
+        </div>
+      )}
       <div className="flex items-center gap-3 p-3">
-        {link.target.kind !== "post" ? (
+        {link.target.kind !== "post" && link.target.kind !== "reel" ? (
           <Avatar className="size-11 shrink-0">
             <AvatarImage src={preview.image} alt={preview.title} className="object-cover" />
             <AvatarFallback className="bg-brand/15 text-brand">

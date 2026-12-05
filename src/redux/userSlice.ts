@@ -29,6 +29,7 @@ const userSlice = createSlice({
       showLastSeen: true,
       showReadReceipts: true,
       showTypingStatus: true,
+      allowStatusSharing: true,
     },
   },
   reducers: {

@@ -580,6 +580,11 @@ export interface PostSchema {
   Type: "post" | "comment" | "repost" | "quote";
   ParentId: string;
   OriginalPostId?: string;
+  /**
+   * `false` when the author has switched off adding their posts to other people's status. Added when
+   * a post is sent out (never stored); absent means allowed. See `lib/postSharing.ts`.
+   */
+  AllowStatusShare?: boolean;
   Poll?: PollData;
   Location?: PostLocation;
   /** Set while the post waits for its publish time (author's list only). */
@@ -655,6 +660,8 @@ export interface UserSettings {
   showLastSeen: boolean;
   showReadReceipts: boolean;
   showTypingStatus: boolean;
+  /** Other people may add this user's messages and reels to their status. Defaults to true. */
+  allowStatusSharing?: boolean;
 }
 
 export interface BlockedUserSchema {

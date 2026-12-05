@@ -1,14 +1,14 @@
 "use client";
 import { ArrowLeft, Bookmark, Heart, MessageCircle, Share2, Volume2, VolumeX } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import React, { Dispatch, SetStateAction, useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import { getExplorePostsCache, setExplorePostsCache } from "@/lib/explorePostsCache";
 import { submitFollowUpdate } from "@/lib/followApi";
-import { fetchExplorePosts } from "@/lib/getStatus";
+import { fetchExplorePosts, getPost } from "@/lib/getStatus";
 import {
   sharePostLink,
   togglePostBookmark,
@@ -18,7 +18,6 @@ import type { ClientPostSchema } from "@/lib/types/type";
 import { useAppDispatch } from "@/redux/hooks";
 import { updatePost } from "@/redux/postsSlice";
 
-import CommentComposer from "./CommentComposer";
 import CommentsDrawer from "./CommentsDrawer";
 import PostAnalytics from "./PostAnalytics";
 import { renderTextWithLinks } from "./RenderTextWithLinks";
@@ -72,7 +71,6 @@ function ReelSlide({
   isActive,
   muted,
   onToggleMute,
-  onShowCaption,
   currentUserId,
   onToggleLike,
   onToggleBookmark,
@@ -85,12 +83,12 @@ function ReelSlide({
   isActive: boolean;
   muted: boolean;
   onToggleMute: () => void;
-  onShowCaption: Dispatch<SetStateAction<boolean>>;
   currentUserId?: string;
   onToggleLike: (post: ClientPostSchema) => void;
   onToggleBookmark: (post: ClientPostSchema) => void;
   onToggleFollow: (post: ClientPostSchema) => void;
-  onOpenComments: (post: ClientPostSchema) => void;
+  /** `caption`: opened by tapping the caption, so the drawer shows all of it. */
+  onOpenComments: (post: ClientPostSchema, options?: { caption?: boolean }) => void;
   onShareCommitted: (postId: string, updates: Partial<ClientPostSchema>) => void;
   hasAccount: boolean;
 }) {
@@ -294,10 +292,7 @@ function ReelSlide({
         {post.Caption ? (
           <p 
           className="line-clamp-3 cursor-pointer text-sm leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" 
-          onClick={() => {
-            onShowCaption(true);
-            onOpenComments(post)
-          }}
+          onClick={() => onOpenComments(post, { caption: true })}
           >
             {renderTextWithLinks(post.Caption)}
           </p>
@@ -318,7 +313,7 @@ function ReelSlide({
           onClick={() => onOpenComments(post)}
         />
         {hasAccount ? (
-          <ShareButton post={post} onShareCommitted={onShareCommitted}>
+          <ShareButton post={post} onShareCommitted={onShareCommitted} reel>
             <div className="flex cursor-pointer flex-col items-center gap-1 text-white">
               <span className="drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
                 <Share2 size={28} strokeWidth={1.8} className={post.Shared ? "text-brand" : ""} />
@@ -368,8 +363,9 @@ export default function ExploreReel() {
   const start = searchParams?.get("start") ?? null;
 
   const [posts, setPosts] = useState<ClientPostSchema[]>([]);
-  const [showCaption, setShowCaption] = useState(false);
-  const [commentPost, setCommentPost] = useState<ClientPostSchema | null>(null);
+  // The reel whose comments are open. It stays set while the drawer slides away; `commentsOpen` says if it shows.
+  const [commentTarget, setCommentTarget] = useState<{ id: string; expandCaption: boolean } | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -406,13 +402,10 @@ export default function ExploreReel() {
     []
   );
 
-  const onOpenComments = useCallback(
-    (post: ClientPostSchema) => {
-      setShowCaption(false);
-      setCommentPost(post);
-    },
-    []
-  );
+  const onOpenComments = useCallback((post: ClientPostSchema, options?: { caption?: boolean }) => {
+    setCommentTarget({ id: post.PostID, expandCaption: Boolean(options?.caption) });
+    setCommentsOpen(true);
+  }, []);
 
   const requireAuth = useCallback(() => {
     if (!userdata._id) {
@@ -523,6 +516,31 @@ export default function ExploreReel() {
     };
   }, []);
 
+  // A reel opened from a link (one sent in a chat) may not be among the first ones the explore feed
+  // returns. Fetch it and put it first, so the link always lands on the reel it was made for.
+  const startLookedUp = useRef<string | null>(null);
+  const revealStart = useRef(false);
+  useEffect(() => {
+    if (!start || loading || startLookedUp.current === start) return;
+    if (posts.some((p) => (p.PostID ?? p._id) === start)) return;
+    startLookedUp.current = start;
+    getPost(start)
+      .then(({ post }) => {
+        if (!post?.Image?.length) throw new Error("There is nothing to watch in this post");
+        revealStart.current = true;
+        setPosts((prev) => (prev.some((p) => p.PostID === post.PostID) ? prev : [post, ...prev]));
+      })
+      .catch(() => toast.error("This reel isn't available"));
+  }, [start, loading, posts]);
+
+  // Adding a slide above the one in view doesn't move the view: the scroller snaps back to the slide
+  // it was on, so the reel that was asked for would sit just out of sight. Bring it into view.
+  useEffect(() => {
+    if (!revealStart.current || (posts[0]?.PostID ?? posts[0]?._id) !== start) return;
+    revealStart.current = false;
+    containerRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [posts, start]);
+
   // scroll to start post once data is ready
   useEffect(() => {
     if (!start || scrolledToStart || posts.length === 0 || !containerRef.current) return;
@@ -584,6 +602,9 @@ export default function ExploreReel() {
     }
   }, [activeIndex, posts.length, loadMore]);
 
+  // The drawer reads the reel from the list, so a follow or a new count shows up in it at once.
+  const commentPost = commentTarget ? (posts.find((p) => p.PostID === commentTarget.id) ?? null) : null;
+
   // ── render ──────────────────────────────────────────────────────────────────
   if (loading) {
     return (
@@ -625,7 +646,6 @@ export default function ExploreReel() {
               onToggleMute={() => setMuted((m) => !m)}
               currentUserId={userdata._id}
               onToggleLike={onToggleLike}
-              onShowCaption={setShowCaption}
               onToggleBookmark={onToggleBookmark}
               onToggleFollow={onToggleFollow}
               onOpenComments={onOpenComments}
@@ -641,18 +661,13 @@ export default function ExploreReel() {
           </div>
         )}
       </div>
-      <CommentsDrawer 
+      <CommentsDrawer
         post={commentPost}
-        showCaption={showCaption} 
-        onClose={() => setCommentPost(null)}
-        onToggleFollow={() => onToggleFollow(posts.find(p => p.PostID === commentPost?.ParentId)!)}
-        footer={
-          <CommentComposer
-            variant="bar"
-            parent={commentPost}
-            className="border-t border-gray-200 px-3 py-2 dark:border-zinc-800"
-          />
-        }
+        open={commentsOpen && commentPost !== null}
+        expandCaption={commentTarget?.expandCaption ?? false}
+        onClose={() => setCommentsOpen(false)}
+        onToggleFollow={() => commentPost && void onToggleFollow(commentPost)}
+        onRequireSignIn={() => router.push("/accounts/login")}
       />
     </>
   );

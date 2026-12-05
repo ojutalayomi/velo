@@ -6,6 +6,7 @@ import { ObjectId } from "mongodb";
 import { POST } from "@/app/api/statuses/forward/route";
 import { createStatusForUser } from "@/lib/statusCreate";
 import { getAuthenticatedUserId } from "@/lib/statusServer";
+import { allowsStatusSharing } from "@/lib/userPrivacy";
 
 const send = jest.fn();
 jest.mock("@aws-sdk/client-s3", () => ({
@@ -21,6 +22,7 @@ jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: jest.fn().mockImplementation(() => ({ init: jest.fn().mockResolvedValue(mockDb) })),
 }));
 jest.mock("@/lib/statusCreate", () => ({ createStatusForUser: jest.fn() }));
+jest.mock("@/lib/userPrivacy", () => ({ allowsStatusSharing: jest.fn() }));
 jest.mock("@/lib/statusServer", () => ({
   ...jest.requireActual("@/lib/statusServer"),
   getAuthenticatedUserId: jest.fn(),
@@ -35,6 +37,7 @@ beforeEach(() => {
   (getAuthenticatedUserId as jest.Mock).mockResolvedValue(userId);
   (createStatusForUser as jest.Mock).mockResolvedValue({ group: { statuses: [] } });
   participants.findOne.mockResolvedValue({ _id: 1 });
+  (allowsStatusSharing as jest.Mock).mockResolvedValue(true);
 });
 
 describe("POST /api/statuses/forward", () => {
@@ -58,9 +61,38 @@ describe("POST /api/statuses/forward", () => {
     expect(createStatusForUser).toHaveBeenCalledWith(
       userId,
       expect.objectContaining({ mediaType: "text", text: "hello", background: "brand" }),
-      mockDb
+      mockDb,
+      // Marked by the server, so viewers see a "Forwarded" tag.
+      { forwarded: true }
     );
     expect(send).not.toHaveBeenCalled();
+  });
+
+  describe("the sender's choice", () => {
+    const fromAda = { _id: new ObjectId(messageId), chatId: "c", messageType: "Text", content: "hello", attachments: [], sender: { id: "ada" } };
+
+    it("refuses a message whose sender turned sharing to status off", async () => {
+      messages.findOne.mockResolvedValue(fromAda);
+      (allowsStatusSharing as jest.Mock).mockResolvedValue(false);
+      const res = await POST(req({ messageId }));
+      expect(res.status).toBe(403);
+      expect((await res.json()).message).toMatch(/turned off sharing/);
+      expect(allowsStatusSharing).toHaveBeenCalledWith("ada", mockDb);
+      expect(createStatusForUser).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("allows it while the sender hasn't turned it off", async () => {
+      messages.findOne.mockResolvedValue(fromAda);
+      expect((await POST(req({ messageId }))).status).toBe(201);
+    });
+
+    it("never stops you sharing your own message, and doesn't even look the setting up", async () => {
+      messages.findOne.mockResolvedValue({ ...fromAda, sender: { id: userId } });
+      (allowsStatusSharing as jest.Mock).mockResolvedValue(false);
+      expect((await POST(req({ messageId }))).status).toBe(201);
+      expect(allowsStatusSharing).not.toHaveBeenCalled();
+    });
   });
 
   it("refuses types that can't be shared", async () => {

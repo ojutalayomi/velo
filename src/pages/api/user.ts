@@ -104,7 +104,7 @@ const sendSignInEmail = async (
 ) => {
   // send mail with defined transport object
   const info = await transporter.sendMail({
-    from: '"Noow App" noreply@ayocodex.site', // sender address
+    from: '"Velo App" noreply@ayocodex.site', // sender address
     to: email, // list of receivers
     subject: "Sign-in Successful", // Subject line
     html: generateEmailHtml({

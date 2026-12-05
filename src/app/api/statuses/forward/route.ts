@@ -1,23 +1,15 @@
-import { CopyObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { ObjectId } from "mongodb";
 import { NextResponse } from "next/server";
 
 import { MongoDBClient } from "@/lib/mongodb";
 import { createStatusForUser } from "@/lib/statusCreate";
-import { statusForwardBlockReason } from "@/lib/statusForward";
+import { statusForwardBlockReason, statusSharingBlockReason } from "@/lib/statusForward";
+import { copyIntoStatusBucket } from "@/lib/statusCopy";
 import { statusPayloadFor } from "@/lib/statusForwardServer";
 import { getAuthenticatedUserId } from "@/lib/statusServer";
-import { BUCKETNAME, s3ObjectUrl } from "@/lib/types/s3";
+import { allowsStatusSharing } from "@/lib/userPrivacy";
 
 const CHAT_BUCKET = "files-for-chat";
-
-const s3 = new S3Client({
-  region: process.env.AWS_REGION,
-  credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ || "",
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "",
-  },
-});
 
 /** Adds a chat message (text, photo, video or voice note) to the user's own status. */
 export async function POST(request: Request) {
@@ -46,6 +38,15 @@ export async function POST(request: Request) {
     });
     if (blocked) return NextResponse.json({ message: blocked }, { status: 422 });
 
+    // The person who sent it decides whether it can leave the chat as a status.
+    const senderId = (message as { sender?: { id?: string } }).sender?.id;
+    const refused = statusSharingBlockReason({
+      senderId,
+      viewerId: userId,
+      senderAllows: !senderId || senderId === userId ? true : await allowsStatusSharing(senderId, db),
+    });
+    if (refused) return NextResponse.json({ message: refused }, { status: 403 });
+
     const needsFile = message.messageType !== "Text";
     const file = needsFile ? await db.files().findOne({ key: String(message.attachments[0]) }) : null;
     if (needsFile && (!file || !file.key)) {
@@ -61,22 +62,10 @@ export async function POST(request: Request) {
     let item: Record<string, unknown> = payload;
     if (file) {
       // The status gets its own copy, so deleting the chat message never breaks it.
-      const destKey = `status-forward/${new ObjectId().toHexString()}-${file.name}`;
-      await s3.send(
-        new CopyObjectCommand({
-          Bucket: BUCKETNAME.ARTICLE,
-          Key: destKey,
-          CopySource: `${CHAT_BUCKET}/${file.key.split("/").map(encodeURIComponent).join("/")}`,
-        })
-      );
-      item = {
-        ...payload,
-        mediaKey: destKey,
-        mediaUrl: s3ObjectUrl(`https://${BUCKETNAME.ARTICLE}.s3.amazonaws.com/`, destKey),
-      };
+      item = { ...payload, ...(await copyIntoStatusBucket({ bucket: CHAT_BUCKET, key: file.key }, file.name)) };
     }
 
-    const created = await createStatusForUser(userId, { ...item, items: [item], caption: "" }, db);
+    const created = await createStatusForUser(userId, { ...item, items: [item], caption: "" }, db, { forwarded: true });
     if (!created) return NextResponse.json({ message: "Couldn't create the status" }, { status: 422 });
     return NextResponse.json({ data: created.group ? [created.group] : [] }, { status: 201 });
   } catch (error) {

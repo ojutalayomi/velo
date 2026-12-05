@@ -1,17 +1,24 @@
 import {
+  CircleDashed,
   Repeat2,
   PenLine,
+  Send,
 } from "lucide-react";
 import { ReactNode, useState } from "react";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
+import { reelShareBlockReason } from "@/lib/reelShare";
+import { addReelToStatus } from "@/lib/reelShareApi";
+import { toast } from "@/lib/toast";
 import { ClientPostSchema } from "@/lib/types/type";
 import { cn } from "@/lib/utils";
 import { useAppDispatch } from "@/redux/hooks";
 import { updatePost } from "@/redux/postsSlice";
+import { upsertStatusGroup } from "@/redux/statusSlice";
 
 import PostMaker from "./PostMaker";
+import ShareReelDialog from "./ShareReelDialog";
 import { Button } from "./ui/button";
 import {
   DrawerTrigger,
@@ -36,9 +43,12 @@ export default function ShareButton({
   post,
   onShareCommitted,
   triggerClassName,
+  reel = false,
 }: {
   children: ReactNode;
   post?: ClientPostSchema;
+  /** The post is shown as a reel: also offer to send it in a chat and to add it to your status. */
+  reel?: boolean;
   /** Called after repost / undo repost Redux updates so hosts (e.g. Explore reel) can sync local lists. */
   onShareCommitted?: (postId: string, updates: Partial<ClientPostSchema>) => void;
   triggerClassName?: string;
@@ -49,7 +59,25 @@ export default function ShareButton({
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
+  const [isChatPickerOpen, setIsChatPickerOpen] = useState(false);
+  const [addingToStatus, setAddingToStatus] = useState(false);
 
+  // Only a public post with something to watch can leave the app as a link or a status. Its author
+  // can turn off "Share to status" (their own reels are always theirs to share).
+  const canShareReel = reel && !!post && reelShareBlockReason(post) === null;
+  const canShareToStatus = canShareReel && (post.UserId === userdata._id || post.AllowStatusShare !== false);
+
+  const addToStatus = async () => {
+    if (!post || addingToStatus) return;
+    setIsDrawerOpen(false);
+    setIsPopoverOpen(false);
+    setAddingToStatus(true);
+    const result = await addReelToStatus(post.PostID);
+    setAddingToStatus(false);
+    if (!result.ok) return void toast.error(result.message);
+    if (result.group) dispatch(upsertStatusGroup(result.group));
+    toast.success("Added to your status");
+  };
 
   const options: Option[] = [
     ...(!post?.Shared
@@ -109,6 +137,22 @@ export default function ShareButton({
         setIsQuoteModalOpen(true);
       },
     },
+    ...(canShareReel
+      ? [
+          {
+            icon: <Send size={20} />,
+            text: "Send in chat",
+            onClick: () => {
+              setIsDrawerOpen(false);
+              setIsPopoverOpen(false);
+              setIsChatPickerOpen(true);
+            },
+          },
+        ]
+      : []),
+    ...(canShareToStatus
+      ? [{ icon: <CircleDashed size={20} />, text: "Share to status", onClick: () => void addToStatus() }]
+      : []),
   ];
 
   // Handle mobile drawer
@@ -189,6 +233,10 @@ export default function ShareButton({
           })}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {canShareReel && post && (
+        <ShareReelDialog postId={post.PostID} open={isChatPickerOpen} onOpenChange={setIsChatPickerOpen} />
+      )}
 
       {/* Separate Dialog component */}
       <PostMaker

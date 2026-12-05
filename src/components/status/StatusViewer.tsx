@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Forward,
   Heart,
   Mic,
   Send,
@@ -451,7 +452,14 @@ export const StatusViewer = ({
                   <span className="truncate">{isOwner ? "My status" : group.user.name}</span>
                   {!isOwner && group.user.verified && <Statuser className="size-4 shrink-0" />}
                 </div>
-                <div className="text-xs text-white/70">{moment(status.createdAt).fromNow()}</div>
+                <div className="flex items-center gap-1.5 text-xs text-white/70">
+                  <span>{moment(status.createdAt).fromNow()}</span>
+                  {status.forwarded && (
+                    <span className="flex items-center gap-1 rounded-full bg-white/15 px-1.5 py-0.5 text-white/90">
+                      <Forward className="size-3" aria-hidden /> Forwarded
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
             <div className="flex items-center">

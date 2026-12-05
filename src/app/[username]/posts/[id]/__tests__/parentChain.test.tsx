@@ -21,7 +21,11 @@ jest.mock("@/components/CommentComposer", () => ({ __esModule: true, default: ()
 jest.mock("@/components/PostAnalytics", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/components/PostCard", () => ({
   __esModule: true,
-  default: ({ postData }: { postData: { PostID: string } }) => <article data-testid="post">{postData.PostID}</article>,
+  default: ({ postData, threadIndent }: { postData: { PostID: string }; threadIndent?: boolean }) => (
+    <article data-testid="post" data-indent={threadIndent ? "yes" : undefined}>
+      {postData.PostID}
+    </article>
+  ),
 }));
 jest.mock("@/lib/getStatus", () => ({ getPost: jest.fn(), fetchCommentsPage: jest.fn() }));
 
@@ -88,7 +92,36 @@ describe("post page: the chain of parents", () => {
     await waitFor(() => expect(shown()).toEqual(["c1", "c2", "c3"]));
 
     const kinds = [...container.querySelectorAll("[data-thread-line]")].map((el) => el.getAttribute("data-thread-line"));
-    // c1 and c2 lead down to the next post; the opened post is joined from above.
-    expect(kinds).toEqual(["below", "below", "above"]);
+    // The line is unbroken: c1 leads down, c2 is joined from above and leads down, the opened post is joined from above.
+    expect(kinds).toEqual(["below", "above", "below", "above"]);
+  });
+
+  it("moves the parents' words in from the line, but not the opened post's", async () => {
+    mount();
+    await waitFor(() => expect(shown()).toEqual(["c3"]));
+    pullDown();
+    await waitFor(() => expect(shown()).toEqual(["c2", "c3"]));
+
+    const [parent, opened] = screen.getAllByTestId("post");
+    expect(parent).toHaveAttribute("data-indent", "yes");
+    expect(opened).not.toHaveAttribute("data-indent");
+  });
+
+  it("never lets the browser reload the page when the reader drags down, whether or not there is a parent to reveal", async () => {
+    const { unmount } = mount();
+    await waitFor(() => expect(shown()).toEqual(["c3"]));
+    expect(document.documentElement).toHaveClass("overscroll-y-none");
+
+    pullDown();
+    await waitFor(() => expect(shown()).toEqual(["c2", "c3"]));
+    pullDown();
+    await waitFor(() => expect(shown()).toEqual(["c1", "c2", "c3"]));
+    pullDown();
+    await waitFor(() => expect(shown()).toEqual(["root", "c1", "c2", "c3"]));
+    // Still blocked at the top of the thread, where there is nothing left to reveal.
+    expect(document.documentElement).toHaveClass("overscroll-y-none");
+
+    unmount();
+    expect(document.documentElement).not.toHaveClass("overscroll-y-none");
   });
 });

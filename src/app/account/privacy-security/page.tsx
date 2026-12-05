@@ -7,6 +7,7 @@ import {
   Key,
   Laptop,
   MessageSquareMore,
+  Share2,
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
@@ -80,6 +81,7 @@ const PrivacySecurityPage = () => {
     showLastSeen: true,
     showReadReceipts: true,
     showTypingStatus: true,
+    allowStatusSharing: true,
   });
 
   // devices
@@ -209,6 +211,24 @@ const PrivacySecurityPage = () => {
               }
             />
           ))}
+        </SettingsGroup>
+
+        <SettingsGroup
+          title="Sharing"
+          description="Choose whether other people can reuse what you send."
+        >
+          <SettingsRow
+            icon={<Share2 size={20} />}
+            label="Share to status"
+            description="Let others add your photos, videos, voice notes and messages to their status"
+            trailing={
+              <Switch
+                checked={settings.allowStatusSharing}
+                onChange={() => handleToggle("allowStatusSharing")}
+                label="Share to status"
+              />
+            }
+          />
         </SettingsGroup>
 
         <SettingsGroup title="Security">

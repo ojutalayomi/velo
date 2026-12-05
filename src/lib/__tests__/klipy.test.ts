@@ -1,4 +1,4 @@
-import { isKlipyUrl, klipyRequestUrl, normalizeKlipyResponse, parseKlipyContent } from "@/lib/klipy";
+import { isKlipyUrl, klipyRequestUrl, normalizeKlipyResponse, parseKlipyContent, postGifFrom } from "@/lib/klipy";
 
 // Shape per https://docs.klipy.com (GIF/Sticker search): data.data[].file.{hd,md,sm,xs}.{gif,webp,jpg,webm}.
 const file = (host: string) => ({
@@ -43,5 +43,21 @@ describe("klipy", () => {
     expect(isKlipyUrl("http://static.klipy.com/x")).toBe(false);
     expect(parseKlipyContent(JSON.stringify({ url: "https://evil.com/x.gif" }))).toBeNull();
     expect(parseKlipyContent(JSON.stringify({ url: "https://static.klipy.com/x.webp", slug: "s" }))?.slug).toBe("s");
+  });
+});
+
+describe("postGifFrom", () => {
+  it("makes the link a post or comment carries: the KLIPY file, never a copy", () => {
+    expect(
+      postGifFrom("stickers", { slug: "wave", title: "Wave", url: "https://static.klipy.com/wave.webp", width: 200, height: 100 })
+    ).toEqual({
+      provider: "klipy",
+      kind: "stickers",
+      slug: "wave",
+      url: "https://static.klipy.com/wave.webp",
+      title: "Wave",
+      width: 200,
+      height: 100,
+    });
   });
 });

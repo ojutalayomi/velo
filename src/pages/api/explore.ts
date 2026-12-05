@@ -9,6 +9,7 @@ import { type FeedCandidate, hydrateFeedItems, mongoOpenLoader, selectFollowingP
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { MongoDBClient } from "@/lib/mongodb";
 import { readablePostsFilter } from "@/lib/postAudience";
+import { withStatusSharing } from "@/lib/postSharing";
 import type { Payload, PostSchema } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -94,7 +95,7 @@ async function fetchExplorePosts(
     page.items,
     filter === "popular" || filter === "hot" ? { hidden: { $ne: true }, ...readable } : {}
   );
-  const posts = await withAuthors(db, batch);
+  const posts = await withStatusSharing(db, await withAuthors(db, batch));
 
   return { posts, hasMore: page.hasMore };
 }

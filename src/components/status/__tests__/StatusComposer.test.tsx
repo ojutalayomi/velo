@@ -1,9 +1,10 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { StatusComposer } from "@/components/status/StatusComposer";
+import { MAX_STATUS_FILES, MAX_STATUS_FILE_SIZE, StatusComposer } from "@/components/status/StatusComposer";
 import { resetStatusRoute } from "@/hooks/useStatusRoute";
 import { createStatus } from "@/lib/statusApi";
+import { toast } from "@/lib/toast";
 
 const mockDispatch = jest.fn();
 const mockVoice = {
@@ -71,6 +72,83 @@ describe("StatusComposer tabs", () => {
     expect(screen.getByRole("tab", { name: /Text/ })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Voice/ })).toBeInTheDocument();
     expect(share()).toBeDisabled();
+  });
+});
+
+const photo = (name: string, type = "image/jpeg", size = 10) => {
+  const file = new File(["x"], name, { type });
+  Object.defineProperty(file, "size", { value: size });
+  return file;
+};
+const chooseMedia = (...files: File[]) =>
+  userEvent.upload(screen.getByLabelText("Choose photos or videos"), files);
+const counter = () => screen.queryByText(/^\d+\/\d+$/)?.textContent;
+
+describe("photo and video status", () => {
+  it("starts as a picker, with a camera button for phones", () => {
+    setup();
+    expect(screen.getByText("Add photos or videos")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Choose from gallery" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Take a photo or video")).toHaveAttribute("capture", "environment");
+  });
+
+  it("previews what was chosen, lets you look at each one, and remove the one in view", async () => {
+    setup();
+    await chooseMedia(photo("a.jpg"), photo("b.jpg"), photo("c.jpg"));
+    expect(counter()).toBe("1/3");
+    expect(share()).toHaveAccessibleName("Share 3");
+
+    await userEvent.click(screen.getByRole("button", { name: "Show c.jpg" }));
+    expect(counter()).toBe("3/3");
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove c.jpg" }));
+    expect(counter()).toBe("2/2");
+    expect(screen.queryByRole("button", { name: "Show c.jpg" })).toBeNull();
+  });
+
+  it("focuses the first of the photos just added", async () => {
+    setup();
+    await chooseMedia(photo("a.jpg"));
+    await userEvent.upload(screen.getByLabelText("Choose photos or videos"), [photo("b.jpg"), photo("c.jpg")]);
+    expect(counter()).toBe("2/3");
+  });
+
+  it("turns away files that are not photos or videos, or are too big", async () => {
+    setup();
+    // Straight to the handler: the picker's own `accept` filter can be bypassed (drag and drop).
+    fireEvent.change(screen.getByLabelText("Choose photos or videos"), {
+      target: { files: [photo("notes.pdf", "application/pdf"), photo("huge.mov", "video/quicktime", MAX_STATUS_FILE_SIZE + 1)] },
+    });
+    expect(toast.error).toHaveBeenCalledWith("notes.pdf is not an image or video");
+    expect(toast.error).toHaveBeenCalledWith("huge.mov must be 10MB or less");
+    expect(share()).toBeDisabled();
+  });
+
+  it("stops at the limit", async () => {
+    setup();
+    await chooseMedia(...Array.from({ length: MAX_STATUS_FILES }, (_, i) => photo(`p${i}.jpg`)));
+    expect(screen.queryByRole("button", { name: "Add more media" })).toBeNull();
+    await userEvent.upload(screen.getByLabelText("Choose photos or videos"), photo("one-too-many.jpg"));
+    expect(toast.error).toHaveBeenCalledWith(`You can share up to ${MAX_STATUS_FILES} status items at once`);
+  });
+
+  it("uploads every photo and posts them together with the caption", async () => {
+    let n = 0;
+    global.fetch = jest.fn(async (url: string) =>
+      url === "/api/upload"
+        ? { ok: true, json: async () => ({ url: "https://b.s3.us-east-1.amazonaws.com/", fields: { key: `k${n++}` } }) }
+        : { ok: true }
+    ) as unknown as typeof fetch;
+    setup();
+    await chooseMedia(photo("a.jpg"), photo("b.jpg"));
+    await userEvent.type(screen.getByLabelText("Caption"), "Sunset");
+    await userEvent.click(share());
+
+    await waitFor(() => expect(createStatus).toHaveBeenCalled());
+    const body = (createStatus as jest.Mock).mock.calls[0][0];
+    expect(body.caption).toBe("Sunset");
+    expect(body.items).toHaveLength(2);
+    expect(body.items.every((item: { mediaType: string }) => item.mediaType === "image")).toBe(true);
   });
 });
 

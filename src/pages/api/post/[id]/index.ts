@@ -5,6 +5,7 @@ import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
 import { canViewerReadThread } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
+import { withStatusSharing } from "@/lib/postSharing";
 import { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -26,6 +27,9 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
       // A post the viewer may not read is reported exactly like one that doesn't exist.
       if (post && (await canViewerReadThread(db, post, payload?._id))) {
+        // The share menu leaves out "Share to status" when the author switched it off.
+        const [marked] = await withStatusSharing(db, [post]);
+        if (marked?.AllowStatusShare === false) (post as { AllowStatusShare?: boolean }).AllowStatusShare = false;
         const user = payload ? await db.users().findOne({ _id: new ObjectId(payload._id) }) : null;
 
         if (user) {

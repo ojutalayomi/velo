@@ -4,7 +4,9 @@ import { useCallback, useState } from "react";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
+import { postGifFrom, reportKlipyShare } from "@/lib/klipy";
 import { ClientPostSchema } from "@/lib/types/type";
+import type { ExpressionPick } from "@/components/chat/ExpressionPicker";
 import { useAppDispatch } from "@/redux/hooks";
 import { updatePost } from "@/redux/postsSlice";
 
@@ -106,5 +108,26 @@ export function useCommentComposer(
     [parent, isSignedIn, socket, text, setText, optimistic, dispatch, onSubmitted]
   );
 
-  return { text, setText, submit, canSubmit, isSignedIn };
+  /** A GIF or sticker is a comment of its own: no words, just the KLIPY link. */
+  const submitGif = useCallback(
+    (pick: ExpressionPick): boolean => {
+      if (!parent?.PostID || !isSignedIn || !socket) return false;
+      const comment = buildPostPayload("comment", {
+        Caption: "",
+        WhoCanComment: "everyone",
+        parentId: parent.PostID,
+        Gif: postGifFrom(pick.kind, pick.item),
+      });
+      socket.emit("post", comment);
+      reportKlipyShare(pick.kind, pick.item.slug, pick.customerId, pick.query);
+      if (optimistic) {
+        dispatch(updatePost({ id: parent.PostID, updates: { NoOfComment: (parent.NoOfComment ?? 0) + 1 } }));
+      }
+      onSubmitted?.(comment);
+      return true;
+    },
+    [parent, isSignedIn, socket, optimistic, dispatch, onSubmitted]
+  );
+
+  return { text, setText, submit, submitGif, canSubmit, isSignedIn };
 }

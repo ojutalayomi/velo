@@ -21,7 +21,9 @@ import type { StatusGroup } from "@/lib/types/status";
 export async function createStatusForUser(
   userId: string,
   raw: unknown,
-  db?: MongoDBClient
+  db?: MongoDBClient,
+  /** Set by the server for what it makes from other things (a forwarded message); never read from `raw`. */
+  options: { forwarded?: boolean } = {}
 ): Promise<{ group: StatusGroup | null } | null> {
   const input = normalizeStatusBatch(raw);
   if (!input) return null;
@@ -41,6 +43,7 @@ export async function createStatusForUser(
     ...item,
     caption: input.caption,
     mentions,
+    ...(options.forwarded ? { forwarded: true } : {}),
     visibility: "followers" as const,
     createdAt: new Date(now.getTime() + index).toISOString(),
     expiresAt,

@@ -83,6 +83,11 @@ type PostComponentProps = {
   postData: Post["post"];
   showMedia?: boolean;
   showMoreInfo?: boolean;
+  /**
+   * The card is part of a thread, with a line down the avatar column (see `ThreadItem`): everything
+   * below the author row moves in past that column, so the line never runs through the words or media.
+   */
+  threadIndent?: boolean;
 };
 
 interface Option {
@@ -131,7 +136,7 @@ const actionIconWrap =
   "-m-1.5 grid place-items-center rounded-full p-1.5 transition-colors duration-150 ease-out-expo";
 const actionCount = "min-w-4 text-xs tabular-nums";
 
-const PostCard = ({ postData, showMedia = true, showMoreInfo = false }: PostComponentProps) => {
+const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadIndent = false }: PostComponentProps) => {
   const dispatch = useAppDispatch();
   const pathname = usePathname();
   const socket = useSocket();
@@ -622,9 +627,15 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false }: PostComp
         showMoreInfo ? "border border-border/70" : "border-b border-border/70"
       )}
     >
-      <div className={cn(showMoreInfo ? "p-4 sm:p-5" : "px-4 py-3 sm:px-5")}>
+      <div
+        className={cn(
+          showMoreInfo ? "p-4 sm:p-5" : "px-4 py-3 sm:px-5",
+          // 40px avatar + 12px gap: the width of the column the thread line runs down.
+          threadIndent && "[&>:not([data-card-head])]:pl-13"
+        )}
+      >
         {postData.Type === "repost" && (
-          <div className="mb-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
+          <div data-card-head className="mb-1.5 flex items-center gap-2 text-[13px] text-muted-foreground">
             <Repeat2 className="size-[15px] shrink-0 text-brand" />
             <span className="truncate">
               Reposted by{" "}
@@ -638,7 +649,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false }: PostComp
           </div>
         )}
 
-        <div className="flex items-start gap-3">
+        <div data-card-head className="flex items-start gap-3">
           <Link href={`/${data.Username}/photo`} shallow className="mt-0.5 block shrink-0">
             <Avatar className="size-10">
               <AvatarFallback>{(data.NameOfPoster ?? "").slice(0, 2)}</AvatarFallback>

@@ -11,6 +11,7 @@ import PostAnalytics from "@/components/PostAnalytics";
 import PostCard from "@/components/PostCard";
 import ThreadItem from "@/components/ThreadItem";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import type { PaginationMeta } from "@/lib/apiPagination";
 import { fetchCommentsPage, getPost } from "@/lib/getStatus";
@@ -27,6 +28,8 @@ const PostContent: React.FC = () => {
   const socket = useSocket();
   const { userdata } = useUser();
   const navigate = useNavigateWithHistory();
+  // Dragging down here is ours (it reveals the parent post), never the browser's "pull to refresh".
+  useBlockPullToRefresh();
   const [errorMessage, setErrorMessage] = useState<{
     post: string | null;
     comment: string | null;
@@ -332,9 +335,10 @@ const PostContent: React.FC = () => {
               ) : null}
             </div>
           )}
-          {ancestors.map((ancestor) => (
-            <ThreadItem key={ancestor._id} lineBelow>
-              <PostCard postData={ancestor} />
+          {ancestors.map((ancestor, index) => (
+            // Joined to the post above it (when there is one) and to the one below, so the trail is unbroken.
+            <ThreadItem key={ancestor._id} lineAbove={index > 0} lineBelow>
+              <PostCard postData={ancestor} threadIndent />
             </ThreadItem>
           ))}
           <ThreadItem ref={mainPostRef} lineAbove={ancestors.length > 0} size="full">

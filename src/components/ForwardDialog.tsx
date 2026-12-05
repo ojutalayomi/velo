@@ -1,12 +1,11 @@
 "use client";
-import { Check, CircleDashed, Loader2 } from "lucide-react";
+import { CircleDashed, Loader2 } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { toast } from "@/lib/toast";
 
 import { useSocket } from "@/app/providers/SocketProvider";
-import { useUser } from "@/app/providers/UserProvider";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ChatPicker, PickRow } from "@/components/chat/ChatPicker";
 import { statusForwardBlockReason } from "@/lib/statusForward";
 import { RootState } from "@/redux/store";
 import {
@@ -39,9 +38,6 @@ interface Props {
 
 const ForwardForm: React.FC<Props> = ({ messageIds, onOpenChange, onForwarded }) => {
   const socket = useSocket();
-  const { userdata } = useUser();
-  const conversations = useSelector((state: RootState) => state.chat.conversations);
-  const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const messages = useSelector((state: RootState) => state.chat.messages);
@@ -60,16 +56,6 @@ const ForwardForm: React.FC<Props> = ({ messageIds, onOpenChange, onForwarded })
       }) === null
     );
   }, [messages, messageIds]);
-
-  const chats = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return conversations
-      .filter((c) => !c.deleted)
-      // Announcement groups only accept messages from admins.
-      .filter((c) => !c.onlyAdminsCanSend || c.adminIds?.includes(userdata._id))
-      .filter((c) => !needle || c.name.toLowerCase().includes(needle))
-      .sort((a, b) => new Date(b.lastUpdated).getTime() - new Date(a.lastUpdated).getTime());
-  }, [conversations, query, userdata._id]);
 
   const toggle = (id: string) =>
     setSelected((current) => {
@@ -161,63 +147,27 @@ const ForwardForm: React.FC<Props> = ({ messageIds, onOpenChange, onForwarded })
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
 
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search chats"
-        autoComplete="off"
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-hidden focus:border-brand focus:ring-1 focus:ring-brand dark:border-neutral-600 dark:bg-neutral-800"
-      />
-
-      <ul className="max-h-72 space-y-1 overflow-y-auto">
-        {canShareToStatus && (
-          <li>
-            <button
-              type="button"
-              onClick={() => toggle(STATUS_TARGET)}
-              aria-pressed={selected.includes(STATUS_TARGET)}
-              className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-100 dark:hover:bg-neutral-800"
-            >
-              <span className="flex size-9 items-center justify-center rounded-full bg-brand/10 text-brand">
-                <CircleDashed className="size-5" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">My status</span>
-              <span
-                className={`flex size-5 items-center justify-center rounded-full border ${selected.includes(STATUS_TARGET) ? "border-brand bg-brand text-white" : "border-gray-300"}`}
-              >
-                {selected.includes(STATUS_TARGET) && <Check className="size-3.5" />}
-              </span>
-            </button>
-          </li>
-        )}
-        {chats.map((chat) => {
-          const checked = selected.includes(chat.id);
-          return (
-            <li key={chat.id}>
-              <button
-                type="button"
-                onClick={() => toggle(chat.id)}
-                aria-pressed={checked}
-                className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-100 dark:hover:bg-neutral-800"
-              >
-                <Avatar className="size-9">
-                  <AvatarFallback>{chat.name.slice(0, 2).toUpperCase()}</AvatarFallback>
-                  <AvatarImage src={chat.displayPicture} className="object-cover" alt="" />
-                </Avatar>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium">{chat.name}</span>
-                <span
-                  className={`flex size-5 items-center justify-center rounded-full border ${checked ? "border-brand bg-brand text-white" : "border-gray-300"}`}
-                >
-                  {checked && <Check className="size-3.5" />}
-                </span>
-              </button>
+      <ChatPicker
+        selected={selected}
+        onToggle={toggle}
+        emptyText="No chats to forward to"
+        leading={
+          canShareToStatus && (
+            <li>
+              <PickRow
+                checked={selected.includes(STATUS_TARGET)}
+                onToggle={() => toggle(STATUS_TARGET)}
+                label="My status"
+                icon={
+                  <span className="flex size-9 items-center justify-center rounded-full bg-brand/10 text-brand">
+                    <CircleDashed className="size-5" />
+                  </span>
+                }
+              />
             </li>
-          );
-        })}
-        {chats.length === 0 && (
-          <li className="p-4 text-center text-sm text-gray-500">No chats to forward to</li>
-        )}
-      </ul>
+          )
+        }
+      />
 
       <div className="flex justify-end gap-2">
         <button

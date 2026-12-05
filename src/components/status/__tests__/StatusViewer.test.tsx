@@ -123,6 +123,16 @@ describe("StatusViewer: what it shows", () => {
     expect(screen.getByRole("dialog", { name: "Status from Ada Lovelace" })).toBeInTheDocument();
   });
 
+  it("tags a status that came from a chat message as forwarded", () => {
+    setup([group(status({ forwarded: true }))]);
+    expect(screen.getByText("Forwarded")).toBeInTheDocument();
+  });
+
+  it("has no tag on a status made here", () => {
+    setup([group(status())]);
+    expect(screen.queryByText("Forwarded")).toBeNull();
+  });
+
   it("shows a voice status with its length", () => {
     setup([group(status({ mediaType: "audio", mediaUrl: "https://x/a.mp3", durationSec: 75, text: undefined }))]);
     expect(screen.getByText(/1:15/)).toBeInTheDocument();

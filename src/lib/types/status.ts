@@ -30,6 +30,8 @@ export interface StatusSchema {
   /** Always "followers": statuses are only visible to people who follow the owner. */
   visibility: StatusVisibility;
   mentions?: StatusMention[];
+  /** Added from a chat message rather than made here. Set by the server only. */
+  forwarded?: boolean;
 }
 
 export interface StatusViewerSchema {
@@ -67,6 +69,8 @@ export interface StatusClient {
   expiresAt: string;
   visibility: StatusVisibility;
   mentions: StatusMention[];
+  /** Came from a chat message: the viewer shows a "Forwarded" tag. */
+  forwarded?: boolean;
   viewed: boolean;
   /** Who viewed it. Only the owner gets this list; everyone else gets `[]` (see `viewCount`). */
   viewers: StatusViewerClient[];

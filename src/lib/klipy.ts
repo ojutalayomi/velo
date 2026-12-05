@@ -100,6 +100,19 @@ export async function fetchKlipy(
   return normalizeKlipyResponse(await res.json());
 }
 
+/** The link to a picked GIF or sticker that goes on a post or comment (what the socket server validates and keeps). */
+export function postGifFrom(kind: KlipyKind, item: KlipyItem) {
+  return {
+    provider: "klipy" as const,
+    kind,
+    slug: item.slug,
+    url: item.url,
+    title: item.title,
+    width: item.width,
+    height: item.height,
+  };
+}
+
 /** Tells KLIPY a result was shared (it improves their ranking); failures are ignored. */
 export function reportKlipyShare(kind: KlipyKind, slug: string, customerId: string, q: string) {
   void fetch(`${API}/${encodeURIComponent(klipyAppKey())}/${kind}/share/${encodeURIComponent(slug)}`, {

@@ -30,3 +30,20 @@ export function statusForwardBlockReason(message: Candidate): string | null {
 export function statusTextFrom(content: string) {
   return content.trim().slice(0, MAX_STATUS_TEXT);
 }
+
+/**
+ * Why a message can't go to the viewer's status because of who sent it, or null when it can. You can
+ * always share your own messages; someone else's only when they haven't turned sharing off.
+ */
+export function statusSharingBlockReason({
+  senderId,
+  viewerId,
+  senderAllows,
+}: {
+  senderId?: string;
+  viewerId: string;
+  senderAllows: boolean;
+}): string | null {
+  if (!senderId || senderId === viewerId || senderAllows) return null;
+  return "The sender has turned off sharing their messages to status";
+}

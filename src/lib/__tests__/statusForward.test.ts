@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { statusForwardBlockReason, statusTextFrom } from "@/lib/statusForward";
+import { statusForwardBlockReason, statusSharingBlockReason, statusTextFrom } from "@/lib/statusForward";
 import { statusPayloadFor } from "@/lib/statusForwardServer";
 
 describe("statusForwardBlockReason", () => {
@@ -46,5 +46,20 @@ describe("statusPayloadFor", () => {
   it("needs the stored file for media", () => {
     expect(statusPayloadFor({ messageType: "Image", content: "" }, null)).toBeNull();
     expect(statusPayloadFor({ messageType: "Video", content: "" }, { name: "a.mp4" })).toEqual({ mediaType: "video" });
+  });
+});
+
+describe("statusSharingBlockReason", () => {
+  it("lets someone else's message through unless its sender turned sharing off", () => {
+    expect(statusSharingBlockReason({ senderId: "ada", viewerId: "me", senderAllows: true })).toBeNull();
+    expect(statusSharingBlockReason({ senderId: "ada", viewerId: "me", senderAllows: false })).toMatch(/turned off sharing/);
+  });
+
+  it("never stops you sharing what you sent yourself", () => {
+    expect(statusSharingBlockReason({ senderId: "me", viewerId: "me", senderAllows: false })).toBeNull();
+  });
+
+  it("has nothing to enforce when the message has no known sender", () => {
+    expect(statusSharingBlockReason({ viewerId: "me", senderAllows: false })).toBeNull();
   });
 });

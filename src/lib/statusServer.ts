@@ -307,6 +307,7 @@ export function groupStatusRows(rows: AggregatedStatus[], viewerId: string): Sta
       expiresAt: row.expiresAt,
       visibility: row.visibility as StatusVisibility,
       mentions: row.mentions ?? [],
+      ...(row.forwarded ? { forwarded: true } : {}),
       viewed,
       // Who viewed it is the owner's business; everyone else only gets the count.
       viewers: isOwner ? allViewers : [],

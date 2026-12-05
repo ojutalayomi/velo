@@ -122,13 +122,14 @@ export type ExplorePerson = {
 export async function fetchCommentsPage(
   postId: string,
   skip = 0,
-  limit = DEFAULT_COMMENT_LIMIT
+  limit = DEFAULT_COMMENT_LIMIT,
+  order: "asc" | "desc" = "desc"
 ): Promise<{
   data: Comments["comments"];
   message: Comments["message"];
   pagination: PaginationMeta;
 }> {
-  const response = await fetch(`${url4}${postId}?limit=${limit}&skip=${skip}`, {
+  const response = await fetch(`${url4}${postId}?limit=${limit}&skip=${skip}${order === "asc" ? "&order=asc" : ""}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
   });

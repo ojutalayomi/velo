@@ -7,6 +7,8 @@ export const PRIVACY_DEFAULTS = {
   showLastSeen: true,
   showReadReceipts: true,
   showTypingStatus: true,
+  /** Whether other people may add this user's chat messages (and, later, reels) to their own status. */
+  allowStatusSharing: true,
 } as const;
 
 export type PrivacySettings = { -readonly [K in keyof typeof PRIVACY_DEFAULTS]: boolean };
@@ -45,4 +47,16 @@ export async function usersHidingLastSeen(userIds: string[]): Promise<Set<string
       .filter((doc) => (doc as Record<string, unknown>).showLastSeen === false)
       .map((doc) => String(doc.userId))
   );
+}
+
+/**
+ * Whether other people may add this user's messages and reels to their own status. On unless the
+ * user switched it off; a user with no saved settings allows it.
+ */
+export async function allowsStatusSharing(userId: string, db?: MongoDBClient): Promise<boolean> {
+  const client = db ?? (await new MongoDBClient().init());
+  const doc = (await client.userSettings().findOne({ userId }, { projection: { allowStatusSharing: 1 } })) as
+    | Record<string, unknown>
+    | null;
+  return doc?.allowStatusSharing !== false;
 }

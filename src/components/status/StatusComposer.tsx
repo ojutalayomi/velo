@@ -1,49 +1,37 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useStatusRoute } from "@/hooks/useStatusRoute";
-import { ImagePlus, Loader2, Mic, Plus, Send, Type, X } from "lucide-react";
-import React, { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/lib/toast";
+import { Loader2, Send, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import { VoiceRecorderBar } from "@/components/chat/VoiceRecorderBar";
-import { Button } from "@/components/ui/button";
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from "@/components/ui/responsive-dialog";
-import { Textarea } from "@/components/ui/textarea";
-import { VoiceNotePlayer } from "@/components/VoiceNotePlayer";
+import { ScreenDialog } from "@/components/ui/screen-dialog";
+import { useStatusRoute } from "@/hooks/useStatusRoute";
 import { MAX_VOICE_SECONDS, useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { createStatus } from "@/lib/statusApi";
 import {
   DEFAULT_STATUS_BACKGROUND,
   MAX_STATUS_TEXT,
-  STATUS_BACKGROUNDS,
-  statusBackground,
   type StatusBackgroundId,
+  statusBackground,
 } from "@/lib/statusBackgrounds";
+import { toast } from "@/lib/toast";
 import { BUCKETNAME, S3UploadBody, s3ObjectUrl } from "@/lib/types/s3";
 import type { StatusCreateItem } from "@/lib/types/status";
 import { cn } from "@/lib/utils";
-import { formatClock, voiceNoteSeconds } from "@/lib/voiceNote";
+import { voiceNoteSeconds } from "@/lib/voiceNote";
 import { useAppDispatch } from "@/redux/hooks";
 import { upsertStatusGroup } from "@/redux/statusSlice";
 
+import { CaptionBar } from "./composer/CaptionBar";
+import { MediaInputs } from "./composer/MediaInputs";
+import { MediaStage } from "./composer/MediaStage";
+import { MediaTray } from "./composer/MediaTray";
+import { type Mode, ModeSwitcher } from "./composer/ModeSwitcher";
+import { RoundButton } from "./composer/RoundButton";
+import { BackgroundSwatches, TextStage } from "./composer/TextStage";
+import { VoiceStage } from "./composer/VoiceStage";
+
 export const MAX_STATUS_FILES = 10;
 export const MAX_STATUS_FILE_SIZE = 10 * 1024 * 1024;
-
-type Tab = "media" | "text" | "voice";
-
-const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
-  { id: "media", label: "Photo / video", icon: ImagePlus },
-  { id: "text", label: "Text", icon: Type },
-  { id: "voice", label: "Voice", icon: Mic },
-];
 
 const previewCache = new Map<File, string>();
 function getPreviewUrl(file: File) {
@@ -92,9 +80,12 @@ export const StatusComposer = ({
   onOpenChange: (open: boolean) => void;
 }) => {
   const dispatch = useAppDispatch();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<Tab>("media");
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<Mode>("media");
   const [files, setFiles] = useState<File[]>([]);
+  /** Which of the chosen photos or videos is in the big preview. */
+  const [active, setActive] = useState(0);
   const [caption, setCaption] = useState("");
   const [text, setText] = useState("");
   const [background, setBackground] = useState<StatusBackgroundId>(DEFAULT_STATUS_BACKGROUND);
@@ -149,13 +140,8 @@ export const StatusComposer = ({
     setVoiceUrl(null);
   };
 
-  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(event.target.files ?? []);
-    event.target.value = "";
-    if (!selected.length) return;
-
-    const nextFiles = [...files];
-    const remainingSlots = MAX_STATUS_FILES - nextFiles.length;
+  const addFiles = (selected: File[]) => {
+    const remainingSlots = MAX_STATUS_FILES - files.length;
     if (remainingSlots <= 0) {
       toast.error(`You can share up to ${MAX_STATUS_FILES} status items at once`);
       return;
@@ -167,7 +153,7 @@ export const StatusComposer = ({
         return false;
       }
       if (item.size > MAX_STATUS_FILE_SIZE) {
-        toast.error(`${item.name} must be 10MB or less`);
+        toast.error(`${item.name} must be ${MAX_STATUS_FILE_SIZE / 1024 / 1024}MB or less`);
         return false;
       }
       return true;
@@ -179,15 +165,21 @@ export const StatusComposer = ({
       );
     }
 
-    if (accepted.length) setFiles([...nextFiles, ...accepted]);
+    if (accepted.length) {
+      // Show what was just added.
+      setActive(files.length);
+      setFiles([...files, ...accepted]);
+    }
   };
 
   const removeFile = (index: number) => {
     setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index));
+    setActive((current) => Math.max(0, Math.min(current, files.length - 2)));
   };
 
   const resetComposer = () => {
     setFiles([]);
+    setActive(0);
     setCaption("");
     setText("");
     setBackground(DEFAULT_STATUS_BACKGROUND);
@@ -249,212 +241,125 @@ export const StatusComposer = ({
     else exit();
   };
 
+  const current = previewItems[Math.min(active, previewItems.length - 1)];
   const bg = statusBackground(background);
+  const showCaption = tab === "media" ? files.length > 0 : tab === "voice" && voiceFile !== null;
+  const shareLabel = tab === "media" && files.length > 1 ? `Share ${files.length}` : "Share";
+
+  // Walking away from a recording would leave it running with nothing on screen.
+  const lock = tab === "voice" && voice.recording ? "voice" : undefined;
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={handleOpenChange} mobile="fullscreen">
-      <ResponsiveDialogContent className="max-w-lg">
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Add status</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>
-            Share with your followers for 24 hours. Use @username to mention someone.
-          </ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
+    <ScreenDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      title="Add status"
+      dark
+      className="h-[min(48rem,94vh)] max-w-md"
+    >
+      <MediaInputs galleryRef={galleryRef} cameraRef={cameraRef} onFiles={addFiles} />
 
-        <div role="tablist" aria-label="Status type" className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1">
-          {TABS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              disabled={posting}
-              onClick={() => setTab(id)}
-              className={cn(
-                "flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium transition-colors",
-                tab === id
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <Icon className="size-4" />
-              <span className="truncate">{label}</span>
-            </button>
-          ))}
-        </div>
+      {/* One canvas for the whole screen: black for photos, the chosen colour for text. */}
+      <div
+        className={cn(
+          "relative flex min-h-0 flex-1 flex-col text-white",
+          tab === "voice" ? "bg-linear-to-b from-brand/35 via-zinc-950 to-zinc-950" : "bg-zinc-950"
+        )}
+        style={tab === "text" ? { background: bg.css } : undefined}
+      >
+        <header className="flex shrink-0 items-center justify-between gap-2 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-3">
+          <RoundButton onClick={() => handleOpenChange(false)} disabled={posting} aria-label="Close">
+            <X className="size-5" />
+          </RoundButton>
+
+          {tab === "media" && current && (
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-black/40 px-3 py-1.5 text-xs font-medium backdrop-blur-sm">
+                {previewItems.indexOf(current) + 1}/{previewItems.length}
+              </span>
+              <RoundButton
+                onClick={() => removeFile(previewItems.indexOf(current))}
+                disabled={posting}
+                aria-label={`Remove ${current.file.name}`}
+              >
+                <Trash2 className="size-5" />
+              </RoundButton>
+            </div>
+          )}
+          {tab === "text" && (
+            <span className="rounded-full bg-black/40 px-3 py-1.5 text-xs font-medium backdrop-blur-sm">
+              {text.length}/{MAX_STATUS_TEXT}
+            </span>
+          )}
+        </header>
 
         {tab === "media" && (
-          <>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/*,video/*"
-              multiple
-              className="hidden"
-              onChange={handleFile}
-            />
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              className="flex min-h-56 items-center justify-center overflow-hidden rounded-md border border-dashed border-border bg-muted/40"
-            >
-              {previewItems[0] ? (
-                previewItems[0].file.type.startsWith("video/") ? (
-                  <video
-                    src={previewItems[0].url}
-                    className="max-h-80 w-full object-contain mb:max-h-[45dvh]"
-                    controls
-                  />
-                ) : (
-                  <img
-                    src={previewItems[0].url}
-                    alt=""
-                    className="max-h-80 w-full object-contain mb:max-h-[45dvh]"
-                  />
-                )
-              ) : (
-                <span className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
-                  <ImagePlus className="size-8" />
-                  Select up to {MAX_STATUS_FILES} photos or videos
-                </span>
-              )}
-            </button>
-            {previewItems.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {previewItems.map((item, index) => (
-                  <div
-                    key={`${item.file.name}-${item.file.lastModified}-${index}`}
-                    className="relative size-16 shrink-0 overflow-hidden rounded-md border border-border"
-                  >
-                    {item.file.type.startsWith("video/") ? (
-                      <video src={item.url} className="size-full object-cover" muted />
-                    ) : (
-                      <img src={item.url} alt="" className="size-full object-cover" />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => removeFile(index)}
-                      className="absolute right-1 top-1 rounded-full bg-black/70 p-0.5 text-white"
-                      aria-label={`Remove ${item.file.name}`}
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </div>
-                ))}
-                {files.length < MAX_STATUS_FILES && (
-                  <button
-                    type="button"
-                    onClick={() => inputRef.current?.click()}
-                    className="flex size-16 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-muted-foreground"
-                    aria-label="Add more media"
-                  >
-                    <Plus className="size-5" />
-                  </button>
-                )}
-              </div>
-            )}
-          </>
+          <MediaStage
+            current={current}
+            onGallery={() => galleryRef.current?.click()}
+            onCamera={() => cameraRef.current?.click()}
+            max={MAX_STATUS_FILES}
+            maxMegabytes={MAX_STATUS_FILE_SIZE / 1024 / 1024}
+          />
         )}
-
-        {tab === "text" && (
-          <>
-            <div
-              className="relative flex h-72 items-center justify-center overflow-hidden rounded-xl p-5 mb:h-[45dvh]"
-              style={{ background: bg.css }}
-            >
-              <textarea
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                maxLength={MAX_STATUS_TEXT}
-                aria-label="Status text"
-                placeholder="Type a status"
-                className={cn(
-                  "size-full resize-none bg-transparent text-center font-bold outline-hidden placeholder:opacity-60",
-                  "dark" in bg && bg.dark
-                    ? "text-zinc-900 placeholder:text-zinc-900"
-                    : "text-white placeholder:text-white",
-                  text.length > 200 ? "text-lg" : text.length > 90 ? "text-2xl" : "text-3xl"
-                )}
-                style={{ paddingTop: "18%" }}
-              />
-              <span className="absolute bottom-2 right-3 text-xs text-white/80 mix-blend-difference">
-                {text.length}/{MAX_STATUS_TEXT}
-              </span>
-            </div>
-            <div role="radiogroup" aria-label="Background" className="flex gap-2 overflow-x-auto py-1">
-              {STATUS_BACKGROUNDS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={background === item.id}
-                  aria-label={item.label}
-                  onClick={() => setBackground(item.id)}
-                  className={cn(
-                    "size-9 shrink-0 rounded-full border-2 border-transparent ring-offset-2 ring-offset-background transition",
-                    background === item.id && "ring-2 ring-brand"
-                  )}
-                  style={{ background: item.css }}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
+        {tab === "text" && <TextStage text={text} onText={setText} background={background} />}
         {tab === "voice" && (
-          <div className="flex min-h-56 flex-col items-center justify-center gap-4 rounded-md border border-dashed border-border bg-muted/40 p-4">
-            {voiceFile && voiceUrl ? (
-              <>
-                <VoiceNotePlayer
-                  url={voiceUrl}
-                  name={voiceFile.name}
-                  className="w-full max-w-sm"
-                />
-                <Button variant="outline" size="sm" onClick={discardVoice} disabled={posting}>
-                  Record again
-                </Button>
-              </>
-            ) : voice.recording || voice.processing ? (
-              <div className="w-full max-w-sm">
-                <VoiceRecorderBar voice={voice} onSend={finishVoice} />
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={startVoice}
-                  aria-label="Record a voice status"
-                  className="flex size-20 items-center justify-center rounded-full bg-brand text-white shadow-lg transition-transform active:scale-95"
-                >
-                  <Mic className="size-9" />
-                </button>
-                <p className="text-sm text-muted-foreground">
-                  Tap to record, up to {formatClock(MAX_VOICE_SECONDS)}
-                </p>
-              </>
-            )}
-          </div>
-        )}
-
-        {tab !== "text" && (
-          <Textarea
-            value={caption}
-            onChange={(event) => setCaption(event.target.value)}
-            maxLength={700}
-            placeholder="Add a caption"
+          <VoiceStage
+            voice={voice}
+            file={voiceFile}
+            url={voiceUrl}
+            onStart={startVoice}
+            onFinish={finishVoice}
+            onDiscard={discardVoice}
+            disabled={posting}
           />
         )}
 
-        <ResponsiveDialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={posting}>
-            Cancel
-          </Button>
-          <Button onClick={submit} disabled={!canShare} className="gap-2">
-            {posting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-            Share {tab === "media" && files.length > 1 ? files.length : ""}
-          </Button>
-        </ResponsiveDialogFooter>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+        <footer className="shrink-0 space-y-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          {tab === "media" && files.length > 0 && (
+            <MediaTray
+              items={previewItems}
+              active={Math.min(active, previewItems.length - 1)}
+              onActive={setActive}
+              onAdd={() => galleryRef.current?.click()}
+              max={MAX_STATUS_FILES}
+            />
+          )}
+          {showCaption && <CaptionBar value={caption} onChange={setCaption} disabled={posting} />}
+          {tab === "text" && <BackgroundSwatches value={background} onChange={setBackground} />}
+
+          <div className="flex items-center justify-between gap-3">
+            <ModeSwitcher mode={tab} onMode={setTab} disabled={posting} lock={lock} />
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!canShare}
+              aria-label={shareLabel}
+              className="relative flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-lg shadow-black/30 outline-hidden transition-transform focus-visible:ring-2 focus-visible:ring-white/70 active:scale-95 disabled:opacity-40"
+            >
+              <Send className="size-6" />
+              {tab === "media" && files.length > 1 && (
+                <span
+                  aria-hidden
+                  className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-white text-xs font-bold text-black"
+                >
+                  {files.length}
+                </span>
+              )}
+            </button>
+          </div>
+        </footer>
+
+        {posting && (
+          <div
+            role="status"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/65 text-sm font-medium text-white backdrop-blur-xs"
+          >
+            <Loader2 className="size-6 animate-spin" />
+            Posting your status…
+          </div>
+        )}
+      </div>
+    </ScreenDialog>
   );
 };

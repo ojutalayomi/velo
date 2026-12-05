@@ -50,7 +50,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     const docs = await commentsCollection
       .find({ ParentId: postId, hidden: { $ne: true }, ...excludeAuthors(hiddenIds) })
-      .sort({ TimeOfPost: -1 })
+      // Newest first by default; `order=asc` reads a conversation from its start (replies).
+      .sort({ TimeOfPost: req.query.order === "asc" ? 1 : -1 })
       .skip(skip)
       .limit(fetchLimit)
       .toArray();

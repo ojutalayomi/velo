@@ -40,7 +40,7 @@ export default function manifest(): MetadataRoute.Manifest {
         name: "View Profile",
         short_name: "Profile",
         description: "View your profile",
-        url: "/profile?utm_source=homescreen",
+        url: "/general?utm_source=homescreen&tab=profile",
         icons: [{ src: "/profile.png", sizes: "192x192" }],
       },
       {

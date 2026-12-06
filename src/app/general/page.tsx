@@ -1,7 +1,7 @@
 "use client";
 import { Bell, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserRound } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 
 import { useTheme } from "@/app/providers/ThemeProvider";
@@ -12,6 +12,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const SettingsPage = () => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const tab = searchParams?.get("tab");
+  const isProfile = tab === "profile";
   const { userdata, loading } = useUser();
   const { theme, setTheme } = useTheme();
   const [isOpen, setOpen] = useState<boolean>(false);
@@ -23,6 +27,12 @@ const SettingsPage = () => {
     const t = setTimeout(() => setIsDark(theme === "dark"), 0);
     return () => clearTimeout(t);
   }, [theme]);
+
+  useEffect(() => {
+    if (isProfile && userdata.username) {
+      router.push(`/${userdata.username}?utm_source=general`);
+    }
+  }, [isProfile, router, userdata.username]);
 
   const toggleDark = () => {
     const next = !isDark;

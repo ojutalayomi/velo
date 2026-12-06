@@ -25,9 +25,6 @@ import {
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerClose,
   Drawer,
 } from "./ui/drawer";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "./ui/dropdown-menu";
@@ -185,24 +182,21 @@ export default function ShareButton({
         <DrawerContent className="tablets:hidden">
           <DrawerHeader className="text-left">
             <DrawerTitle className="hidden">Options</DrawerTitle>
-            <DrawerDescription className="flex flex-col gap-2">
-              {options.map(({ icon, text, onClick }, index) => {
-                return (
-                  <span
-                    key={index}
-                    className="flex w-full cursor-pointer items-center gap-1"
-                    onClick={onClick}
-                  >
-                    {icon}
-                    <span className="dark:text-white">{text}</span>
-                  </span>
-                );
-              })}
-            </DrawerDescription>
           </DrawerHeader>
-          <DrawerFooter className="pt-2">
-            <DrawerClose render={<Button variant="outline" />}>Cancel</DrawerClose>
-          </DrawerFooter>
+          <div className="flex flex-col gap-2 text-lg">
+            {options.map(({ icon, text, onClick }, index) => {
+              return (
+                <span
+                  key={index}
+                  className="flex w-full cursor-pointer items-center gap-2"
+                  onClick={onClick}
+                >
+                  {icon}
+                  <span className="dark:text-white">{text}</span>
+                </span>
+              );
+            })}
+          </div>
         </DrawerContent>
       </Drawer>
 

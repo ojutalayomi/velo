@@ -992,7 +992,7 @@ function Options({
             <Ellipsis className="size-[18px]" />
         </DrawerTrigger>
         <DrawerContent className="bg-gray-50 tablets:hidden dark:bg-zinc-900 dark:text-slate-200">
-          <div className="mt-1 flex flex-col gap-0.5">
+          <div className="p-2 flex flex-col gap-0.5">
             {options.map(({ icon, text, onClick, destructive }, index) => (
               <button
                 key={index}

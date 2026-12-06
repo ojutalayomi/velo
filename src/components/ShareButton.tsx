@@ -23,8 +23,6 @@ import { Button } from "./ui/button";
 import {
   DrawerTrigger,
   DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
   Drawer,
 } from "./ui/drawer";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "./ui/dropdown-menu";
@@ -180,10 +178,7 @@ export default function ShareButton({
           {children}
         </DrawerTrigger>
         <DrawerContent className="tablets:hidden">
-          <DrawerHeader className="text-left">
-            <DrawerTitle className="hidden">Options</DrawerTitle>
-          </DrawerHeader>
-          <div className="flex flex-col gap-2 text-lg">
+          <div className="flex flex-col gap-2 p-2 text-lg">
             {options.map(({ icon, text, onClick }, index) => {
               return (
                 <span

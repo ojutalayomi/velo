@@ -494,7 +494,7 @@ const Explore = () => {
         <div
           role="tablist"
           aria-label="Explore filter"
-          className="no-scrollbar sticky top-[52px] z-5 -mx-1 mb-2 flex gap-2 overflow-x-auto bg-white px-2 py-2 dark:bg-neutral-950"
+          className="no-scrollbar sticky top-[49px] z-5 -mx-1 mb-2 flex gap-2 overflow-x-auto bg-white px-2 py-2 dark:bg-neutral-950"
         >
           {FILTERS.map((f) => (
             <button

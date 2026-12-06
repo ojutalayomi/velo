@@ -698,9 +698,9 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
 
             <Button
               variant="ghost"
-              size="icon"
+              size="default"
               onClick={() => setDisplayAnnouncement({ status: false, message: "" })}
-              className="absolute right-2 rounded-lg text-foreground hover:bg-transparent hover:text-foreground/70 dark:hover:bg-transparent"
+              className="rounded-lg text-foreground hover:bg-transparent hover:text-foreground/70 dark:hover:bg-transparent"
             >
               <X className="size-4" />
             </Button>

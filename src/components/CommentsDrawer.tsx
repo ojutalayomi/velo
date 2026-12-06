@@ -76,7 +76,7 @@ function CommentsPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="comments-panel">
-      <div className="relative flex shrink-0 items-center justify-center border-b px-12 py-3 dark:border-zinc-800">
+      <div className="relative flex shrink-0 items-center justify-center px-12 py-3 dark:border-zinc-800">
         <Title className="text-sm font-semibold text-foreground">
           Comments{total > 0 ? ` · ${total}` : ""}
         </Title>
@@ -84,7 +84,7 @@ function CommentsPanel({
           type="button"
           onClick={onClose}
           aria-label="Close comments"
-          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand/60"
+          className="absolute right-3 top-1/2 -translate-y-1/2 hidden rounded-full p-1.5 text-muted-foreground outline-hidden hover:bg-muted focus-visible:ring-2 focus-visible:ring-brand/60"
         >
           <X size={20} />
         </button>

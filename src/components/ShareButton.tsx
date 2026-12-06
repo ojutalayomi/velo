@@ -178,7 +178,7 @@ export default function ShareButton({
           {children}
         </DrawerTrigger>
         <DrawerContent className="tablets:hidden">
-          <div className="flex flex-col gap-2 p-2 text-lg">
+          <div className="flex flex-col gap-2 py-2 px-4 text-lg">
             {options.map(({ icon, text, onClick }, index) => {
               return (
                 <span

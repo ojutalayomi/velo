@@ -17,6 +17,7 @@ Import only from `@/lib/trends` (no server dependencies):
 
 - `TrendsResponse`, `Trend`
 - `TREND_CACHE_TTL_MS` = 300000
+- `TREND_EDGE_MAX_AGE_SECONDS` = 60, `TREND_EDGE_STALE_SECONDS` = 60
 - `TREND_WINDOW_HOURS` = 24
 - `TREND_MAX_LIMIT` = 20
 - `TREND_SIDEBAR_LIMIT` = 5
@@ -57,12 +58,20 @@ when loading completes; `generatedAt` is the query's time cutoff, not response t
 A failed refresh returns 500, is not cached, and is retried by the next request;
 expired snapshots are not served as fallback.
 
-HTTP responses use `Cache-Control: no-store` on success and errors. This disables
-browser/CDN caching without disabling the server application snapshot cache.
-Clients may explicitly reuse their own in-memory snapshot for
-`TREND_CACHE_TTL_MS`; HTTP caches must not add another freshness window.
+Errors and rejections (400, 405, 500) use `Cache-Control: no-store`. A successful
+response uses `public, s-maxage=60, stale-while-revalidate=60`
+(`TREND_EDGE_MAX_AGE_SECONDS`, `TREND_EDGE_STALE_SECONDS`). The response is the
+same for everyone and has no personal data, so a shared cache such as the CDN may
+reuse it; this stops every serverless instance from computing its own snapshot.
+`s-maxage` applies to shared caches only: browsers get no freshness lifetime from it.
+Clients may also reuse their own in-memory snapshot for `TREND_CACHE_TTL_MS`.
 Visibility changes/deletions can remain reflected in aggregate counts until the
-next refresh, at most one application TTL after snapshot completion.
+next refresh: at most one application TTL after snapshot completion, plus up to
+`TREND_EDGE_MAX_AGE_SECONDS + TREND_EDGE_STALE_SECONDS` when served through a CDN.
+
+While testing by hand, a new post can therefore take several minutes to appear.
+Restart the dev server to clear the in-process snapshot (it lives on `globalThis`),
+and expect the CDN window on top of that when testing a deployment.
 
 Caption search (text and hashtag) now filters all three collections to public
 posts before pagination. Hashtag queries accept only complete ASCII tag names
@@ -91,6 +100,25 @@ raw-event volume warrants it; neither is enabled automatically by this rollout.
 ## Validation
 
 Backend unit tests live in `src/lib/__tests__/trends*.test.ts` and
-`postSearch.test.ts`. MongoDB is mocked: pipeline/index/query invariants and cache
-and HTTP behavior are covered, but these tests do not replace an integration
-run against a deployed MongoDB instance.
+`postSearch.test.ts`. In those, MongoDB is mocked: pipeline/index/query invariants
+and cache and HTTP behavior are covered, but not what the aggregation actually
+returns.
+
+`trendsMongo.integration.test.ts` runs `loadTrendsSnapshot` against a real MongoDB.
+It starts its own throwaway `mongod` on a random localhost port with a temp data
+directory, so it never touches `.env.local` or any existing database. It covers the
+eligibility rules (one control-checked case per exclusion), hashtag reading, the
+three-author minimum, ranking order, the 20-tag cap and index use. It needs a
+`mongod` binary on `PATH` (or `MONGOD_PATH`); without one it is reported as skipped,
+and `REQUIRE_MONGOD=1` turns that into a failure.
+
+```
+NODE_ENV=test npx jest --forceExit src/lib/__tests__/trendsMongo.integration.test.ts
+```
+
+It runs against a local `mongod`, not a deployed cluster, so it does not replace a
+check against production-sized data (index permissions, real timestamp formats).
+To see what a real database would produce, run `npm run backfill:trends`: it prints
+each hashtag's author count and the current snapshot. Beware that it writes to the
+database in `.env.local`, and with `-- --seed` it inserts posts as the first
+three users it finds.

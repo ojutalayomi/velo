@@ -153,7 +153,9 @@ const Sidebar: React.FC<SidebarProps> = ({ setLoad, activeRoute, setActiveRoute 
       <div
         className={`absolute inset-y-0 left-0 flex flex-col overflow-hidden border-r bg-gray-50 transition-[width,box-shadow] duration-200 dark:bg-zinc-900 dark:text-slate-200 ${isCollapsed ? "w-16" : "w-64 rounded-r-2xl border-r-black/5 shadow-2xl dark:border-r-white/10"}`}
       >
-        <div className="m-2 flex shrink-0 justify-start">
+        {/* Centred on the icon column below: rows are inset 8px + 11px and their icons are 25px wide, so the
+            centre is 31.5px; a 30px logo starts 8px + 8.5px in. */}
+        <div className="mx-2 mb-2 mt-2 flex shrink-0 justify-start px-[8.5px]">
           <Image
             src="/velo11.png"
             className="displayPicture mb-[-5px] mt-[10px]"

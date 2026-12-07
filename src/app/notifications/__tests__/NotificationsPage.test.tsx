@@ -269,3 +269,72 @@ describe("Notifications page", () => {
     expect(await screen.findByText("Alex Johnson and Sam Lee liked your post")).toBeInTheDocument();
   });
 });
+
+describe("Notifications page: a flat list", () => {
+  // The inbox is marked read as soon as it loads, which clears the unread markers; refusing that
+  // call keeps them on screen.
+  function installFetchKeepingUnread(data: NotificationGroup[]) {
+    installFetch(data);
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes("/api/notifications/read") ? jsonResponse({}, 500) : real(input, init)
+    );
+  }
+
+  it("lists each notification as a link to what it is about", async () => {
+    installFetch([
+      group({ groupKey: "a", url: "/alex/posts/p1", unread: false }),
+      group({ groupKey: "b", type: "follow", targetType: "user", url: "/sam", actors: [sam], actorCount: 1, unread: false }),
+    ]);
+    render(<NotificationPage />);
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0].querySelector("a")).toHaveAttribute("href", "/alex/posts/p1");
+    expect(items[1].querySelector("a")).toHaveAttribute("href", "/sam");
+    expect(items[1]).toHaveTextContent("Sam Lee started following you");
+  });
+
+  it("marks only the unread ones", async () => {
+    installFetchKeepingUnread([
+      group({ groupKey: "new", unread: true }),
+      group({ groupKey: "old", type: "follow", targetType: "user", actors: [sam], actorCount: 1, unread: false }),
+    ]);
+    render(<NotificationPage />);
+
+    const [unread, read] = await screen.findAllByRole("listitem");
+    expect(unread.querySelector("[aria-label='Unread notification']")).not.toBeNull();
+    expect(read.querySelector("[aria-label='Unread notification']")).toBeNull();
+  });
+
+  it("shows a snippet without quotation marks around it", async () => {
+    installFetch([group({ type: "comment", snippet: "Nice one", unread: false })]);
+    render(<NotificationPage />);
+
+    expect(await screen.findByText("Nice one")).toBeInTheDocument();
+  });
+
+  it("explains an empty tab", async () => {
+    installFetch([]);
+    const user = userEvent.setup();
+    render(<NotificationPage />);
+
+    expect(await screen.findByText("Likes, replies, follows and mentions will show up here.")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Mentions" }));
+    expect(await screen.findByText("When someone @mentions you, it will show up here.")).toBeInTheDocument();
+  });
+
+  it("has a real back button and a settings toggle", async () => {
+    installFetch([]);
+    const user = userEvent.setup();
+    render(<NotificationPage />);
+    await screen.findByText("You're all caught up.");
+
+    expect(screen.getByRole("button", { name: "Go back" })).toBeInTheDocument();
+    const settings = screen.getByRole("button", { name: "Notification settings" });
+    expect(settings).toHaveAttribute("aria-expanded", "false");
+    await user.click(settings);
+    expect(settings).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(settings.getAttribute("aria-controls")!)).not.toBeNull();
+  });
+});

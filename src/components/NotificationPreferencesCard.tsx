@@ -3,7 +3,6 @@
 import { BellRing, Loader2, MessageSquare, MoonStar, Phone, ShieldCheck, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { DndWindow, NotificationPreferences } from "@/lib/types/type";
 
 const TYPE_OPTIONS = [
@@ -139,22 +138,18 @@ export default function NotificationPreferencesCard() {
 
   if (loading) {
     return (
-      <Card className="border bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <CardContent className="flex items-center gap-2 p-4 text-sm text-gray-500 dark:text-zinc-400">
-          <Loader2 className="size-4 animate-spin" />
-          Loading notification preferences…
-        </CardContent>
-      </Card>
+      <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" />
+        Loading notification preferences…
+      </div>
     );
   }
 
   if (!preferences) {
     return (
-      <Card className="border bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <CardContent className="p-4 text-sm text-red-600 dark:text-red-400">
-          {message?.text ?? "Notification preferences are unavailable."}
-        </CardContent>
-      </Card>
+      <div className="py-4 text-sm text-red-600 dark:text-red-400">
+        {message?.text ?? "Notification preferences are unavailable."}
+      </div>
     );
   }
 
@@ -171,18 +166,16 @@ export default function NotificationPreferencesCard() {
   };
 
   return (
-    <Card className="border bg-white dark:border-zinc-800 dark:bg-zinc-900">
-      <CardHeader className="p-4">
-        <CardTitle className="flex items-center gap-2 text-base dark:text-slate-200">
-          <ShieldCheck size={18} className="text-brand" />
-          Notification preferences
-        </CardTitle>
-        <CardDescription className="dark:text-zinc-400">
-          Choose what reaches this account. Quiet hours pause everything except calls.
-        </CardDescription>
-      </CardHeader>
+    <section className="py-4">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+        <ShieldCheck size={18} className="text-brand" />
+        Notification preferences
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Choose what reaches this account. Quiet hours pause everything except calls.
+      </p>
 
-      <CardContent className="space-y-4 p-4 pt-0">
+      <div className="mt-3 space-y-4">
         <div className="space-y-3">
           {TYPE_OPTIONS.map(({ key, label, description, icon: Icon }) => (
             <div key={key} className="flex items-center justify-between gap-4">
@@ -289,7 +282,7 @@ export default function NotificationPreferencesCard() {
             {message.text}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

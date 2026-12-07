@@ -4,7 +4,6 @@ import { Bell, BellOff, Send, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 export default function PushNotificationSettings() {
@@ -25,27 +24,23 @@ export default function PushNotificationSettings() {
 
   if (!initialized) {
     return (
-      <Card className="border bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <CardContent className="p-4 text-sm text-gray-500 dark:text-zinc-400">
-          Checking notification support…
-        </CardContent>
-      </Card>
+      <div className="py-4">
+        <p className="text-sm text-muted-foreground">Checking notification support…</p>
+      </div>
     );
   }
 
   return (
-    <Card className="border bg-white dark:border-zinc-800 dark:bg-zinc-900">
-      <CardHeader className="p-4">
-        <CardTitle className="flex items-center gap-2 text-base dark:text-slate-200">
-          <Bell size={18} className="text-yellow-500" />
-          Push notifications
-        </CardTitle>
-        <CardDescription className="dark:text-zinc-400">
-          Get alerts for messages, mentions, follows, and calls even when Velo is closed.
-        </CardDescription>
-      </CardHeader>
+    <section className="py-4">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+        <Bell size={18} className="text-yellow-500" />
+        Push notifications
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Get alerts for messages, mentions, follows, and calls even when Velo is closed.
+      </p>
 
-      <CardContent className="space-y-3 p-4 pt-0">
+      <div className="mt-3 space-y-3">
         {!supported ? (
           <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-zinc-400">
             <BellOff size={16} />
@@ -109,7 +104,7 @@ export default function PushNotificationSettings() {
         {testMessage && !error && (
           <p className="text-sm text-green-600 dark:text-green-400">{testMessage}</p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

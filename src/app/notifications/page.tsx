@@ -6,6 +6,7 @@ import {
   Bell,
   Heart,
   Loader2,
+  type LucideIcon,
   MessageCircle,
   Settings,
   UserPlus,
@@ -34,7 +35,7 @@ import {
   type NotificationRemovedEvent,
 } from "@/lib/notificationGroups";
 import type { NotificationGroup, NotificationTab } from "@/lib/types/type";
-import { updateLiveTime } from "@/lib/utils";
+import { cn, updateLiveTime } from "@/lib/utils";
 import { loadFeed, saveFeed, type FeedKey } from "@/lib/feedCache";
 import { useAppDispatch } from "@/redux/hooks";
 import { resetUnread, setUnreadCount } from "@/redux/notificationSlice";
@@ -68,66 +69,88 @@ function initials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-function NotificationIcon({ type }: { type: NotificationGroup["type"] }) {
-  switch (type) {
-    case "like":
-      return <Heart size={18} className="shrink-0 text-red-500" aria-hidden />;
-    case "comment":
-      return <MessageCircle size={18} className="shrink-0 text-blue-500" aria-hidden />;
-    case "follow":
-      return <UserPlus size={18} className="shrink-0 text-green-500" aria-hidden />;
-    case "mention":
-      return <AtSign size={18} className="shrink-0 text-yellow-500" aria-hidden />;
-    default:
-      return <Bell size={18} className="shrink-0 text-gray-500" aria-hidden />;
-  }
-}
+/** The small badge on an avatar that says what kind of notification it is. */
+const BADGES: Record<NotificationGroup["type"], { Icon: LucideIcon; className: string }> = {
+  like: { Icon: Heart, className: "bg-red-500" },
+  comment: { Icon: MessageCircle, className: "bg-sky-500" },
+  follow: { Icon: UserPlus, className: "bg-emerald-500" },
+  mention: { Icon: AtSign, className: "bg-amber-500" },
+};
+const FALLBACK_BADGE = { Icon: Bell, className: "bg-zinc-500" };
+
+const rowHover = "hover:bg-black/3 focus-visible:bg-black/3 dark:hover:bg-white/5 dark:focus-visible:bg-white/5";
 
 function NotificationRow({ group }: { group: NotificationGroup }) {
   const actor = group.actors[0];
   const verified = group.actors.some((item) => item.verified);
+  const { Icon, className: badgeColor } = BADGES[group.type] ?? FALLBACK_BADGE;
 
   return (
-    <Link
-      href={group.url}
-      className={`mb-3 flex cursor-pointer items-start gap-3 rounded-lg border-l-2 bg-white p-4 shadow-md hover:bg-slate-200 dark:bg-zinc-900 dark:shadow-2xl dark:hover:bg-zinc-700 ${
-        group.unread ? "border-brand" : "border-transparent"
-      }`}
-    >
-      <div className="relative shrink-0">
-        <Avatar className="size-10">
-          {actor?.displayPicture ? (
-            <AvatarImage src={actor.displayPicture} alt={actor.name} />
-          ) : null}
-          <AvatarFallback className="text-xs font-semibold">
-            {initials(actor?.name ?? actor?.username ?? "")}
-          </AvatarFallback>
-        </Avatar>
-        <span className="absolute -bottom-1 -right-1 rounded-full bg-white p-0.5 dark:bg-zinc-900">
-          <NotificationIcon type={group.type} />
-        </span>
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-1 font-medium text-gray-800 dark:text-slate-200">
-          <span>{formatNotificationText(group)}</span>
-          {verified && <Statuser />}
-        </p>
-        {group.snippet && (
-          <p className="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-slate-400">
-            “{group.snippet}”
-          </p>
+    <li>
+      <Link
+        href={group.url}
+        className={cn(
+          "flex items-start gap-3 border-b border-border/70 px-4 py-3 outline-hidden transition-colors",
+          rowHover,
+          group.unread && "bg-brand/5"
         )}
-        <p className="mt-1 text-sm text-gray-500 dark:text-slate-500">
-          {updateLiveTime("getlivetime", group.latestAt)}
-        </p>
-      </div>
-      {group.unread && (
-        <span
-          className="mt-2 size-2 shrink-0 rounded-full bg-brand"
-          aria-label="Unread notification"
-        />
-      )}
-    </Link>
+      >
+        <div className="relative shrink-0">
+          <Avatar className="size-10">
+            {actor?.displayPicture ? (
+              <AvatarImage src={actor.displayPicture} alt={actor.name} />
+            ) : null}
+            <AvatarFallback className="text-xs font-semibold">
+              {initials(actor?.name ?? actor?.username ?? "")}
+            </AvatarFallback>
+          </Avatar>
+          <span
+            aria-hidden
+            className={cn(
+              "absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full text-white ring-2 ring-white dark:ring-zinc-900",
+              badgeColor
+            )}
+          >
+            <Icon className={cn("size-2.5", group.type === "like" && "fill-current")} strokeWidth={2.5} />
+          </span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-foreground">
+            {formatNotificationText(group)}
+            {verified && <Statuser className="ml-1 inline-block size-4 align-text-bottom" />}
+          </p>
+          {group.snippet && (
+            <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{group.snippet}</p>
+          )}
+          <p className="mt-1 text-xs text-muted-foreground">
+            {updateLiveTime("getlivetime", group.latestAt)}
+          </p>
+        </div>
+        {group.unread && (
+          <span
+            role="img"
+            className="mt-2 size-2 shrink-0 rounded-full bg-brand"
+            aria-label="Unread notification"
+          />
+        )}
+      </Link>
+    </li>
+  );
+}
+
+function SkeletonRows() {
+  return (
+    <div aria-label="Loading notifications">
+      {[0, 1, 2, 3, 4, 5].map((key) => (
+        <div key={key} className="flex items-start gap-3 border-b border-border/70 px-4 py-3">
+          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2 pt-1">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/3" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -373,98 +396,129 @@ export default function NotificationPage() {
       : tab === "verified"
         ? "No notifications from verified accounts yet."
         : "You're all caught up.";
+  const emptyHint =
+    tab === "mentions"
+      ? "When someone @mentions you, it will show up here."
+      : tab === "verified"
+        ? "Activity from verified accounts will show up here."
+        : "Likes, replies, follows and mentions will show up here.";
 
   return (
-    <div className="h-screen max-h-screen w-full overflow-auto bg-gray-50 dark:bg-zinc-900">
-      <header className="sticky top-0 z-10 flex items-center bg-white p-2 shadow-lg dark:bg-zinc-900">
-        <ArrowLeft
-          size={24}
-          className="cursor-pointer text-gray-600 dark:text-slate-200"
-          onClick={() => navigate()}
-          aria-label="Go back"
-        />
-        <h1 className="ml-4 text-xl font-semibold dark:text-slate-200">Notifications</h1>
-        <button
-          type="button"
-          aria-label="Notification settings"
-          aria-expanded={showSettings}
-          className="ml-auto rounded-full p-2 text-gray-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-zinc-800"
-          onClick={() => setShowSettings((prev) => !prev)}
-        >
-          <Settings size={22} />
-        </button>
+    <div className="h-screen max-h-screen w-full overflow-auto bg-white text-foreground dark:bg-zinc-900">
+      <header className="sticky top-0 z-10 border-b border-border/70 bg-white/90 backdrop-blur-md dark:bg-zinc-900/90">
+        <div className="flex items-center gap-2 px-2 py-2">
+          <button
+            type="button"
+            aria-label="Go back"
+            className="grid size-10 shrink-0 place-items-center rounded-full outline-hidden hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-brand/60 dark:hover:bg-white/10"
+            onClick={() => navigate()}
+          >
+            <ArrowLeft className="size-5" />
+          </button>
+          <h1 className="text-lg font-semibold tracking-tight">Notifications</h1>
+          <button
+            type="button"
+            aria-label="Notification settings"
+            aria-expanded={showSettings}
+            aria-controls="notification-settings"
+            className={cn(
+              "ml-auto grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden hover:bg-black/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/60 dark:hover:bg-white/10",
+              showSettings && "bg-black/5 text-foreground dark:bg-white/10"
+            )}
+            onClick={() => setShowSettings((prev) => !prev)}
+          >
+            <Settings className="size-5" />
+          </button>
+        </div>
+
+        <div>
+          <Tabs value={tab} onValueChange={handleTabChange}>
+            <TabsList className="grid h-auto w-full grid-cols-3 rounded-none bg-transparent p-0">
+              {TABS.map((item) => (
+                <TabsTrigger
+                  key={item.value}
+                  value={item.value}
+                  className={cn(
+                    "relative h-11 rounded-none px-3 text-sm text-muted-foreground",
+                    "hover:bg-black/3 dark:hover:bg-white/5",
+                    "focus-visible:ring-inset focus-visible:ring-offset-0",
+                    "data-active:bg-transparent data-active:font-semibold data-active:text-foreground data-active:shadow-none",
+                    // The underline under the open tab.
+                    "after:absolute after:bottom-0 after:left-1/2 after:h-[3px] after:w-10 after:-translate-x-1/2 after:rounded-full after:bg-brand after:opacity-0 data-active:after:opacity-100"
+                  )}
+                >
+                  {item.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
       </header>
 
       {showSettings && (
-        <section className="space-y-3 border-b border-zinc-200 bg-gray-50 p-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <p className="text-sm text-gray-600 dark:text-slate-400">
-            Your inbox keeps a history of activity. Push alerts and Do Not Disturb are configured
-            separately below.
-          </p>
-          <PushNotificationSettings />
-          <NotificationPreferencesCard />
+        <section
+          id="notification-settings"
+          className="border-b border-border/70 bg-zinc-50/80 dark:bg-white/3"
+        >
+          <div className="divide-y divide-border/70 px-4">
+            <p className="py-3 text-sm text-muted-foreground">
+              Your inbox keeps a history of activity. Push alerts and Do Not Disturb are configured
+              separately below.
+            </p>
+            <PushNotificationSettings />
+            <NotificationPreferencesCard />
+          </div>
         </section>
       )}
 
-      <main className="p-4">
-        <Tabs value={tab} onValueChange={handleTabChange}>
-          <TabsList className="grid w-full grid-cols-3">
-            {TABS.map((item) => (
-              <TabsTrigger key={item.value} value={item.value}>
-                {item.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-
+      <main className="pb-28">
         {offlineCopy && !loading && (
-          <p className="mt-3 text-center text-sm text-gray-500 dark:text-slate-400" role="status">
+          <p
+            className="border-b border-border/70 bg-muted/60 px-4 py-2 text-center text-xs text-muted-foreground"
+            role="status"
+          >
             You&apos;re offline. Showing what was saved on this device.
           </p>
         )}
 
-        <div className="mt-4">
+        <div className="sm:text-sm">
           {loading ? (
-            <div className="space-y-3" aria-label="Loading notifications">
-              {[0, 1, 2, 3].map((key) => (
-                <div key={key} className="flex items-start gap-3 rounded-lg bg-white p-4 dark:bg-zinc-900">
-                  <Skeleton className="size-10 rounded-full" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-1/3" />
-                  </div>
-                </div>
-              ))}
-            </div>
+            <SkeletonRows />
           ) : error ? (
-            <div className="rounded-lg bg-white p-6 text-center dark:bg-zinc-900">
-              <p className="text-gray-600 dark:text-slate-400">{error}</p>
-              <Button className="mt-3" variant="outline" onClick={() => loadPage(tabRef.current, false)}>
+            <div className="flex flex-col items-center px-6 py-20 text-center">
+              <p className="text-muted-foreground">{error}</p>
+              <Button className="mt-4" variant="outline" onClick={() => loadPage(tabRef.current, false)}>
                 Retry
               </Button>
             </div>
           ) : groups.length === 0 ? (
-            <div className="rounded-lg bg-white p-8 text-center dark:bg-zinc-900">
-              <Bell size={28} className="mx-auto text-gray-400 dark:text-slate-500" />
-              <p className="mt-2 text-gray-600 dark:text-slate-400">{emptyMessage}</p>
+            <div className="flex flex-col items-center px-6 py-20 text-center">
+              <span className="grid size-14 place-items-center rounded-full bg-muted text-muted-foreground">
+                <Bell size={26} aria-hidden />
+              </span>
+              <p className="mt-4 text-base font-semibold text-foreground">{emptyMessage}</p>
+              <p className="mt-1 max-w-xs text-sm text-muted-foreground">{emptyHint}</p>
             </div>
           ) : (
             <>
-              {groups.map((group) => (
-                <NotificationRow key={group.groupKey} group={group} />
-              ))}
+              <ul>
+                {groups.map((group) => (
+                  <NotificationRow key={group.groupKey} group={group} />
+                ))}
+              </ul>
               {hasMore && (
-                <div className="flex justify-center pt-2">
-                  <Button
-                    variant="outline"
-                    disabled={loadingMore}
-                    onClick={handleLoadMore}
-                    className="gap-2"
-                  >
-                    {loadingMore ? <Loader2 size={16} className="animate-spin" /> : null}
-                    Load more
-                  </Button>
-                </div>
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={handleLoadMore}
+                  className={cn(
+                    "flex w-full items-center justify-center gap-2 py-4 text-sm font-medium text-brand outline-hidden disabled:opacity-60",
+                    rowHover
+                  )}
+                >
+                  {loadingMore ? <Loader2 size={16} className="animate-spin" /> : null}
+                  Load more
+                </button>
               )}
             </>
           )}

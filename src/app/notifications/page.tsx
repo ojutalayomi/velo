@@ -17,8 +17,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
-import NotificationPreferencesCard from "@/components/NotificationPreferencesCard";
-import PushNotificationSettings from "@/components/PushNotificationSettings";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,7 +78,25 @@ const FALLBACK_BADGE = { Icon: Bell, className: "bg-zinc-500" };
 
 const rowHover = "hover:bg-black/3 focus-visible:bg-black/3 dark:hover:bg-white/5 dark:focus-visible:bg-white/5";
 
-function NotificationRow({ group }: { group: NotificationGroup }) {
+/**
+ * The sentence, with the verified badge held to its last word: a badge that wraps onto a line of its
+ * own looks like a mistake, so the last word and the badge move down together (`nowrap`).
+ */
+function NotificationSentence({ text, verified }: { text: string; verified: boolean }) {
+  if (!verified) return <p className="font-medium text-foreground">{text}</p>;
+  const lastWord = text.lastIndexOf(" ") + 1;
+  return (
+    <p className="font-medium text-foreground">
+      {text.slice(0, lastWord)}
+      <span className="whitespace-nowrap">
+        {text.slice(lastWord)}
+        <Statuser className="ml-1 inline-block size-4 align-text-bottom" />
+      </span>
+    </p>
+  );
+}
+
+function NotificationRow({ group, isNew }: { group: NotificationGroup; isNew: boolean }) {
   const actor = group.actors[0];
   const verified = group.actors.some((item) => item.verified);
   const { Icon, className: badgeColor } = BADGES[group.type] ?? FALLBACK_BADGE;
@@ -92,7 +108,7 @@ function NotificationRow({ group }: { group: NotificationGroup }) {
         className={cn(
           "flex items-start gap-3 border-b border-border/70 px-4 py-3 outline-hidden transition-colors",
           rowHover,
-          group.unread && "bg-brand/5"
+          isNew && "bg-brand/5"
         )}
       >
         <div className="relative shrink-0">
@@ -115,10 +131,7 @@ function NotificationRow({ group }: { group: NotificationGroup }) {
           </span>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-foreground">
-            {formatNotificationText(group)}
-            {verified && <Statuser className="ml-1 inline-block size-4 align-text-bottom" />}
-          </p>
+          <NotificationSentence text={formatNotificationText(group)} verified={verified} />
           {group.snippet && (
             <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{group.snippet}</p>
           )}
@@ -126,7 +139,7 @@ function NotificationRow({ group }: { group: NotificationGroup }) {
             {updateLiveTime("getlivetime", group.latestAt)}
           </p>
         </div>
-        {group.unread && (
+        {isNew && (
           <span
             role="img"
             className="mt-2 size-2 shrink-0 rounded-full bg-brand"
@@ -172,7 +185,10 @@ export default function NotificationPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  // Groups that were unread when this visit loaded them. The inbox is marked read on the server as
+  // soon as it opens (that clears the badge in the nav), but what was new stays marked for as long as
+  // the page is open, across tabs and "Load more", so there is something to see.
+  const [newKeys, setNewKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [offlineCopy, setOfflineCopy] = useState(false);
 
   const nextSkipRef = useRef(0);
@@ -206,12 +222,6 @@ export default function NotificationPage() {
       const body = (await response.json()) as ReadResponse;
       if (typeof body.unreadCount === "number") dispatch(setUnreadCount(body.unreadCount));
       else dispatch(resetUnread());
-
-      setGroups((prev) =>
-        prev.map((group) =>
-          group.latestAt <= openedAt ? { ...group, unread: false } : group
-        )
-      );
     } catch {
       // Offline: try again the next time a list loads.
       markedReadRef.current = false;
@@ -250,10 +260,17 @@ export default function NotificationPage() {
 
         const chunk = body.data ?? [];
         if (!append) {
-          void saveFeed(`notifications:${targetTab}` as FeedKey, userIdRef.current, chunk, {
-            ...(body.pagination as PaginationMeta),
-          });
+          // Saved as read: the inbox is marked read right after this, so a later offline visit
+          // has nothing new to point at.
+          void saveFeed(
+            `notifications:${targetTab}` as FeedKey,
+            userIdRef.current,
+            chunk.map((item) => (item.unread ? { ...item, unread: false } : item)),
+            { ...(body.pagination as PaginationMeta) }
+          );
         }
+        const fresh = chunk.filter((item) => item.unread).map((item) => item.groupKey);
+        if (fresh.length > 0) setNewKeys((prev) => new Set([...prev, ...fresh]));
         setGroups((prev) => (append ? [...prev, ...chunk] : chunk));
         nextSkipRef.current = skip + chunk.length;
         setHasMore(Boolean(body.pagination?.hasMore));
@@ -416,19 +433,13 @@ export default function NotificationPage() {
             <ArrowLeft className="size-5" />
           </button>
           <h1 className="text-lg font-semibold tracking-tight">Notifications</h1>
-          <button
-            type="button"
+          <Link
+            href="/notifications/settings"
             aria-label="Notification settings"
-            aria-expanded={showSettings}
-            aria-controls="notification-settings"
-            className={cn(
-              "ml-auto grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden hover:bg-black/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/60 dark:hover:bg-white/10",
-              showSettings && "bg-black/5 text-foreground dark:bg-white/10"
-            )}
-            onClick={() => setShowSettings((prev) => !prev)}
+            className="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-hidden hover:bg-black/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/60 dark:hover:bg-white/10"
           >
             <Settings className="size-5" />
-          </button>
+          </Link>
         </div>
 
         <div>
@@ -454,22 +465,6 @@ export default function NotificationPage() {
           </Tabs>
         </div>
       </header>
-
-      {showSettings && (
-        <section
-          id="notification-settings"
-          className="border-b border-border/70 bg-zinc-50/80 dark:bg-white/3"
-        >
-          <div className="divide-y divide-border/70 px-4">
-            <p className="py-3 text-sm text-muted-foreground">
-              Your inbox keeps a history of activity. Push alerts and Do Not Disturb are configured
-              separately below.
-            </p>
-            <PushNotificationSettings />
-            <NotificationPreferencesCard />
-          </div>
-        </section>
-      )}
 
       <main className="pb-28">
         {offlineCopy && !loading && (
@@ -503,7 +498,11 @@ export default function NotificationPage() {
             <>
               <ul>
                 {groups.map((group) => (
-                  <NotificationRow key={group.groupKey} group={group} />
+                  <NotificationRow
+                    key={group.groupKey}
+                    group={group}
+                    isNew={group.unread || newKeys.has(group.groupKey)}
+                  />
                 ))}
               </ul>
               {hasMore && (

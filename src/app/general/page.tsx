@@ -76,7 +76,7 @@ const SettingsPage = () => {
             icon={<Bell size={20} />}
             label="Notifications"
             description="Choose what you get notified about"
-            href="/notifications"
+            href="/notifications/settings"
           />
           <SettingsRow
             icon={<LockKeyhole size={20} />}

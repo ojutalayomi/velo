@@ -13,6 +13,7 @@ import {
   ChatInviteSchema,
   ChatParticipant,
   ChatSettings,
+  HiddenTrendSchema,
   InAppNotificationSchema,
   MessageSchema,
   PostBookmarkSchema,
@@ -311,6 +312,14 @@ export class MongoDBClient {
    */
   announcements() {
     return this.db.collection<AnnouncementSchema>("Announcements");
+  }
+
+  /**
+   * Gets the words, phrases and hashtags admins keep off the public trends list.
+   * @returns Collection of hidden trend terms, one row per term key
+   */
+  hiddenTrends() {
+    return this.db.collection<HiddenTrendSchema>("Hidden_Trends");
   }
 
   /**

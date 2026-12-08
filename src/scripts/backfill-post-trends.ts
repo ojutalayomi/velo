@@ -3,8 +3,12 @@
  * trends index, then print the current trending snapshot.
  *
  * Trends only count Posts with:
- *   Visibility: "everyone", Type: "post", string UserId, ISO TimeOfPost in last 24h
- *   Caption hashtags shared by ≥3 distinct authors
+ *   Visibility: "everyone", Type: "post", string UserId, ISO TimeOfPost in last 24h,
+ *   not scheduled and not hidden by a moderator
+ * and then either
+ *   a hashtag used by ≥3 distinct authors, or
+ *   a word or phrase written by ≥5 distinct authors that is well above its normal level
+ *   (needs 2 days and 50 posts of history; see src/lib/trends.md)
  *
  *   npm run backfill:trends
  *   npm run backfill:trends -- --seed   # also create demo hashtag posts if needed
@@ -15,7 +19,15 @@ import { loadEnvFile } from "node:process";
 
 import { type Filter, ObjectId } from "mongodb";
 
-import { extractHashtags, TREND_MIN_AUTHORS, TREND_WINDOW_HOURS } from "../lib/trends";
+import {
+  extractHashtags,
+  TREND_MAX_LIMIT,
+  TREND_MIN_AUTHORS,
+  TREND_WINDOW_HOURS,
+  trendKind,
+  trendLabel,
+} from "../lib/trends";
+import { TREND_BASELINE_MIN_DAYS, TREND_BASELINE_MIN_POSTS } from "../lib/trendRanking";
 import type { PostAuthorFields } from "../lib/postAuthor";
 import type { PostSchema } from "../lib/types/type";
 
@@ -154,7 +166,9 @@ async function main() {
 
   const seed = process.argv.includes("--seed");
   const { MongoDBClient } = await import("../lib/mongodb");
-  const { ensureTrendIndexes, loadTrendsSnapshot } = await import("../lib/trendsServer");
+  const { ensureTrendIndexes, eligiblePostsFilter, loadTrendsSnapshot } = await import(
+    "../lib/trendsServer"
+  );
 
   const wrapper = await new MongoDBClient().init();
   const mongo = await wrapper.getDb();
@@ -204,23 +218,16 @@ async function main() {
     await seedDemoTrends(wrapper);
   }
 
-  const windowStart = new Date(Date.now() - TREND_WINDOW_HOURS * 60 * 60 * 1000).toISOString();
-  const nowIso = new Date().toISOString();
-  const eligible = await posts.countDocuments({
-    Visibility: "everyone",
-    Type: "post",
-    UserId: { $type: "string" },
-    TimeOfPost: { $gte: windowStart, $lte: nowIso },
+  // The same posts trends read, so these numbers match the list below.
+  const windowFilter = eligiblePostsFilter({
+    from: new Date(Date.now() - TREND_WINDOW_HOURS * 60 * 60 * 1000),
+    to: new Date(),
+    includeEnd: true,
   });
+  const eligible = await posts.countDocuments(windowFilter as unknown as Filter<PostSchema>);
 
   const withHashtags = await posts
-    .find({
-      Visibility: "everyone",
-      Type: "post",
-      UserId: { $type: "string" },
-      TimeOfPost: { $gte: windowStart, $lte: nowIso },
-      Caption: { $regex: "#[A-Za-z0-9_]+" },
-    })
+    .find({ ...windowFilter, Caption: { $regex: "#[A-Za-z0-9_]+" } } as unknown as Filter<PostSchema>)
     .project({ Caption: 1, UserId: 1 })
     .limit(200)
     .toArray();
@@ -248,12 +255,18 @@ async function main() {
 
   console.log("\nLoading trends snapshot...");
   const snapshot = await loadTrendsSnapshot();
+  const { inference } = snapshot;
+  console.log(
+    `  plain-text topics: ${inference.enabled ? "on" : "off"} (history: ${inference.baselineDays} days, ${inference.baselinePosts} posts` +
+      `${inference.enabled ? "" : `; needs ${TREND_BASELINE_MIN_DAYS} days and ${TREND_BASELINE_MIN_POSTS} posts`})`
+  );
   if (!snapshot.data.length) {
     console.log("  (empty) — post the same hashtag from ≥3 accounts within 24h, or re-run with --seed");
   } else {
-    for (const trend of snapshot.data) {
+    // What the public list starts with, before anything an admin has hidden is taken out.
+    for (const trend of snapshot.data.slice(0, TREND_MAX_LIMIT)) {
       console.log(
-        `  #${trend.tag}: ${trend.postCount} posts · ${trend.authorCount} people`
+        `  ${trendLabel(trend)} [${trendKind(trend)}]: ${trend.postCount} posts · ${trend.authorCount} people`
       );
     }
   }

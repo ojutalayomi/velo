@@ -689,6 +689,17 @@ export interface AnnouncementSchema {
   expiresAt?: string | null;
 }
 
+/** A word, phrase or hashtag an admin has taken off the public trends list. */
+export interface HiddenTrendSchema {
+  /** The term's `topicKey`, so a term is hidden once however it is written. */
+  _id: string;
+  /** The term as the admin entered it, for display. */
+  term: string;
+  reason?: string;
+  hiddenBy: string;
+  hiddenAt: string;
+}
+
 export type NotificationType = "like" | "comment" | "follow" | "mention";
 
 export type NotificationTarget = "post" | "comment" | "chat_message" | "user" | "status";

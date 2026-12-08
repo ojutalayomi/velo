@@ -42,6 +42,7 @@
     "migrate:emails": "npx --yes tsx --env-file=.env.local src/scripts/normalize-emails.ts",
     "migrate:session-tokens": "npx --yes tsx --env-file=.env.local src/scripts/hash-session-tokens.ts",
     "backfill:trends": "npx --yes tsx --env-file=.env.local src/scripts/backfill-post-trends.ts",
+    "sim:trends": "npx --yes tsx src/scripts/sim-trends.ts",
     "migration": "node ./playground/play.js",
     "check:message-list": "node qa/message-list/check.mjs"
   },

@@ -2,6 +2,8 @@ import { createHmac } from "node:crypto";
 
 import type { Db } from "mongodb";
 
+import { isLoadTestMode } from "@/lib/loadTest";
+
 /**
  * Attempt limits for sign-in, kept in MongoDB so every serverless instance shares one count (the
  * in-memory limiter in `rateLimit.ts` only sees the requests that reach its own instance).
@@ -175,6 +177,7 @@ export async function consumeThrottles(
   rules: ThrottleRule[],
   now: Date = new Date()
 ): Promise<ThrottleResult> {
+  if (isLoadTestMode()) return { allowed: true };
   await ensureThrottleIndex(db);
   const collection = db.collection<Bucket>(COLLECTION);
 

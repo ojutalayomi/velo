@@ -21,6 +21,7 @@ import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
 import { AccountType } from "@/lib/types/user";
 import { isValidPassword, PASSWORD_RULE_MESSAGE } from "@/lib/passwordPolicy";
+import { isLoadTestMode } from "@/lib/loadTest";
 
 export async function POST(request: NextRequest) {
   try {
@@ -103,7 +104,8 @@ export async function POST(request: NextRequest) {
       response.cookies.set(cookie.name, cookie.value, cookie.options);
       return response;
     };
-    const sendLater = (job: () => Promise<unknown>) =>
+    const sendLater = (job: () => Promise<unknown>) => {
+      if (isLoadTestMode()) return;
       after(async () => {
         try {
           await job();
@@ -111,6 +113,7 @@ export async function POST(request: NextRequest) {
           console.error("Failed to send sign-up email:", error);
         }
       });
+    };
 
     if (byEmail?.isEmailConfirmed) {
       sendLater(() => accountExistsEmail(email, byEmail.firstname, byEmail.lastname, BaseUrl + "accounts/login"));

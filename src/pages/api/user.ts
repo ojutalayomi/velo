@@ -7,6 +7,7 @@ import nodemailer from "nodemailer";
 import { SocialMediaUser } from "@/lib/class/User";
 import { clientAddress, consumeThrottles, loginThrottleRules } from "@/lib/authThrottle";
 import { generateEmailHtml } from "@/lib/email";
+import { isLoadTestMode } from "@/lib/loadTest";
 import { parseLoginBody } from "@/lib/loginRules";
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
@@ -84,9 +85,17 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     await user.setSession(db, req.headers["user-agent"], "page", res);
 
-    await sendSignInEmail(user.email, user.firstname, user.lastname, time);
-
+    // Answer first, so signing in never waits on Gmail. The handler still awaits the email below,
+    // so the function stays alive until it is sent; a failed email no longer fails the sign-in.
     res.status(200).json(user.getClientSafeData());
+
+    if (!isLoadTestMode()) {
+      try {
+        await sendSignInEmail(user.email, user.firstname, user.lastname, time);
+      } catch (error) {
+        console.error("Failed to send sign-in email:", error);
+      }
+    }
   } catch (error) {
     if (error instanceof AccountSuspendedError) {
       return res.status(403).json({ error: SUSPENDED_MESSAGE, code: "suspended" });

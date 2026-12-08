@@ -254,9 +254,9 @@ NODE_ENV=test npx jest --forceExit src/lib/__tests__/trendsMongo.integration.tes
 ```
 
 It runs against a local `mongod`, not a deployed cluster, so it does not replace a check against
-production-sized data (index permissions, real timestamp formats, how long the baseline read takes).
-To see what a real database would produce, run `npm run backfill:trends`: it prints the current
-snapshot. Beware that it writes to the database in `.env.local`, and with `-- --seed` it inserts
+the real database (index permissions, real timestamp formats, how long the baseline read takes).
+`npm run sim:trends:live` (below) is that check. `npm run backfill:trends` also prints the current
+snapshot, but beware that it writes to the database in `.env.local`, and with `-- --seed` it inserts
 posts as the first three users it finds.
 
 ## Simulating a day
@@ -288,6 +288,48 @@ tagged and written posts, a lower people bar) makes it fail.
 
 Under `--keep` it prints the `MONGOLINK` and `MONGODB_DATABASE` to start the web app with. The
 people are `sim_user_001` to `sim_user_150`.
+
+## Simulating on the real database
+
+`npm run sim:trends:live` plays a smaller day into the database in `.env.local`, for when you want to
+know how Trending behaves on the real deployment (Atlas, the real index, real timestamps), or to
+look at it in the app signed in as yourself. It writes into a real database, so it is built to leave
+no trace:
+
+```
+npm run sim:trends:live                          # dry run: looks, writes nothing
+npm run sim:trends:live -- --apply=<db>          # adds the posts, shows Trending after each step, removes them
+npm run sim:trends:live -- --apply=<db> --keep   # leaves them in, to look at in the app
+npm run sim:trends:live -- --clean=<db>          # removes what --keep left
+```
+
+- **A write needs the database name spelled out** (`--apply=mydb`), so a copied command cannot
+  reach another database. It prints the cluster host and database name, never the connection string.
+- **It inserts posts and nothing else.** No users, likes, comments or hidden trends, and no index:
+  it stops if the trends index is missing. The simulated people have no account, so the app shows
+  their posts as "Deleted user".
+- **Every post is marked** `_seed: "trends-sim-live"` with the id of the run, and only those are
+  ever deleted. At the end it checks that none are left and says whether the real posts changed.
+  Ctrl-C removes what was added (it waits for an insert already on its way, so nothing is missed).
+  A second `--apply` is refused while a `--keep` is still in place.
+- **Looking at the kept posts makes the app record analytics for them** (`Post_Analytics`, which never
+  expires). Those rows name the post by its PostID, so `--clean` finds them by the `sim-live-`
+  prefix that only simulated posts have and removes them too. Likes, comments, bookmarks and hidden
+  terms you add yourself are not touched: just look.
+- **Real posts count like any others**, so the result is Trending with this day on top of the real
+  posts. If real posts from the last 24 hours exist, "exactly these are trending" is relaxed to
+  "these are trending", because the real posts may add trends of their own.
+- **The day is smaller** than the throwaway one: 40 people, three days of ordinary chatter (40 posts
+  a day) as the baseline, then a hashtag that others also write out, a plain-text topic, a Yoruba
+  and English topic, a spammer and a private person's name (189 posts, 16 expectations). It leaves out
+  the steps that need other collections (private, friends-only and scheduled posts, hiding, likes);
+  the throwaway day covers those.
+- **Under `--keep`** the bursts are dated within the last three hours, so Trending keeps showing
+  them for about 21 hours. The app caches the list for up to 5 minutes. If you try the hide switch
+  on the name, use Show again afterwards: `--clean` does not touch hidden terms.
+
+It reuses the throwaway day's captions (`src/lib/devtools/trendSimCorpus.ts`), so both tell the same
+story.
 
 ## Known limits
 

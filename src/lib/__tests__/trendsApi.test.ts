@@ -3,9 +3,9 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import handle from "../../pages/api/trends";
 import type { TrendsResponse } from "../trends";
-import { getTrendsSnapshot } from "../trendsServer";
+import { getPublicTrends } from "../trendsServer";
 
-jest.mock("../trendsServer", () => ({ getTrendsSnapshot: jest.fn() }));
+jest.mock("../trendsServer", () => ({ getPublicTrends: jest.fn() }));
 
 const snapshot: TrendsResponse = {
   data: Array.from({ length: 20 }, (_, i) => ({
@@ -37,7 +37,7 @@ function cacheControl(res: ReturnType<typeof response>) {
 }
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(getTrendsSnapshot).mockResolvedValue(snapshot);
+  jest.mocked(getPublicTrends).mockResolvedValue(snapshot);
 });
 
 describe("GET /api/trends", () => {
@@ -53,16 +53,27 @@ describe("GET /api/trends", () => {
       expect(cacheControl(res)).toBe("public, s-maxage=60, stale-while-revalidate=60");
       expect(res.json).toHaveBeenCalledWith({ ...snapshot, data: snapshot.data.slice(0, count) });
       expect(snapshot.data).toHaveLength(20);
-      expect(getTrendsSnapshot).toHaveBeenCalledTimes(1);
+      expect(getPublicTrends).toHaveBeenCalledTimes(1);
     }
   );
+  it("sends only the public fields, even if the server list carries more", async () => {
+    jest
+      .mocked(getPublicTrends)
+      .mockResolvedValueOnce({ ...snapshot, inference: { enabled: true } } as TrendsResponse);
+    const res = await call(request("1"));
+    expect(res.json).toHaveBeenCalledWith({
+      data: snapshot.data.slice(0, 1),
+      windowHours: 24,
+      generatedAt: snapshot.generatedAt,
+    });
+  });
   it.each(["0", "21", "1.5", "1e1", "", " 5", ["5"], ["1", "2"]])(
     "rejects invalid limit %p before touching the database/cache",
     async (limit) => {
       const res = await call(request(limit));
       expect(res.status).toHaveBeenCalledWith(400);
       expect(cacheControl(res)).toBe("no-store");
-      expect(getTrendsSnapshot).not.toHaveBeenCalled();
+      expect(getPublicTrends).not.toHaveBeenCalled();
     }
   );
   it("rejects non-GET methods with Allow", async () => {
@@ -70,10 +81,10 @@ describe("GET /api/trends", () => {
     expect(res.status).toHaveBeenCalledWith(405);
     expect(cacheControl(res)).toBe("no-store");
     expect(res.setHeader).toHaveBeenCalledWith("Allow", "GET");
-    expect(getTrendsSnapshot).not.toHaveBeenCalled();
+    expect(getPublicTrends).not.toHaveBeenCalled();
   });
   it("returns a generic error and no-store on refresh failure", async () => {
-    jest.mocked(getTrendsSnapshot).mockRejectedValueOnce(new Error("private db details"));
+    jest.mocked(getPublicTrends).mockRejectedValueOnce(new Error("private db details"));
     const log = jest.spyOn(console, "error").mockImplementation(() => {});
     try {
       const res = await call(request());

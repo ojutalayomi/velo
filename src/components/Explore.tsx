@@ -16,6 +16,7 @@ import { submitFollowUpdate } from "@/lib/followApi";
 import { fetchExplorePeople, fetchExplorePosts, type ExplorePerson } from "@/lib/getStatus";
 import { isImageUrl } from "@/lib/mediaType";
 import type { ClientPostSchema } from "@/lib/types/type";
+import { trendHref, trendLabel } from "@/lib/trends";
 import { getServerTrendsState, getTrendsState, refreshTrends, subscribeTrends } from "@/lib/trendsClient";
 
 import { ExploreSearchPanel } from "@/components/ExploreSearchPanel";
@@ -442,10 +443,10 @@ const Explore = () => {
               {trends.map((t) => (
                 <Link
                   key={t.tag}
-                  href={`/hashtag/${encodeURIComponent(t.tag)}`}
+                  href={trendHref(t)}
                   className="shrink-0 rounded-full bg-brand/10 px-3 py-1.5 text-sm font-medium text-brand transition-colors hover:bg-brand/20"
                 >
-                  #{t.tag}
+                  {trendLabel(t)}
                   <span className="ml-1.5 text-xs font-normal opacity-70">{compact(t.postCount)}</span>
                 </Link>
               ))}

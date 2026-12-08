@@ -4,7 +4,9 @@ import {
   TREND_CACHE_TTL_MS,
   TREND_MAX_LIMIT,
   TREND_MIN_AUTHORS,
+  TREND_TOPIC_MIN_AUTHORS,
   TREND_WINDOW_HOURS,
+  trendKind,
   type TrendsResponse,
 } from "./trends";
 
@@ -54,6 +56,27 @@ function publish(next: TrendsState) {
   listeners.forEach((listener) => listener());
 }
 
+const HASHTAG_TAG = /^[a-z0-9_]+$/;
+/** One or two words of letters, marks, digits and apostrophes, as people wrote them. */
+const TOPIC_TAG = /^[\p{L}\p{M}\p{N}'’]+(?: [\p{L}\p{M}\p{N}'’]+)?$/u;
+
+function isTrend(trend: unknown): boolean {
+  if (!trend || typeof trend !== "object") return false;
+  const { tag, kind, postCount, authorCount } = trend as Record<string, unknown>;
+  // A list saved before topics existed has no kind: those are hashtags.
+  if (kind !== undefined && kind !== "hashtag" && kind !== "topic") return false;
+  const isTopic = trendKind({ kind }) === "topic";
+  return (
+    typeof tag === "string" &&
+    tag.length <= 60 &&
+    (isTopic ? TOPIC_TAG : HASHTAG_TAG).test(tag) &&
+    Number.isSafeInteger(postCount) &&
+    Number.isSafeInteger(authorCount) &&
+    (authorCount as number) >= (isTopic ? TREND_TOPIC_MIN_AUTHORS : TREND_MIN_AUTHORS) &&
+    (postCount as number) >= (authorCount as number)
+  );
+}
+
 function isSnapshot(value: unknown): value is TrendsResponse {
   if (!value || typeof value !== "object") return false;
   const data = value as TrendsResponse;
@@ -63,16 +86,7 @@ function isSnapshot(value: unknown): value is TrendsResponse {
     Number.isFinite(Date.parse(data.generatedAt)) &&
     Array.isArray(data.data) &&
     data.data.length <= TREND_MAX_LIMIT &&
-    data.data.every(
-      (trend) =>
-        trend &&
-        typeof trend.tag === "string" &&
-        /^[a-z0-9_]+$/.test(trend.tag) &&
-        Number.isSafeInteger(trend.postCount) &&
-        Number.isSafeInteger(trend.authorCount) &&
-        trend.authorCount >= TREND_MIN_AUTHORS &&
-        trend.postCount >= trend.authorCount
-    )
+    data.data.every(isTrend)
   );
 }
 

@@ -39,6 +39,52 @@ it("limits the sidebar to five tags and links to existing hashtag feeds and full
   expect(screen.getByRole("link", { name: "See All" })).toHaveAttribute("href", "/trending");
   expect(screen.getAllByText("30 posts · 3 people")).toHaveLength(5);
 });
+describe("topics written in plain text", () => {
+  const mixed = {
+    ...snapshot,
+    data: [
+      { tag: "velo", kind: "hashtag" as const, postCount: 9, authorCount: 7 },
+      { tag: "Fuel price", kind: "topic" as const, postCount: 12, authorCount: 8 },
+      { tag: "Nàìjíríà ọjọ́", kind: "topic" as const, postCount: 6, authorCount: 5 },
+      // A list saved before topics existed has no kind: a hashtag.
+      { tag: "older", postCount: 4, authorCount: 3 },
+    ],
+  };
+
+  it("shows a hashtag with # and a topic as people wrote it", () => {
+    setState({ snapshot: mixed });
+    render(<TrendingTopics />);
+    expect(screen.getByText("#velo")).toBeInTheDocument();
+    expect(screen.getByText("Fuel price")).toBeInTheDocument();
+    expect(screen.queryByText("#Fuel price")).not.toBeInTheDocument();
+    expect(screen.getByText("#older")).toBeInTheDocument();
+  });
+
+  it("opens the hashtag feed for a hashtag and a text search for a topic", () => {
+    setState({ snapshot: mixed });
+    render(<TrendingTopics />);
+    expect(screen.getByRole("link", { name: /#velo/ })).toHaveAttribute("href", "/hashtag/velo");
+    expect(screen.getByRole("link", { name: /Fuel price/ })).toHaveAttribute(
+      "href",
+      "/search?q=Fuel%20price"
+    );
+    expect(screen.getByRole("link", { name: /Nàìjíríà ọjọ́/ })).toHaveAttribute(
+      "href",
+      `/search?q=${encodeURIComponent("Nàìjíríà ọjọ́")}`
+    );
+    expect(screen.getByRole("link", { name: /#older/ })).toHaveAttribute("href", "/hashtag/older");
+  });
+
+  it("does the same on the full page", () => {
+    setState({ snapshot: mixed });
+    render(<TrendingTopics variant="page" />);
+    expect(screen.getByRole("link", { name: /Fuel price/ })).toHaveAttribute(
+      "href",
+      "/search?q=Fuel%20price"
+    );
+    expect(screen.getByRole("link", { name: /#velo/ })).toHaveAttribute("href", "/hashtag/velo");
+  });
+});
 it("shows the full list in the page variant", () => {
   setState({ snapshot });
   render(<TrendingTopics variant="page" />);

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 const tabs = [
   { href: "/admin", label: "Users" },
   { href: "/admin/reports", label: "Reports" },
+  { href: "/admin/trends", label: "Trends" },
   { href: "/admin/announcements", label: "Announcements" },
   { href: "/admin/audit", label: "Audit log" },
 ];
@@ -12,7 +13,7 @@ const tabs = [
 export default function AdminNav() {
   const pathname = usePathname();
   return (
-    <nav className="mx-auto flex max-w-4xl gap-4 border-b px-4 pt-4">
+    <nav className="no-scrollbar mx-auto flex max-w-4xl gap-4 overflow-x-auto whitespace-nowrap border-b px-4 pt-4">
       {tabs.map((t) => (
         <Link
           key={t.href}

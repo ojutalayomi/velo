@@ -4,7 +4,7 @@ import { ChevronRight, Flame, RefreshCw, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useSyncExternalStore } from "react";
 
-import { TREND_MAX_LIMIT, TREND_SIDEBAR_LIMIT } from "@/lib/trends";
+import { TREND_MAX_LIMIT, TREND_SIDEBAR_LIMIT, trendHref, trendLabel } from "@/lib/trends";
 import {
   getServerTrendsState,
   getTrendsState,
@@ -97,8 +97,8 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
         <div className={isPage ? "flex flex-col items-center gap-2 py-12 text-center" : ""}>
           {isPage && <TrendingUp size={32} className="text-zinc-400" />}
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            No trending conversations yet. Hashtags appear when at least three people post about
-            them.
+            No trending conversations yet. A topic appears when several people post about the same
+            thing, with or without a hashtag.
           </p>
         </div>
       )}
@@ -145,7 +145,7 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
               return (
                 <li key={trend.tag}>
                   <Link
-                    href={`/hashtag/${encodeURIComponent(trend.tag)}`}
+                    href={trendHref(trend)}
                     className="group flex min-w-0 items-center gap-4 rounded-2xl bg-white p-4 shadow-xs transition-colors hover:bg-zinc-50 focus-visible:outline-solid focus-visible:outline-brand dark:bg-zinc-900 dark:hover:bg-zinc-800"
                   >
                     <span
@@ -160,7 +160,7 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
-                        <span className="truncate text-base font-semibold">#{trend.tag}</span>
+                        <span className="truncate text-base font-semibold">{trendLabel(trend)}</span>
                         {hot && <Flame size={14} className="shrink-0 text-orange-500" />}
                       </span>
                       <span className="block text-xs text-gray-500 dark:text-gray-400">
@@ -214,11 +214,11 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
           {trends.map((trend, index) => (
             <li key={trend.tag}>
               <Link
-                href={`/hashtag/${encodeURIComponent(trend.tag)}`}
+                href={trendHref(trend)}
                 className="block min-w-0 rounded-lg px-2 py-3 transition-colors hover:bg-gray-50 focus-visible:outline-solid focus-visible:outline-brand dark:hover:bg-zinc-700"
               >
                 <p className="text-xs text-gray-500 dark:text-gray-400">{index + 1} · Trending</p>
-                <p className="truncate text-sm font-semibold">#{trend.tag}</p>
+                <p className="truncate text-sm font-semibold">{trendLabel(trend)}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   {formatCount(trend.postCount)} {trend.postCount === 1 ? "post" : "posts"} ·{" "}
                   {formatCount(trend.authorCount)} people

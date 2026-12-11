@@ -10,11 +10,11 @@
   @font-face { font-family: "Raleway"; src: url("/fonts/Raleway-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "Raleway"; src: url("/fonts/Raleway-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
   @font-face { font-family: "Raleway"; src: url("/fonts/Raleway-SemiBold.ttf") format("truetype"); font-weight: 600 700; font-display: swap; }
-  /* Tokens mirror the app: zinc neutrals from globals.css, brand #ff6257 from tailwind.config.ts, Raleway, 0.5rem radius. */
+  /* Tokens mirror the app: zinc neutrals from globals.css, brand var(--brand) from tailwind.config.ts, Raleway, 0.5rem radius. */
   :root {
     --bg: #ffffff; --alt: #f8f9fb; --fg: #09090b; --muted: #5b5b66; --line: #e4e4e7;
-    --brand: #ff6257; --accent: #d6402f; --accent-soft: #fff0ee;
-    --hero-from: #ff6257; --hero-to: #ff8f86; --hero-fg: #ffffff;
+    --brand: var(--brand); --accent: #d6402f; --accent-soft: #fff0ee;
+    --hero-from: var(--brand); --hero-to: #ff8f86; --hero-fg: #ffffff;
     --ok: #12795a; --radius: 12px;
     --font: "Raleway", system-ui, -apple-system, "Segoe UI", sans-serif;
     color-scheme: light;
@@ -22,13 +22,13 @@
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #09090b; --alt: #131316; --fg: #fafafa; --muted: #a1a1aa; --line: #27272a;
-      --brand: #ff6257; --accent: #ff7b71; --accent-soft: #2a1614;
+      --brand: var(--brand); --accent: #ff7b71; --accent-soft: #2a1614;
       --hero-from: #c9372d; --hero-to: #e0564c; --ok: #4fd1a5; color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
     --bg: #09090b; --alt: #131316; --fg: #fafafa; --muted: #a1a1aa; --line: #27272a;
-    --brand: #ff6257; --accent: #ff7b71; --accent-soft: #2a1614;
+    --brand: var(--brand); --accent: #ff7b71; --accent-soft: #2a1614;
     --hero-from: #c9372d; --hero-to: #e0564c; --ok: #4fd1a5; color-scheme: dark;
   }
   * { box-sizing: border-box; }

@@ -35,6 +35,7 @@ export function ExpressionPicker({
   onGif,
   triggerClassName,
   only,
+  onOpenChange,
   children,
 }: {
   userId: string;
@@ -43,11 +44,17 @@ export function ExpressionPicker({
   triggerClassName?: string;
   /** "gif": just the GIF and sticker tabs (no emoji), for a button of its own. */
   only?: "gif";
+  /** Told when the picker opens or closes, e.g. to keep a surrounding layout from changing under it. */
+  onOpenChange?: (open: boolean) => void;
   children?: React.ReactNode;
 }) {
   const { theme } = useTheme();
   const isMobile = useMediaQuery(MOBILE_QUERY);
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [tab, setTab] = useState<Tab>(only === "gif" ? "gifs" : "emoji");
 
   const tabs: { id: Tab; label: string }[] = [

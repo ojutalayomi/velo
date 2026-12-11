@@ -493,7 +493,7 @@ const ChatTextarea = ({
             <TextAreaBox
               value={newMessage}
               onChange={setNewMessage}
-              highlightColor="#ff6257"
+              highlightColor="#var(--brand)"
               id="txt"
               placeholder="Type a message..."
               minHeight={20}
@@ -916,7 +916,7 @@ const UploadDialog = ({
               <TextAreaBox
                 value={newMessage}
                 onChange={setNewMessage}
-                highlightColor="#ff6257"
+                highlightColor="#var(--brand)"
                 placeholder="Add a caption..."
                 minHeight={20}
                 maxHeight={120}

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import CommentsDrawer from "@/components/CommentsDrawer";
@@ -24,6 +24,12 @@ jest.mock("@/app/providers/UserProvider", () => ({ useUser: () => ({ userdata: m
 jest.mock("@/redux/hooks", () => ({ useAppDispatch: () => mockDispatch }));
 jest.mock("@/lib/getStatus", () => ({ fetchCommentsPage: jest.fn() }));
 jest.mock("@/components/VerificationComponent", () => ({ Statuser: () => null }));
+const mockUpload = jest.fn();
+const mockToast = { error: jest.fn(), warning: jest.fn() };
+jest.mock("@/lib/postMediaUpload", () => ({ uploadPostMedia: (...a: unknown[]) => mockUpload(...a) }));
+jest.mock("@/lib/toast", () => ({
+  toast: { error: (...a: unknown[]) => mockToast.error(...a), warning: (...a: unknown[]) => mockToast.warning(...a) },
+}));
 jest.mock("@/lib/klipy", () => ({
   ...jest.requireActual("@/lib/klipy"),
   klipyEnabled: () => true,
@@ -52,7 +58,14 @@ jest.mock("@/components/chat/ExpressionPicker", () => ({
 
 const fetchPage = fetchCommentsPage as jest.Mock;
 
+const photo = (name = "a.png", type = "image/png") => new File(["x"], name, { type });
+const choose = (...files: File[]) =>
+  fireEvent.change(screen.getByLabelText("Choose photos or videos"), { target: { files } });
+const UPLOADED = "https://post-s.s3.amazonaws.com/2026/12/11/me/a-ab12.png";
+
 beforeAll(() => {
+  URL.createObjectURL = jest.fn(() => "blob:preview");
+  URL.revokeObjectURL = jest.fn();
   window.matchMedia = ((q: string) =>
     ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }) as unknown as MediaQueryList) as typeof window.matchMedia;
   window.IntersectionObserver = class {
@@ -125,6 +138,7 @@ function setup(props: Partial<React.ComponentProps<typeof CommentsDrawer>> = {})
 beforeEach(() => {
   jest.clearAllMocks();
   mockUser = { _id: "me", displayPicture: "" };
+  mockUpload.mockResolvedValue([UPLOADED]);
   Object.keys(socketHandlers).forEach((k) => delete socketHandlers[k]);
   fetchPage.mockImplementation(async (parentId: string) => {
     if (parentId === "reel") return page([first, gifComment]);
@@ -179,6 +193,24 @@ describe("CommentsDrawer: comments and replies", () => {
     expect(await screen.findByText("Lovely!")).toBeInTheDocument();
     expect(screen.getByAltText("Dancing cat")).toHaveAttribute("src", "https://static.klipy.com/cat.webp");
     expect(fetchPage).toHaveBeenCalledWith("reel", 0, 20, "desc");
+  });
+
+  it("shows the photos and videos a comment carries, with or without words", async () => {
+    const media = (name: string) => `https://post-s.s3.amazonaws.com/2026/12/11/abc/${name}`;
+    fetchPage.mockImplementation(async (parentId: string) =>
+      parentId === "reel"
+        ? page([
+            make({ _id: "m1", PostID: "m1", ParentId: "reel", Username: "kemi", Caption: "Look at this", Image: [media("a.png"), media("b.mp4")] }),
+            make({ _id: "m2", PostID: "m2", ParentId: "reel", Username: "tolu", Caption: "", Image: [media("c.jpg")] }),
+          ])
+        : page([])
+    );
+    setup();
+    expect(await screen.findByText("Look at this")).toBeInTheDocument();
+    expect(screen.getAllByRole("group", { name: "Photos and videos" })).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "Open photo 1 of 2" })).toHaveAttribute("href", media("a.png"));
+    expect(screen.getByLabelText("video 2 of 2")).toHaveAttribute("src", media("b.mp4"));
+    expect(screen.getByRole("link", { name: "Open photo" })).toHaveAttribute("href", media("c.jpg"));
   });
 
   it("counts the comments in the title", async () => {
@@ -280,6 +312,88 @@ describe("CommentsDrawer: writing", () => {
         Gif: expect.objectContaining({ provider: "klipy", kind: "stickers", slug: "wave", url: "https://static.klipy.com/wave.webp" }),
       })
     );
+  });
+
+  it("sends photos and videos with the comment, once they are uploaded", async () => {
+    setup();
+    await screen.findByText("Lovely!");
+    await userEvent.type(screen.getByRole("textbox", { name: "Write a comment" }), "Look");
+    choose(photo("a.png"));
+    expect(screen.getByAltText("a.png")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Send comment" }));
+    await waitFor(() => expect(mockEmit).toHaveBeenCalled());
+    expect(mockUpload).toHaveBeenCalledWith([expect.objectContaining({ name: "a.png" })]);
+    expect(mockEmit).toHaveBeenCalledWith(
+      "post",
+      expect.objectContaining({ Type: "comment", ParentId: "reel", Caption: "Look", Image: [UPLOADED] })
+    );
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Write a comment" })).toHaveValue(""));
+    expect(screen.queryByAltText("a.png")).toBeNull();
+    expect(mockDispatch).toHaveBeenCalled(); // the reel's comment count goes up
+  });
+
+  it("sends a photo with no words, and lets one be taken off first", async () => {
+    setup();
+    await screen.findByText("Lovely!");
+    const send = screen.getByRole("button", { name: "Send comment" });
+    expect(send).toBeDisabled();
+    choose(photo("a.png"), photo("b.png"));
+    expect(send).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Remove a.png" }));
+    await userEvent.click(send);
+    await waitFor(() => expect(mockEmit).toHaveBeenCalled());
+    expect(mockUpload).toHaveBeenCalledWith([expect.objectContaining({ name: "b.png" })]);
+    expect(mockEmit).toHaveBeenCalledWith("post", expect.objectContaining({ Caption: "", Image: [UPLOADED] }));
+  });
+
+  it("sends photos to the comment being answered, and then goes back to the reel", async () => {
+    setup();
+    await userEvent.click(await screen.findByRole("button", { name: "Reply to bola" }));
+    choose(photo("a.png"));
+    await userEvent.click(screen.getByRole("button", { name: "Send comment" }));
+    await waitFor(() => expect(mockEmit).toHaveBeenCalled());
+    expect(mockEmit).toHaveBeenCalledWith(
+      "post",
+      expect.objectContaining({ ParentId: "c1", Image: [UPLOADED] })
+    );
+    // The reply chip stays until the upload is done, then the drawer goes back to the reel.
+    await waitFor(() => expect(screen.queryByText(/Replying to/)).toBeNull());
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
+  it("keeps what was written and says so when the upload fails", async () => {
+    mockUpload.mockRejectedValue(new Error("Couldn't upload a.png."));
+    setup();
+    await screen.findByText("Lovely!");
+    await userEvent.type(screen.getByRole("textbox", { name: "Write a comment" }), "keep me");
+    choose(photo("a.png"));
+    await userEvent.click(screen.getByRole("button", { name: "Send comment" }));
+    await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith("Couldn't upload a.png."));
+    expect(mockEmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Write a comment" })).toHaveValue("keep me");
+    expect(screen.getByAltText("a.png")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send comment" })).toBeEnabled());
+  });
+
+  it("refuses a file a comment can't carry", async () => {
+    setup();
+    await screen.findByText("Lovely!");
+    choose(photo("song.mp3", "audio/mpeg"));
+    expect(mockToast.warning).toHaveBeenCalledWith(expect.stringContaining("song.mp3"));
+    expect(screen.queryByRole("list", { name: "Attached media" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send comment" })).toBeDisabled();
+  });
+
+  it("sends a signed-out visitor to sign in, without opening the file chooser", async () => {
+    mockUser = { _id: "", displayPicture: "" };
+    const open = jest.spyOn(HTMLInputElement.prototype, "click");
+    const { onRequireSignIn } = setup();
+    await screen.findByText("Lovely!");
+    await userEvent.click(screen.getByRole("button", { name: "Add photos or videos" }));
+    expect(onRequireSignIn).toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 
   it("adds an emoji to the words", async () => {

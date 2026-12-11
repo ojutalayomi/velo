@@ -2,6 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 
+import { CommentGallery } from "@/components/comments/CommentGallery";
 import { PostGif } from "@/components/post/PostGif";
 import { renderTextWithLinks } from "@/components/RenderTextWithLinks";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -32,7 +33,7 @@ const linkButton =
   "rounded-sm text-xs font-semibold text-muted-foreground outline-hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand/60";
 
 /**
- * One comment: who, when, what (words, a GIF or a sticker), a Reply button, and its replies
+ * One comment: who, when, what (words, photos or videos, a GIF or a sticker), a Reply button, and its replies
  * underneath once opened. Replies stay one step in from their comment however deep they go, so a
  * long conversation does not walk off the edge of a phone; a reply to a reply says who it answers.
  */
@@ -80,6 +81,7 @@ export function CommentItem({
               {renderTextWithLinks(comment.Caption)}
             </p>
           )}
+          <CommentGallery urls={comment.Image} className="mt-1.5" />
           {comment.Gif && <PostGif gif={comment.Gif} className="mt-1.5" />}
           {canReply && (
             <div className="mt-1.5 flex items-center gap-4">

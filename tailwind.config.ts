@@ -11,7 +11,7 @@ const config: Config = {
   theme: {
     extend: {
       backgroundColor: {
-        brand: "#ff6257",
+        brand: "var(--brand)",
         tomatom: "#ff625794",
       },
       backgroundImage: {
@@ -23,7 +23,7 @@ const config: Config = {
         "bar-dark": "0 0 0.1em hsl(0deg 0% 100%)",
       },
       colors: {
-        brand: "#ff6257",
+        brand: "var(--brand)",
         tomatom: "#ff625794",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",

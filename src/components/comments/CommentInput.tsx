@@ -1,10 +1,11 @@
 "use client";
 
-import { Send, SmilePlus, X } from "lucide-react";
+import { Loader2, Send, SmilePlus, X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 
 import { useUser } from "@/app/providers/UserProvider";
 import { ExpressionPicker } from "@/components/chat/ExpressionPicker";
+import { CommentMediaButton, CommentMediaStrip } from "@/components/comments/CommentMedia";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAutoGrow } from "@/hooks/useAutoGrow";
 import { useCommentComposer } from "@/hooks/useCommentComposer";
@@ -12,9 +13,9 @@ import { klipyEnabled } from "@/lib/klipy";
 import type { ClientPostSchema } from "@/lib/types/type";
 
 /**
- * Where a comment is written: words and emoji, and GIFs and stickers when KLIPY is set up. It answers
- * the post, or the comment chosen with Reply (the chip above says which). A GIF or sticker is sent
- * as soon as it is picked.
+ * Where a comment is written: words and emoji, photos and videos, and GIFs and stickers when KLIPY is
+ * set up. It answers the post, or the comment chosen with Reply (the chip above says which). Photos and
+ * videos are uploaded when the comment is sent; a GIF or sticker is sent as soon as it is picked.
  */
 export function CommentInput({
   post,
@@ -33,11 +34,14 @@ export function CommentInput({
   const { userdata } = useUser();
   const target = replyTo ?? post;
   const ref = useRef<HTMLTextAreaElement>(null);
-  const { text, setText, submit, submitGif, canSubmit, isSignedIn } = useCommentComposer(target, {
-    // The post's count is bumped for a comment on it; a reply's count is kept by the drawer.
-    optimistic: !replyTo,
-    onSubmitted: () => onSent(target),
-  });
+  const { text, setText, submit, submitGif, canSubmit, isSignedIn, media } = useCommentComposer(
+    target,
+    {
+      // The post's count is bumped for a comment on it; a reply's count is kept by the drawer.
+      optimistic: !replyTo,
+      onSubmitted: () => onSent(target),
+    }
+  );
   useAutoGrow(ref, text);
 
   // Choosing Reply on a comment puts the cursor in the box.
@@ -83,6 +87,12 @@ export function CommentInput({
           </button>
         </div>
       )}
+      <CommentMediaStrip
+        className="mb-2"
+        items={media.items}
+        uploading={media.uploading}
+        onRemove={media.remove}
+      />
       <div className="flex items-end gap-2">
         <Avatar className="mb-0.5 size-8 shrink-0">
           <AvatarImage src={userdata.displayPicture || "/velo11.png"} alt="Your avatar" />
@@ -98,6 +108,12 @@ export function CommentInput({
             aria-label={replyTo ? `Reply to ${replyName}` : "Write a comment"}
             placeholder={replyTo ? `Reply to @${replyName}…` : "Add a comment…"}
             className="max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-base text-foreground outline-hidden placeholder:text-muted-foreground sm:text-sm"
+          />
+          <CommentMediaButton
+            onPick={media.add}
+            disabled={media.uploading}
+            className="mb-0.5 flex size-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            iconClassName="size-5"
           />
           <ExpressionPicker
             userId={String(userdata._id ?? "")}
@@ -121,7 +137,11 @@ export function CommentInput({
           onClick={() => submit()}
           className="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-brand/60 disabled:opacity-40"
         >
-          <Send className="size-4" />
+          {media.uploading ? (
+            <Loader2 className="size-4 animate-spin" aria-label="Posting" />
+          ) : (
+            <Send className="size-4" />
+          )}
         </button>
       </div>
     </div>

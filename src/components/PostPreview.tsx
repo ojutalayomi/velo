@@ -28,6 +28,7 @@ import PostAnalytics from "./PostAnalytics";
 import ShareButton from "./ShareButton";
 import { fetchCommentsPage, getPost } from "../lib/getStatus";
 import { Skeleton } from "./ui/skeleton";
+import { CaptionBlock } from "./comments/CaptionBlock";
 
 
 
@@ -58,6 +59,8 @@ const PostPreview: React.FC = () => {
   const [postLoading, setPostLoading] = useState<boolean>(true);
   const [postError, setPostError] = useState<string | null>(null);
   const [currentPost, setCurrentPost] = useState<ClientPostSchema | null>(null);
+  const isAuthor = !!userdata._id && String(post.UserId) === String(userdata._id);
+  // const commentsDisabled = replyPolicy(currentPost) === "none" && !isAuthor;
   // Single source of truth for the reply text, shared by the mobile and sidebar inputs.
   const [replyText, setReplyText] = useState("");
   const [replyPostId, setReplyPostId] = useState(id);
@@ -216,7 +219,7 @@ const PostPreview: React.FC = () => {
         </div>
 
         {/* Video content (placeholder) */}
-        <div className="flex-1">
+        <div className="flex-1 relative">
           {postLoading ? (
             <div className="flex size-full items-center justify-center">
               <div className="loader show size-7" />
@@ -231,6 +234,11 @@ const PostPreview: React.FC = () => {
               </div>
             )
           )}
+          <div className="dark:border-zinc-800 md:hidden absolute bottom-0 left-0 right-0">
+            {currentPost?.Caption && (
+              <CaptionBlock post={currentPost} startExpanded={false} isOwn={isAuthor} onToggleFollow={() => {}} />
+            )}
+          </div>
         </div>
 
         {/* Controls */}

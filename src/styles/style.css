@@ -88,7 +88,7 @@
   content: ".";
 }
 .pre-blog .blog .blogger-details .blog-top-left .blog-maker .blog-maker-name .blog-username {
-  color: #ff6257;
+  color: var(--brand);
 }
 .pre-blog .blog .blogger-details .blog-top-left .blog-maker .blog-time {
   filter: opacity(0.5);
@@ -114,7 +114,7 @@
   fill: hsla(234, 29%, 20%, 0.993);
 }
 .pre-blog .blog .blogger-details .blog-top-right .pre-ellipsis .three-dots:hover {
-  stroke: #ff6257;
+  stroke: var(--brand);
 }
 .pre-blog .blog .blogger-details .blog-top-right .pre-ellipsis .three-dots:hover .pathEllip {
   fill: hsl(0, 0%, 100%);
@@ -162,7 +162,7 @@
   white-space: pre-wrap;
 }
 .pre-blog .blog .blog-contents .showMore {
-  color: #ff6257;
+  color: var(--brand);
   cursor: pointer;
 }
 .pre-blog .blog abbr {
@@ -228,24 +228,24 @@
   cursor: pointer;
 }
 .pre-blog .blog .reaction-panel .blog-foot .clicked {
-  stroke: #ff6257 !important;
+  stroke: var(--brand) !important;
 }
 .pre-blog .blog .reaction-panel .blog-foot .clicked path {
-  stroke: #ff6257 !important;
-  fill: #ff6257 !important;
+  stroke: var(--brand) !important;
+  fill: var(--brand) !important;
 }
 @media (min-width: 500px) {
   .pre-blog .blog .reaction-panel .blog-foot:hover div {
-    color: #ff6257;
+    color: var(--brand);
   }
   .pre-blog .blog .reaction-panel .blog-foot:hover svg {
     border-radius: 50%;
   }
   .pre-blog .blog .reaction-panel .blog-foot:hover svg path {
-    stroke: #ff6257 !important;
+    stroke: var(--brand) !important;
   }
   .pre-blog .blog .reaction-panel .blog-foot:hover svg .comment-icon-path1 {
-    fill: #ff6257;
+    fill: var(--brand);
   }
 }
 .pre-blog .blog .reaction-panel #like {
@@ -356,7 +356,7 @@
   padding: 0 20px;
 }
 .commentBar .commentBarContent:focus-within textarea {
-  border-bottom: 1px solid #ff6257;
+  border-bottom: 1px solid var(--brand);
 }
 .commentBar .commentBarContent:focus-within .smile-emoji, .commentBar .commentBarContent:focus-within .upload-emoji {
   display: block;
@@ -461,7 +461,7 @@ nav #nav .notification {
   text-align: center;
 }
 #explore-page .no-trends .info button {
-  background: #ff6257;
+  background: var(--brand);
   border: none;
   border-radius: 10px;
   margin: 0;
@@ -478,7 +478,7 @@ body .verified {
   border: none !important;
 }
 body .username {
-  color: #ff6257;
+  color: var(--brand);
 }
 body .loader {
   animation: spin 2s linear infinite;
@@ -594,35 +594,35 @@ body #root #sidebar .brandname {
   }
 }
 body #root #sidebar .active {
-  border-right: 2px solid #ff6257;
-  color: #ff6257;
+  border-right: 2px solid var(--brand);
+  color: var(--brand);
 }
 body #root #sidebar .active #Layer_1 {
-  fill: #ff6257;
+  fill: var(--brand);
 }
 body #root #sidebar .active svg .hov {
-  stroke: #ff6257;
+  stroke: var(--brand);
 }
 body #root #sidebar .active svg .hov-1 {
-  fill: #ff6257;
+  fill: var(--brand);
 }
 body #root #sidebar .sidebar {
   padding: 0.5em 1em;
 }
 body #root #sidebar .sidebar:hover {
-  color: #ff6257;
+  color: var(--brand);
 }
 body #root #sidebar .sidebar:hover #Layer_1 {
-  fill: #ff6257;
+  fill: var(--brand);
 }
 body #root #sidebar .sidebar:hover svg .hov {
-  stroke: #ff6257;
+  stroke: var(--brand);
 }
 body #root #sidebar .sidebar:hover svg .hov-1 {
-  fill: #ff6257;
+  fill: var(--brand);
 }
 body #root #sidebar .sidebar #Layer_1:hover {
-  fill: #ff6257;
+  fill: var(--brand);
 }
 body #root #sidebar .sidebar .sidebar-icon {
   cursor: pointer;
@@ -740,19 +740,19 @@ body #root #bottombar #content {
   width: 100%;
 }
 body #root #bottombar #content .active {
-  color: #ff6257;
+  color: var(--brand);
 }
 body #root #bottombar #content .active .bottombar-icon {
-  border-bottom: 2px solid #ff6257;
+  border-bottom: 2px solid var(--brand);
 }
 body #root #bottombar #content .active .bottombar-icon #Layer_1 {
-  fill: #ff6257;
+  fill: var(--brand);
 }
 body #root #bottombar #content .active .bottombar-icon svg .hov {
-  stroke: #ff6257;
+  stroke: var(--brand);
 }
 body #root #bottombar #content .active .bottombar-icon svg .hov-1 {
-  fill: #ff6257;
+  fill: var(--brand);
 }
 body #root #bottombar #content .bottombar {
   padding: 0.5em 1em;

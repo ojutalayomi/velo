@@ -18,7 +18,7 @@ export const WALLPAPER_PRESETS: readonly WallpaperPreset[] = [
   { id: "sky", label: "Sky", background: "linear-gradient(160deg, #eaf2fc, #cfe1f6)" },
   { id: "blush", label: "Blush", background: "linear-gradient(160deg, #fdeff1, #f6d3da)" },
   { id: "lavender", label: "Lavender", background: "linear-gradient(160deg, #f2edfc, #d9cdf4)" },
-  { id: "ember", label: "Ember", background: "linear-gradient(160deg, #ff8a78, #ff6257)" },
+  { id: "ember", label: "Ember", background: "linear-gradient(160deg, #ff8a78, var(--brand))" },
   { id: "dusk", label: "Dusk", background: "linear-gradient(160deg, #343758, #1a1b2e)" },
   { id: "forest", label: "Forest", background: "linear-gradient(160deg, #24473a, #112219)" },
 ];

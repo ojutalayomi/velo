@@ -541,7 +541,7 @@ function PostMakerClient({
             ref={textAreaRef}
             value={text}
             onChange={setText}
-            highlightColor="#ff6257"
+            highlightColor="var(--brand)"
             minHeight={60}
             maxHeight={400}
             charLimit={textLimit}

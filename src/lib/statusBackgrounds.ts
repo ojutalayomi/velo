@@ -1,6 +1,6 @@
 /** Backgrounds for text statuses. The id is what is stored; the server only accepts these ids. */
 export const STATUS_BACKGROUNDS = [
-  { id: "brand", label: "Coral", css: "linear-gradient(135deg, #ff6257 0%, #ff9a6b 100%)" },
+  { id: "brand", label: "Coral", css: "linear-gradient(135deg, var(--brand) 0%, #ff9a6b 100%)" },
   { id: "sunset", label: "Sunset", css: "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" },
   { id: "ocean", label: "Ocean", css: "linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%)" },
   { id: "forest", label: "Forest", css: "linear-gradient(135deg, #11998e 0%, #38ef7d 100%)" },

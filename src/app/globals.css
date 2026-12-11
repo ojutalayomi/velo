@@ -33,6 +33,7 @@
 
 @layer utilities {
   :root {
+    --brand: rgb(255, 98, 87);
     --foreground-rgb: 0, 0, 0;
     --background-start-rgb: 214, 219, 220;
     --background-end-rgb: 255, 255, 255;
@@ -111,7 +112,7 @@ body {
   }
   .swiper-button-prev,
   .swiper-button-next {
-    color: #ff6257 !important;
+    color: var(--brand) !important;
     display: none;
   }
   .swiper-button-disabled {
@@ -135,16 +136,16 @@ body {
   }
   .swiper-pagination-bullet-active-main {
     @apply bg-brand;
-    background: #ff6257 !important;
+    background: var(--brand) !important;
   }
   .toggle-checkbox:checked {
     @apply right-0 border-green-400;
     right: 0;
-    border-color: #ff6257;
+    border-color: var(--brand);
   }
   .toggle-checkbox:checked + .toggle-label {
     @apply bg-brand;
-    background-color: #ff6257;
+    background-color: var(--brand);
   }
   #vufqnuju .swiper-wrapper {
     align-items: stretch;

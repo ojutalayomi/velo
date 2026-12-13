@@ -39,6 +39,7 @@ const nextConfig = {
         source: "/(.*)",
         headers: securityHeaders({
           socketUrl: process.env.NEXT_PUBLIC_SOCKET_URL,
+          linkPreviewUrl: process.env.NEXT_PUBLIC_LINK_PREVIEW_URL,
           dev: process.env.NODE_ENV === "development",
         }),
       },

@@ -12,6 +12,15 @@ export const transporter = nodemailer.createTransport({
   },
 });
 
+/**
+ * The logo shown at the top of our emails, from the configured public address. It was a fixed
+ * hostname, which broke the image the day the site moved to another domain.
+ */
+export function emailLogoUrl(base: string | undefined = process.env.NEXT_PUBLIC_BASE_URL): string {
+  const origin = (base || "").trim().replace(/\/+$/, "");
+  return `${origin || "https://oyagist.app"}/velo11.png`;
+}
+
 const FONT = "'Avenir Next','Segoe UI',Helvetica,Arial,sans-serif";
 
 export interface EmailTemplateOptions {
@@ -240,7 +249,7 @@ export const confirmationEmail = async (
     lastname,
     display: "block",
     imageAlt: "Confirmation Image",
-    imageSrc: "https://velo-virid.vercel.app/velo11.png",
+    imageSrc: emailLogoUrl(),
     link: confirmationLink,
     Click: "Confirm Email",
   });
@@ -310,7 +319,7 @@ export const accountExistsEmail = async (
       lastname,
       display: "block",
       imageAlt: "Account notice",
-      imageSrc: "https://velo-virid.vercel.app/velo11.png",
+      imageSrc: emailLogoUrl(),
       link: signInLink,
       Click: "Sign in",
     }),
@@ -336,7 +345,7 @@ export const passwordResetEmail = async (
       lastname,
       display: "block",
       imageAlt: "Password reset",
-      imageSrc: "https://velo-virid.vercel.app/velo11.png",
+      imageSrc: emailLogoUrl(),
       link: resetLink,
       Click: "Choose a new password",
     }),

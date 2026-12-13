@@ -39,7 +39,17 @@ export function socketOrigins(raw) {
   }
 }
 
-export function contentSecurityPolicy({ socketUrl = "", dev = false } = {}) {
+/** The origin of a plain http(s) address (the link preview service), or nothing when it is not one. */
+export function httpOrigin(raw) {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? [url.origin] : [];
+  } catch {
+    return [];
+  }
+}
+
+export function contentSecurityPolicy({ socketUrl = "", linkPreviewUrl = "", dev = false } = {}) {
   const buckets = [...bucketHosts.map((host) => `https://${host}`), ...pathStylePrefixes];
   const sources = {
     "default-src": ["'self'"],
@@ -48,7 +58,7 @@ export function contentSecurityPolicy({ socketUrl = "", dev = false } = {}) {
     "img-src": ["'self'", "data:", "blob:", ...buckets, "https://static.klipy.com", "https://*.googleusercontent.com", "https://*.openstreetmap.org", "https://images.unsplash.com", "https://pbs.twimg.com"],
     "media-src": ["'self'", "blob:", ...buckets, "https://static.klipy.com"],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", ...socketOrigins(socketUrl), ...buckets, "https://api.klipy.com", "https://rtc.live.cloudflare.com"],
+    "connect-src": ["'self'", ...socketOrigins(socketUrl), ...httpOrigin(linkPreviewUrl), ...buckets, "https://api.klipy.com", "https://rtc.live.cloudflare.com"],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
     "frame-src": ["'none'"],
@@ -62,7 +72,7 @@ export function contentSecurityPolicy({ socketUrl = "", dev = false } = {}) {
 /** What is enforced today: nothing here can break a page that was working. */
 export const ENFORCED_CSP = "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
-export function securityHeaders({ socketUrl = "", dev = false } = {}) {
+export function securityHeaders({ socketUrl = "", linkPreviewUrl = "", dev = false } = {}) {
   return [
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
@@ -72,7 +82,7 @@ export function securityHeaders({ socketUrl = "", dev = false } = {}) {
     // Sign-in with a provider is a full-page redirect, so a popup-friendly value is enough here.
     { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
     { key: "Content-Security-Policy", value: ENFORCED_CSP },
-    { key: "Content-Security-Policy-Report-Only", value: `${contentSecurityPolicy({ socketUrl, dev })}; report-uri /api/csp-report` },
+    { key: "Content-Security-Policy-Report-Only", value: `${contentSecurityPolicy({ socketUrl, linkPreviewUrl, dev })}; report-uri /api/csp-report` },
     ...(dev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }]),
   ];
 }

@@ -56,3 +56,12 @@ it("lists only our own buckets", () => {
   expect(bucketHosts.every((h: string) => !h.includes("*"))).toBe(true);
   expect(bucketHosts.every((h: string) => !h.startsWith("*"))).toBe(true);
 });
+
+it("lets the page call the link preview service, and only it", () => {
+  const csp = contentSecurityPolicy({ socketUrl: "https://socket.oyagist.app", linkPreviewUrl: "https://linkpreview.oyagist.app/preview" });
+  const connect = csp.split("; ").find((d: string) => d.startsWith("connect-src")) ?? "";
+  expect(connect).toContain("https://linkpreview.oyagist.app");
+  expect(connect).toContain("wss://socket.oyagist.app");
+  expect(connect).not.toContain("/preview");
+  expect(contentSecurityPolicy({ linkPreviewUrl: "not a url" })).not.toContain("not a url");
+});

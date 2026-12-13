@@ -178,8 +178,10 @@ in the Cache API, cache `velo-chat-media-v1`, saved on **first view or play**
   tracks `{ url, size, lastUsed }`; the least recently used files go first.
 - Everything degrades to "use the network URL": no Cache API, a failed fetch, a
   file over the cap, a full quota.
-- The S3 bucket's CORS allows GET only from `https://velo-virid.vercel.app`, so
-  media is not cached on `localhost`.
+- The S3 buckets' CORS lists the origins allowed to fetch (production's domain, and
+  `localhost` on the post and profile buckets only), so media is not cached on `localhost`
+  for chat files. When the site's domain changes, add the new origin to the CORS of all four
+  buckets (`post-s`, `files-for-chat`, `profile-display-images`, `profile-banner-images`).
 
 ## 5. App shell (service worker)
 

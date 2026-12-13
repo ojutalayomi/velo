@@ -6,7 +6,7 @@ import { Callout, InfoPage, Prose, Toc } from "@/components/info/InfoPage";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
-  description: "How Velo collects, uses and protects your information.",
+  description: "How OyaGist collects, uses and protects your information.",
 };
 
 const UPDATED = "18 November 2026";
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       eyebrow="Legal"
       icon={<ShieldCheck className="size-4" />}
       title="Privacy Policy"
-      intro={`Last updated ${UPDATED}. This explains what Velo collects, why, and the controls you have.`}
+      intro={`Last updated ${UPDATED}. This explains what OyaGist collects, why, and the controls you have.`}
     >
       <Toc items={TOC} />
       <Prose>
@@ -64,8 +64,8 @@ export default function PrivacyPage() {
 
         <h2 id="use">2. How we use it</h2>
         <ul>
-          <li>To provide Velo: show your feed, deliver messages and connect calls.</li>
-          <li>To keep Velo safe: prevent abuse, spam and unauthorised access.</li>
+          <li>To provide OyaGist: show your feed, deliver messages and connect calls.</li>
+          <li>To keep OyaGist safe: prevent abuse, spam and unauthorised access.</li>
           <li>
             To send notifications and service emails you&apos;ve asked for or that are needed, such
             as email verification and password resets.
@@ -82,7 +82,7 @@ export default function PrivacyPage() {
             your settings allow. Messages are visible to the people in that conversation.
           </li>
           <li>
-            <strong>Service providers</strong> that host and run Velo, such as cloud hosting,
+            <strong>Service providers</strong> that host and run OyaGist, such as cloud hosting,
             database, file storage, email delivery and analytics. They may process data only on our
             behalf.
           </li>
@@ -123,13 +123,13 @@ export default function PrivacyPage() {
         <h2 id="cookies">6. Cookies and local storage</h2>
         <p>
           We use essential cookies and browser storage to keep you signed in, remember your theme
-          and preferences, and keep Velo working offline. We use limited performance analytics to
+          and preferences, and keep OyaGist working offline. We use limited performance analytics to
           measure page speed.
         </p>
 
         <h2 id="children">7. Children</h2>
         <p>
-          Velo isn&apos;t intended for anyone under 13 (or the minimum age in your country). If you
+          OyaGist isn&apos;t intended for anyone under 13 (or the minimum age in your country). If you
           believe a child has given us personal information, contact us and we&apos;ll delete it.
         </p>
 

@@ -1,6 +1,6 @@
 # Database Migration Scripts
 
-This directory contains database migration and maintenance scripts for the Velo application.
+This directory contains database migration and maintenance scripts for the OyaGist application.
 
 ## Follow System Fix
 

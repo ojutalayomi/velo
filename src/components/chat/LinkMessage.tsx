@@ -119,8 +119,8 @@ function useLocalPreview(target: InternalTarget): Preview | null {
   if (target.kind !== "group" && target.kind !== "chat") return null;
   if (!convo) {
     return target.kind === "group"
-      ? { title: "Group chat", subtitle: "Open in Velo", action: "Open group", Icon: Users }
-      : { title: "Chat", subtitle: "Open in Velo", action: "Open chat", Icon: MessageSquareText };
+      ? { title: "Group chat", subtitle: "Open in OyaGist", action: "Open group", Icon: Users }
+      : { title: "Chat", subtitle: "Open in OyaGist", action: "Open chat", Icon: MessageSquareText };
   }
   return {
     title: convo.name,
@@ -137,8 +137,8 @@ function InternalCard({ link, own }: { link: InternalLink; own: boolean }) {
   // A reel that can't be read (deleted, or no longer public) still opens; the reels page explains.
   const fallback: Preview =
     link.target.kind === "reel"
-      ? { title: "Reel", subtitle: "Open in Velo", action: "Watch reel", Icon: Clapperboard }
-      : { title: "Velo", subtitle: link.path, action: "Open", Icon: Link2 };
+      ? { title: "Reel", subtitle: "Open in OyaGist", action: "Watch reel", Icon: Clapperboard }
+      : { title: "OyaGist", subtitle: link.path, action: "Open", Icon: Link2 };
   const preview: Preview = remote ?? local ?? fallback;
   const { Icon } = preview;
 
@@ -199,7 +199,7 @@ function InternalCard({ link, own }: { link: InternalLink; own: boolean }) {
         </div>
       </div>
       <div className="flex items-center justify-between border-t border-brand/20 px-3 py-1.5 text-xs font-medium text-brand">
-        <span className="uppercase tracking-wide opacity-70">Velo</span>
+        <span className="uppercase tracking-wide opacity-70">OyaGist</span>
         <span className="flex items-center gap-1">
           {preview.action}
           <ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
@@ -209,7 +209,7 @@ function InternalCard({ link, own }: { link: InternalLink; own: boolean }) {
   );
 }
 
-/** A message that is only a link: Velo links open in-app, other links open in a new tab. */
+/** A message that is only a link: OyaGist links open in-app, other links open in a new tab. */
 export function LinkMessage({ url, own }: { url: string; own: boolean }) {
   const link = useMemo(() => {
     const origins = [process.env.NEXT_PUBLIC_BASE_URL ?? "", typeof window !== "undefined" ? window.location.origin : ""];

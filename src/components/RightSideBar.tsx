@@ -121,7 +121,7 @@ const RightSideBar = ({ className, ...props }: { className?: string; props?: HTM
                     <div>
                       <p className="truncate text-sm font-medium">{suggestion.username}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {index === 3 ? "New to Velo" : "Suggested for you"}
+                        {index === 3 ? "New to OyaGist" : "Suggested for you"}
                       </p>
                     </div>
                   </div>

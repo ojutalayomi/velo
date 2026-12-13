@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Search",
-  description: "Search posts, people and hashtags on Velo.",
+  description: "Search posts, people and hashtags on OyaGist.",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

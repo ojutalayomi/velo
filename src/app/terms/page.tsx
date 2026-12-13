@@ -6,7 +6,7 @@ import { Callout, InfoPage, Prose, Toc } from "@/components/info/InfoPage";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
-  description: "The rules for using Velo.",
+  description: "The rules for using OyaGist.",
 };
 
 const UPDATED = "18 November 2026";
@@ -32,15 +32,15 @@ export default function TermsPage() {
       eyebrow="Legal"
       icon={<ScrollText className="size-4" />}
       title="Terms of Service"
-      intro={`Last updated ${UPDATED}. By using Velo you agree to these terms, so please read them.`}
+      intro={`Last updated ${UPDATED}. By using OyaGist you agree to these terms, so please read them.`}
     >
       <Toc items={TOC} />
       <Prose>
         <h2 id="accept">1. Accepting these terms</h2>
         <p>
-          By creating an account or using Velo you agree to these Terms and to our{" "}
+          By creating an account or using OyaGist you agree to these Terms and to our{" "}
           <Link href="/privacy">Privacy Policy</Link>. If you don&apos;t agree, please don&apos;t
-          use Velo. You must be at least 13 years old (or the minimum age where you live).
+          use OyaGist. You must be at least 13 years old (or the minimum age where you live).
         </p>
 
         <h2 id="account">2. Your account</h2>
@@ -52,7 +52,7 @@ export default function TermsPage() {
 
         <h2 id="content">3. Your content</h2>
         <p>
-          You own what you post. By posting, you give Velo a non-exclusive, worldwide, royalty-free
+          You own what you post. By posting, you give OyaGist a non-exclusive, worldwide, royalty-free
           licence to host, store, display and distribute your content as needed to run and improve
           the service (for example, showing your post to your followers). This licence ends when you
           delete the content or your account, except where it has been shared by others or we must
@@ -61,7 +61,7 @@ export default function TermsPage() {
         </p>
 
         <h2 id="conduct">4. Acceptable use</h2>
-        <p>Don&apos;t use Velo to:</p>
+        <p>Don&apos;t use OyaGist to:</p>
         <ul>
           <li>
             Harass, threaten, impersonate or abuse others, or share hateful or violent content.
@@ -75,7 +75,7 @@ export default function TermsPage() {
             Access others&apos; accounts, scrape at scale, or interfere with or bypass the
             service&apos;s security.
           </li>
-          <li>Use Velo in a way that breaks the law.</li>
+          <li>Use OyaGist in a way that breaks the law.</li>
         </ul>
 
         <h2 id="enforce">5. Enforcement</h2>
@@ -87,27 +87,27 @@ export default function TermsPage() {
 
         <h2 id="ip">6. Our rights</h2>
         <p>
-          Velo, its name, logo, design and software belong to us or our licensors. These terms
+          OyaGist, its name, logo, design and software belong to us or our licensors. These terms
           don&apos;t give you any right to use them except to use the service as intended.
         </p>
 
         <h2 id="thirdparty">7. Third-party services</h2>
         <p>
-          Velo may link to or integrate with third-party services (such as Google sign-in). Their
+          OyaGist may link to or integrate with third-party services (such as Google sign-in). Their
           own terms and privacy policies apply to your use of them.
         </p>
 
         <h2 id="disclaimer">8. Disclaimers and liability</h2>
         <p>
-          Velo is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. We don&apos;t promise
+          OyaGist is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. We don&apos;t promise
           it will always be uninterrupted or error-free. To the fullest extent permitted by law,
-          Velo isn&apos;t liable for indirect or consequential losses, or for content posted by
+          OyaGist isn&apos;t liable for indirect or consequential losses, or for content posted by
           users. Nothing in these terms limits liability that can&apos;t be limited by law.
         </p>
 
         <h2 id="termination">9. Ending your use</h2>
         <p>
-          You can stop using Velo or delete your account at any time from{" "}
+          You can stop using OyaGist or delete your account at any time from{" "}
           <Link href="/account/privacy-security">Privacy &amp; Security</Link>. Sections that by
           their nature should survive (such as 3, 6 and 8) will continue after termination.
         </p>

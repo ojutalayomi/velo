@@ -56,7 +56,7 @@ export const Statuser = forwardRef<SVGSVGElement, StatuserProps>(
     // Default tooltip content
     const defaultTooltipContent = {
       status: `Account verification status: ${variant?.toUpperCase()}`,
-      footer: "Verification done by © 2025 VELO",
+      footer: "Verification done by © 2025 OyaGist",
     };
 
     const { status, footer } = tooltipContent || defaultTooltipContent;

@@ -44,7 +44,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
           user?.name ||
           `${user?.firstname ?? ""} ${user?.lastname ?? ""}`.trim() ||
           user?.username ||
-          "Velo user",
+          "OyaGist user",
         username: user?.username || "",
         displayPicture: user?.displayPicture || "",
         verified: Boolean(user?.verified),

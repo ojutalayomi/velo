@@ -5,7 +5,7 @@ import ExploreReel from "@/components/ExploreReel";
 
 export const metadata: Metadata = {
   title: "Reels",
-  description: "Watch short videos on Velo.",
+  description: "Watch short videos on OyaGist.",
 };
 
 export default function ExploreReelPage() {

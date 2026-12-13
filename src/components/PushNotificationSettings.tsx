@@ -37,7 +37,7 @@ export default function PushNotificationSettings() {
         Push notifications
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Get alerts for messages, mentions, follows, and calls even when Velo is closed.
+        Get alerts for messages, mentions, follows, and calls even when OyaGist is closed.
       </p>
 
       <div className="mt-3 space-y-3">

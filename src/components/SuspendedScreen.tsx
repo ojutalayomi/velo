@@ -12,7 +12,7 @@ export default function SuspendedScreen() {
       <ShieldAlert className="size-12 text-red-500" aria-hidden />
       <h1 className="text-2xl font-bold">Your account has been suspended</h1>
       <p className="max-w-md text-gray-600 dark:text-gray-400">
-        You can no longer use Velo with this account. If you think this is a mistake, contact support and we will take a look.
+        You can no longer use OyaGist with this account. If you think this is a mistake, contact support and we will take a look.
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Link

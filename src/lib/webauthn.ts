@@ -18,7 +18,7 @@ import {
 import { PasskeyCredential } from "./types/passkey";
 
 // Get the origin from environment or construct it
-const RP_NAME = "Velo Chat";
+const RP_NAME = "OyaGist";
 const RP_ID = process.env.NEXT_PUBLIC_WEBAUTHN_RP_ID || "localhost";
 const ORIGIN =
   process.env.NEXT_PUBLIC_BASE_URL || `https://${RP_ID}` || "http://localhost:3000";

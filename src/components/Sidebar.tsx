@@ -157,7 +157,7 @@ const Sidebar: React.FC<SidebarProps> = ({ setLoad, activeRoute, setActiveRoute 
             centre is 31.5px; a 30px logo starts 8px + 8.5px in. */}
         <div className="mx-2 mb-2 mt-2 flex shrink-0 justify-start px-[8.5px]">
           <Image
-            src="/velo11.png"
+            src="/logo.png"
             className="displayPicture mb-[-5px] mt-[10px]"
             width={30}
             height={30}

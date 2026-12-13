@@ -590,7 +590,7 @@ body #root #sidebar .brandname {
     text-align: unset;
   }
   body #root #sidebar .brandname::after {
-    content: "Velo";
+    content: "OyaGist";
   }
 }
 body #root #sidebar .active {

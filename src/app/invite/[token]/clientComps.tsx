@@ -122,7 +122,7 @@ const InviteJoin = ({ token }: { token: string }) => {
                 ? "You are already a member of this group."
                 : signedIn
                   ? "You have been invited to join this group."
-                  : "Sign in with your Velo account to join this group."}
+                  : "Sign in with your OyaGist account to join this group."}
             </p>
             {preview.isMember ? (
               <button type="button" onClick={openGroup} className={actionClass}>

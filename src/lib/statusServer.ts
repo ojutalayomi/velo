@@ -285,7 +285,7 @@ export function groupStatusRows(rows: AggregatedStatus[], viewerId: string): Sta
       row.owner?.name ||
       `${row.owner?.firstname ?? ""} ${row.owner?.lastname ?? ""}`.trim() ||
       row.owner?.username ||
-      "Velo user";
+      "OyaGist user";
     const allViewers = (row.viewers ?? []).map((viewer) => ({
       userId: viewer.viewerId,
       viewedAt: viewer.viewedAt,

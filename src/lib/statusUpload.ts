@@ -14,7 +14,7 @@ export const isNetworkFailure = (error: unknown) => error instanceof TypeError;
 
 /** What to tell the person instead of the browser's own wording ("Failed to fetch", "Load failed"). */
 export function statusErrorMessage(error: unknown, fallback = "Could not post your status") {
-  if (isNetworkFailure(error)) return "Couldn't reach Velo. Check your connection and try again.";
+  if (isNetworkFailure(error)) return "Couldn't reach OyaGist. Check your connection and try again.";
   return (error as Error | undefined)?.message || fallback;
 }
 

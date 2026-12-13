@@ -1,6 +1,6 @@
 # Offline mode: chat cache, incremental sync, media and app shell
 
-Velo behaves like a web app that is reloaded often, so it should not download the
+OyaGist behaves like a web app that is reloaded often, so it should not download the
 same chats on every load, and it should keep working with no connection. Four
 layers cooperate:
 

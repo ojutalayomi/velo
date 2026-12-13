@@ -55,7 +55,7 @@ export default function AccountsGate({ children }: { children: ReactNode }) {
       </div>
       <div className="flex w-full flex-col gap-2.5">
         <Button render={<Link href={home} />} className="h-11 w-full bg-brand font-semibold text-white hover:bg-brand/90">
-          Continue to Velo
+          Continue to OyaGist
         </Button>
         <Button
           render={<Link href={`/accounts/logout?next=${copy.next}`} />}

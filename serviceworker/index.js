@@ -138,7 +138,7 @@ self.addEventListener("push", (event) => {
       const options = {
         body: typeof payload.body === "string" ? payload.body : "",
         icon: typeof payload.icon === "string" ? payload.icon : "/notifications.png",
-        badge: typeof payload.badge === "string" ? payload.badge : "/icon.png",
+        badge: typeof payload.badge === "string" ? payload.badge : "/badge.png",
         tag: typeof payload.tag === "string" ? payload.tag : undefined,
         data: { ...data, url: safeUrl(payload.url) },
         vibrate: [100, 50, 100],
@@ -147,7 +147,7 @@ self.addEventListener("push", (event) => {
         silent: false,
         ...(typeof payload.tag === "string" && payload.tag ? { renotify: true } : {}),
       };
-      const title = typeof payload.title === "string" && payload.title ? payload.title : "Velo";
+      const title = typeof payload.title === "string" && payload.title ? payload.title : "OyaGist";
 
       const size = new TextEncoder().encode(JSON.stringify({ title, options })).length;
       if (size > 4096) options.body = "";

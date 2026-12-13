@@ -4,7 +4,7 @@ import FeedbackClient from "./FeedbackClient";
 
 export const metadata: Metadata = {
   title: "Feedback",
-  description: "Tell us how to improve Velo.",
+  description: "Tell us how to improve OyaGist.",
 };
 
 export default function FeedbackPage() {

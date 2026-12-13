@@ -5,7 +5,7 @@ import { Callout, CtaLink, FeatureCard, InfoPage, Section } from "@/components/i
 
 export const metadata: Metadata = {
   title: "API",
-  description: "Build with Velo. Our developer platform is in early access.",
+  description: "Build with OyaGist. Our developer platform is in early access.",
 };
 
 export default function DevelopersPage() {
@@ -14,11 +14,11 @@ export default function DevelopersPage() {
       current="/developers"
       eyebrow="Developers"
       icon={<Code2 className="size-4" />}
-      title="Build on Velo"
-      intro="We're working on a public API so you can create bots, integrations and tools that connect to Velo."
+      title="Build on OyaGist"
+      intro="We're working on a public API so you can create bots, integrations and tools that connect to OyaGist."
     >
       <Callout>
-        <strong>Early access.</strong> The Velo API isn&apos;t publicly available yet. Tell us what
+        <strong>Early access.</strong> The OyaGist API isn&apos;t publicly available yet. Tell us what
         you&apos;d like to build and we&apos;ll reach out as access opens up.
       </Callout>
 
@@ -47,7 +47,7 @@ export default function DevelopersPage() {
 Authorization: Bearer <access_token>
 
 {
-  "data": [{ "id": "…", "text": "Hello, Velo!", "createdAt": "…" }],
+  "data": [{ "id": "…", "text": "Hello, OyaGist!", "createdAt": "…" }],
   "nextCursor": "…"
 }`}</code>
         </pre>

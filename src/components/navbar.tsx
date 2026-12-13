@@ -31,7 +31,7 @@ const NavBar: React.FC<{ route: string }> = ({ route }) => {
             ) : (
               <div className="img" style={{ padding: "0px !important", visibility: "hidden" }}>
                 <Image
-                  src="/velo11.png"
+                  src="/logo.png"
                   className="displayPicture"
                   width={25}
                   height={25}
@@ -70,7 +70,7 @@ const NavBar: React.FC<{ route: string }> = ({ route }) => {
             {route === "post" ? (
               <span className="head dark:text-slate-200">Post</span>
             ) : route === "home" ? (
-              <h1 className="head dark:text-slate-200">Velo</h1>
+              <h1 className="head dark:text-slate-200">OyaGist</h1>
             ) : null}
           </div>
           <div className="notification relative flex items-center gap-2">

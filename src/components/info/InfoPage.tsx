@@ -26,7 +26,7 @@ interface InfoPageProps {
 }
 
 /**
- * Shared layout for Velo's public information pages (About, Press, Jobs, …).
+ * Shared layout for OyaGist's public information pages (About, Press, Jobs, …).
  * The app shell hides overflow on #detail, so this owns its own scroll area.
  */
 export function InfoPage({ eyebrow, title, intro, current, children, icon }: InfoPageProps) {
@@ -47,7 +47,7 @@ export function InfoPage({ eyebrow, title, intro, current, children, icon }: Inf
             className="mb-8 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-4" />
-            Back to Velo
+            Back to OyaGist
           </Link>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-brand">
             {icon}
@@ -67,7 +67,7 @@ export function InfoPage({ eyebrow, title, intro, current, children, icon }: Inf
       <div className="mx-auto max-w-3xl px-5 py-10 sm:px-8">{children}</div>
 
       <nav
-        aria-label="More about Velo"
+        aria-label="More about OyaGist"
         className="mx-auto max-w-3xl border-t border-border/60 px-5 pb-16 pt-6 sm:px-8 dark:border-white/6"
       >
         <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
@@ -86,7 +86,7 @@ export function InfoPage({ eyebrow, title, intro, current, children, icon }: Inf
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-xs text-muted-foreground">© {new Date().getFullYear()} Velo</p>
+        <p className="mt-4 text-xs text-muted-foreground">© {new Date().getFullYear()} OyaGist</p>
       </nav>
     </main>
   );

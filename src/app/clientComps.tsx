@@ -709,7 +709,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       )}
       {/* {loading && (
         <div className="pointer-events-none fixed inset-x-0 z-999 flex size-full justify-center backdrop-blur-xl">
-          <MetallicPaint text="Velo" edgeBend={0.9}
+          <MetallicPaint text="OyaGist" edgeBend={0.9}
             density={2.5}
             softness={1}
             dispersion={0}

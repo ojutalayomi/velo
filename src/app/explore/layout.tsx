@@ -3,7 +3,7 @@ import React from "react";
 
 export const metadata: Metadata = {
   title: "Explore",
-  description: "Explore trending posts, people and topics on Velo.",
+  description: "Explore trending posts, people and topics on OyaGist.",
   keywords: [],
   authors: [],
   creator: "",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     title: "Explore",
     description: "Explore",
     url: "",
-    siteName: "Velo",
+    siteName: "OyaGist",
     images: [],
     locale: "en_US",
     type: "website",

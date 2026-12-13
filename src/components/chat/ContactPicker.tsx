@@ -21,7 +21,7 @@ interface Found {
   verified?: boolean;
 }
 
-/** Search for a Velo user and share them as a contact. */
+/** Search for an OyaGist user and share them as a contact. */
 export function ContactPicker({
   open,
   onOpenChange,
@@ -61,7 +61,7 @@ export function ContactPicker({
       <ResponsiveDialogContent className="max-w-sm">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Share a contact</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>Search for someone on Velo.</ResponsiveDialogDescription>
+          <ResponsiveDialogDescription>Search for someone on OyaGist.</ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <div className="relative">
           <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" />

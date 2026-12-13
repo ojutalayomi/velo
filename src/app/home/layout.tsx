@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Home",
-  description: "Your Velo home feed.",
+  description: "Your OyaGist home feed.",
 };
 
 const Layout = ({ children }: { children: React.ReactNode }) => {

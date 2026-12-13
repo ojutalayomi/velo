@@ -43,12 +43,12 @@ describe("push payload normalization", () => {
     expect(payload.body).toHaveLength(240);
     expect(payload.url).toBe("/notifications");
     expect(payload.icon).toBe("/notifications.png");
-    expect(payload.badge).toBe("/icon.png");
+    expect(payload.badge).toBe("/badge.png");
     expect(payload.data).toEqual({ key: "value" });
   });
 
-  it("defaults a missing title to Velo", () => {
-    expect(normalizePayload({ title: "", body: "hi" }).title).toBe("Velo");
+  it("defaults a missing title to OyaGist", () => {
+    expect(normalizePayload({ title: "", body: "hi" }).title).toBe("OyaGist");
   });
 
   it("keeps close payloads empty and marks the action", () => {

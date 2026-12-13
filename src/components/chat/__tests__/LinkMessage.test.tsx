@@ -68,7 +68,7 @@ describe("LinkMessage for a reel", () => {
     mockPost(null, false);
     render(<LinkMessage url={reelLink("r-gone")} own={false} />);
 
-    expect(await screen.findByText("Open in Velo")).toBeInTheDocument();
+    expect(await screen.findByText("Open in OyaGist")).toBeInTheDocument();
     expect(screen.getByText("Reel")).toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", "/explore/reel?start=r-gone");
   });

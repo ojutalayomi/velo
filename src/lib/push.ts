@@ -41,7 +41,7 @@ export interface PushSendResult {
 }
 
 const DEFAULT_ICON = "/notifications.png";
-const DEFAULT_BADGE = "/icon.png";
+const DEFAULT_BADGE = "/badge.png";
 const DEFAULT_URL = "/notifications";
 const MAX_TITLE_LENGTH = 120;
 const MAX_BODY_LENGTH = 240;
@@ -161,7 +161,7 @@ export function normalizePayload(payload: PushPayload): PushPayload {
   if (data) delete data.url;
 
   return trimToPayloadLimit({
-    title: isClose ? "" : normalizeText(payload.title, MAX_TITLE_LENGTH) || "Velo",
+    title: isClose ? "" : normalizeText(payload.title, MAX_TITLE_LENGTH) || "OyaGist",
     body: isClose ? "" : normalizeText(payload.body, MAX_BODY_LENGTH),
     url: sanitizeUrl(payload.url),
     icon: sanitizeUrl(payload.icon, DEFAULT_ICON),

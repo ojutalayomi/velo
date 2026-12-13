@@ -21,11 +21,11 @@ const Wrapper = ({
         {/* Logo — always visible so mobile users see branding */}
         <div className="flex items-center justify-center gap-0.5 pb-2 sm:hidden">
           <Image
-            src="/velo11.png"
+            src="/logo.png"
             className="-mr-3 size-12 drop-shadow-xs"
             height={100}
             width={70}
-            alt="Velo logo"
+            alt="OyaGist logo"
           />
           <span className="text-4xl font-bold leading-none tracking-tight">elo</span>
         </div>

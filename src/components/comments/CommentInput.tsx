@@ -95,7 +95,7 @@ export function CommentInput({
       />
       <div className="flex items-end gap-2">
         <Avatar className="mb-0.5 size-8 shrink-0">
-          <AvatarImage src={userdata.displayPicture || "/velo11.png"} alt="Your avatar" />
+          <AvatarImage src={userdata.displayPicture || "/logo.png"} alt="Your avatar" />
           <AvatarFallback>Me</AvatarFallback>
         </Avatar>
         <div className="flex min-h-10 min-w-0 flex-1 items-end rounded-3xl border bg-muted/40 pl-4 pr-1 focus-within:border-brand/60 dark:border-zinc-800">

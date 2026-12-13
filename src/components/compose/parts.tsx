@@ -23,7 +23,7 @@ export const personName = (p: PersonLike) =>
   p.name?.trim() ||
   [p.firstname, p.lastname].filter(Boolean).join(" ").trim() ||
   p.username ||
-  "Velo user";
+  "OyaGist user";
 
 export const personInitials = (p: PersonLike) => personName(p).slice(0, 2);
 

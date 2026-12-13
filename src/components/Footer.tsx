@@ -46,7 +46,7 @@ export const Footer = () => {
         </Link>
         ·<span>NIGERIA</span>
       </div>
-      <p>© {year} VELO</p>
+      <p>© {year} OyaGist</p>
     </div>
   );
 };

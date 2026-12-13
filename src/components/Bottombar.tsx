@@ -177,7 +177,7 @@ const Root: React.FC<BottombarProps> = ({
               </DrawerTrigger>
               <DrawerContent className="tablets1:hidden">
                 <DrawerHeader className="sr-only">
-                  <DrawerTitle>Velo Menu</DrawerTitle>
+                  <DrawerTitle>OyaGist Menu</DrawerTitle>
                   <DrawerDescription>Explore your profile and settings</DrawerDescription>
                 </DrawerHeader>
                 {!userdata._id ? (
@@ -190,7 +190,7 @@ const Root: React.FC<BottombarProps> = ({
                       <TrendingUp size={26} strokeWidth={1.75} /> Trending
                     </Link>
                     <div className="border-t" />
-                    <p className="text-lg font-bold dark:text-slate-200">Join Velo</p>
+                    <p className="text-lg font-bold dark:text-slate-200">Join OyaGist</p>
                     <Link
                       href="/accounts/login"
                       className="flex items-center justify-center gap-2 rounded-full bg-brand py-3 font-semibold text-white"

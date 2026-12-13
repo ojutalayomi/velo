@@ -7,7 +7,7 @@ import AdminNav from "./AdminNav";
 import StepUp from "./StepUp";
 
 export const metadata: Metadata = {
-  title: { default: "Admin", template: "%s | Velo" },
+  title: { default: "Admin", template: "%s | OyaGist" },
   robots: { index: false, follow: false },
 };
 

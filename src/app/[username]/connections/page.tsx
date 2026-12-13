@@ -23,8 +23,8 @@ export async function generateMetadata({
   return {
     title: following ? `People ${handle} follows` : `${handle}'s followers`,
     description: following
-      ? `See who ${handle} follows on Velo.`
-      : `See who follows ${handle} on Velo.`,
+      ? `See who ${handle} follows on OyaGist.`
+      : `See who follows ${handle} on OyaGist.`,
   };
 }
 

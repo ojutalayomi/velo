@@ -6,7 +6,7 @@ import TrendingTopics from "@/components/TrendingTopics";
 
 export const metadata: Metadata = {
   title: "Trending",
-  description: "Discover the public conversations trending on Velo in the last 24 hours.",
+  description: "Discover the public conversations trending on OyaGist in the last 24 hours.",
 };
 
 export default function TrendingPage() {

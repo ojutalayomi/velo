@@ -4,7 +4,7 @@ import ChatPage from "./clientComps";
 
 export const metadata: Metadata = {
   title: "Chat",
-  description: "Private conversation on Velo.",
+  description: "Private conversation on OyaGist.",
   robots: { index: false, follow: false },
 };
 

@@ -5,7 +5,7 @@ import { Card, CtaLink, FeatureCard, InfoPage, Section } from "@/components/info
 
 export const metadata: Metadata = {
   title: "Jobs",
-  description: "Work on Velo. See how we work and how to get in touch about opportunities.",
+  description: "Work on OyaGist. See how we work and how to get in touch about opportunities.",
 };
 
 export default function JobsPage() {
@@ -14,7 +14,7 @@ export default function JobsPage() {
       current="/jobs"
       eyebrow="Jobs"
       icon={<Briefcase className="size-4" />}
-      title="Help us build Velo"
+      title="Help us build OyaGist"
       intro="We're a small team making a social app that feels fast and personal. We like people who ship, care about the details and enjoy working in the open."
     >
       <Section title="How we work">

@@ -18,7 +18,7 @@ export const transporter = nodemailer.createTransport({
  */
 export function emailLogoUrl(base: string | undefined = process.env.NEXT_PUBLIC_BASE_URL): string {
   const origin = (base || "").trim().replace(/\/+$/, "");
-  return `${origin || "https://oyagist.app"}/velo11.png`;
+  return `${origin || "https://oyagist.app"}/logo.png`;
 }
 
 const FONT = "'Avenir Next','Segoe UI',Helvetica,Arial,sans-serif";
@@ -72,7 +72,7 @@ export function generateEmailHtml({
     <meta name="color-scheme" content="light dark" />
     <meta name="supported-color-schemes" content="light dark" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>${escapeHtml(subject || "Velo")}</title>
+    <title>${escapeHtml(subject || "OyaGist")}</title>
     <!--[if mso]>
       <noscript>
         <xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml>
@@ -120,7 +120,7 @@ export function generateEmailHtml({
             <!-- Wordmark -->
             <tr>
               <td class="px" style="padding:0 8px 20px 8px; font-family:${FONT}; font-size:22px; font-weight:800; letter-spacing:-0.02em; color:#242742;">
-                <span class="title" style="color:#242742;">Velo</span>
+                <span class="title" style="color:#242742;">OyaGist</span>
               </td>
             </tr>
 
@@ -255,7 +255,7 @@ export const confirmationEmail = async (
   });
 
   const info = await transporter.sendMail({
-    from: "Velo <no-reply@velo.com>",
+    from: "OyaGist <no-reply@velo.com>",
     to: email,
     subject: "Email Confirmation",
     html,
@@ -284,7 +284,7 @@ export async function sendConfirmationEmail(
 
   transporter.sendMail(
     {
-      from: '"Velo <no-reply@velo.com>',
+      from: '"OyaGist <no-reply@velo.com>',
       to: email,
       subject: "Account Creation Confirmation",
       html,
@@ -307,12 +307,12 @@ export const accountExistsEmail = async (
   signInLink: string
 ) => {
   await transporter.sendMail({
-    from: "Velo <no-reply@velo.com>",
+    from: "OyaGist <no-reply@velo.com>",
     to: email,
-    subject: "You already have a Velo account",
+    subject: "You already have an OyaGist account",
     html: generateEmailHtml({
-      subject: "You already have a Velo account",
-      heading: "You already have a Velo account",
+      subject: "You already have an OyaGist account",
+      heading: "You already have an OyaGist account",
       message:
         "Someone just tried to sign up with this email address. If it was you, sign in instead (or reset your password if you have forgotten it). If it was not you, you can ignore this email: nothing has changed.",
       firstname,
@@ -333,11 +333,11 @@ export const passwordResetEmail = async (
   resetLink: string
 ) => {
   await transporter.sendMail({
-    from: "Velo <no-reply@velo.com>",
+    from: "OyaGist <no-reply@velo.com>",
     to: email,
-    subject: "Reset your Velo password",
+    subject: "Reset your OyaGist password",
     html: generateEmailHtml({
-      subject: "Reset your Velo password",
+      subject: "Reset your OyaGist password",
       heading: "Reset your password",
       message:
         "We received a request to reset your password. The link works once and expires in 1 hour. If you did not ask for this, ignore this email: your password stays as it is.",

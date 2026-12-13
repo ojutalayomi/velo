@@ -12,7 +12,7 @@ export const RESERVED_USERNAMES: ReadonlySet<string> = new Set([
   "bookmarks", "api", "settings", "edit", "admin", "login", "signup", "logout", "status", "scheduled",
   "about", "auth", "developers", "feedback", "hashtag", "help-support", "help", "support", "invite",
   "jobs", "locations", "offline", "postgres", "press", "privacy", "providers", "search", "terms",
-  "trending", "velo", "root", "administrator", "moderator", "staff", "official", "null", "undefined",
+  "trending", "velo", "oyagist", "root", "administrator", "moderator", "staff", "official", "null", "undefined",
 ]);
 
 export const isReservedUsername = (username: string) => RESERVED_USERNAMES.has(username.toLowerCase());

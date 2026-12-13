@@ -23,8 +23,8 @@ export async function generateMetadata({
   return {
     title: quotes ? `Quotes of ${handle}'s post` : `Reposts of ${handle}'s post`,
     description: quotes
-      ? `See who quoted ${handle}'s post on Velo.`
-      : `See who reposted ${handle}'s post on Velo.`,
+      ? `See who quoted ${handle}'s post on OyaGist.`
+      : `See who reposted ${handle}'s post on OyaGist.`,
   };
 }
 

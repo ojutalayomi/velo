@@ -12,10 +12,10 @@ import { myCustomFont } from "../lib/fonts";
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 const description =
-  "Velo is a modern social platform for sharing, connecting, and discovering new content.";
-const title = "Velo App";
-const siteName = "Velo";
-const image = baseUrl + "/velo11.png";
+  "OyaGist is a modern social platform for sharing, connecting, and discovering new content.";
+const title = "OyaGist";
+const siteName = "OyaGist";
+const image = baseUrl + "/logo.png";
 
 export const metadata: Metadata = {
   metadataBase: baseUrl ? new URL(baseUrl) : undefined,

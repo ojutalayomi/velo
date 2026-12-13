@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Edit profile",
-  description: "Edit your Velo profile.",
+  description: "Edit your OyaGist profile.",
   robots: { index: false, follow: false },
 };
 

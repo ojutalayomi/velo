@@ -3,7 +3,7 @@ import React from "react";
 
 export const metadata: Metadata = {
   title: "Sign up",
-  description: "Create your Velo account.",
+  description: "Create your OyaGist account.",
 };
 
 export const viewport: Viewport = {

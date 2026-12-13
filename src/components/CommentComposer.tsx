@@ -85,7 +85,7 @@ export default function CommentComposer({
         <CommentMediaStrip items={media.items} uploading={media.uploading} onRemove={media.remove} />
         <div className="flex items-center gap-2">
           <Image
-            src={userdata.displayPicture || "/velo11.png"}
+            src={userdata.displayPicture || "/logo.png"}
             className={cn("rounded-full object-cover", expanded && "hidden")}
             width={32}
             height={32}

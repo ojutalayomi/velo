@@ -210,7 +210,7 @@ const Homepage: React.FC = () => {
           onClick={() => userdata.name.includes("Ayomide") && setLoad(!load)}
           className="flex w-full justify-center py-3"
         >
-          <h1>Velo</h1>
+          <h1>OyaGist</h1>
         </div>
 
         {/* Tabs */}

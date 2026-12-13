@@ -140,8 +140,8 @@ describe("uploadStatusFiles", () => {
 
 describe("statusErrorMessage", () => {
   it("replaces the browser's network wording and keeps real messages", () => {
-    expect(statusErrorMessage(new TypeError("Failed to fetch"))).toBe("Couldn't reach Velo. Check your connection and try again.");
-    expect(statusErrorMessage(new TypeError("Load failed"))).toBe("Couldn't reach Velo. Check your connection and try again.");
+    expect(statusErrorMessage(new TypeError("Failed to fetch"))).toBe("Couldn't reach OyaGist. Check your connection and try again.");
+    expect(statusErrorMessage(new TypeError("Load failed"))).toBe("Couldn't reach OyaGist. Check your connection and try again.");
     expect(statusErrorMessage(new Error("Status request failed"))).toBe("Status request failed");
     expect(statusErrorMessage(new Error(""))).toBe("Could not post your status");
   });

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Notification settings",
-  description: "Choose which alerts Velo sends you, and when.",
+  description: "Choose which alerts OyaGist sends you, and when.",
   robots: { index: false, follow: false },
 };
 

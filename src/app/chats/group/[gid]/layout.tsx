@@ -3,7 +3,7 @@ import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Group chat",
-  description: "Group conversation on Velo.",
+  description: "Group conversation on OyaGist.",
   robots: { index: false, follow: false },
 };
 

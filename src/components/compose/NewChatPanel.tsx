@@ -119,7 +119,7 @@ export default function NewChatPanel({
             )}
 
             <p className="px-4 pt-6 text-center text-sm text-muted-foreground">
-              Search by name or username to message anyone on Velo.
+              Search by name or username to message anyone on OyaGist.
             </p>
           </>
         )}

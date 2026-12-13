@@ -119,7 +119,7 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
             Trending now
           </h1>
           <p className="mt-1 max-w-[28ch] text-sm text-white/85">
-            Public conversations on Velo over the last 24 hours.
+            Public conversations on OyaGist over the last 24 hours.
           </p>
           <div className="mt-4 flex items-center gap-3 text-xs text-white/85">
             <span>{updatedAt ? `Updated ${updatedAt}` : "Updating…"}</span>

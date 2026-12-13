@@ -3,7 +3,7 @@ import ForgotPassword from "../../../components/ForgotPassword";
 
 export const metadata: Metadata = {
   title: "Forgot password",
-  description: "Reset your Velo password.",
+  description: "Reset your OyaGist password.",
   robots: { index: false, follow: false },
 };
 

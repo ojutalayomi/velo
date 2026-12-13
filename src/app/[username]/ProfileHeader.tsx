@@ -135,7 +135,7 @@ export default function ProfileHeader({
     profileData.name ||
     (profileData.firstname && profileData.lastname
       ? `${profileData.firstname} ${profileData.lastname}`
-      : "Velo");
+      : "OyaGist");
   const initials =
     profileData.firstname && profileData.lastname
       ? profileData.firstname[0] + profileData.lastname[0]

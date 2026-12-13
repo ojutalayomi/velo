@@ -29,8 +29,8 @@ export async function POST() {
   }
 
   const result = await sendPushToUserId(userId, {
-    title: "Velo notifications are on",
-    body: "You will now receive updates even when Velo is closed.",
+    title: "OyaGist notifications are on",
+    body: "You will now receive updates even when OyaGist is closed.",
     url: "/notifications",
     tag: "test",
   });

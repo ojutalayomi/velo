@@ -10,7 +10,7 @@ import AccountsGate from "./AccountsGate";
 
 export const metadata: Metadata = {
   title: "Accounts",
-  description: "Sign up or log in to your Velo account.",
+  description: "Sign up or log in to your OyaGist account.",
 };
 
 export const viewport: Viewport = {
@@ -45,11 +45,11 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
         {/* Logo */}
         <Link href="/home" className="relative z-10 flex w-fit items-center gap-0.5">
           <Image
-            src="/velo11.png"
+            src="/logo.png"
             className="-ml-1 -mr-3 size-11 drop-shadow-md"
             height={100}
             width={70}
-            alt="Velo logo"
+            alt="OyaGist logo"
           />
           <span className="text-4xl font-bold text-foreground">elo</span>
         </Link>
@@ -58,7 +58,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
         <div className="relative z-10 flex flex-col gap-6">
           <div className="flex flex-col gap-2">
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground">
-              Be part of Velo
+              Be part of OyaGist
               <br />
               <span className="text-brand">today.</span>
             </h1>
@@ -80,7 +80,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
 
         {/* Footer */}
         <footer className="relative z-10 flex items-center justify-between text-xs text-muted-foreground/60">
-          <span>© {new Date().getFullYear()} Velo, Inc. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} OyaGist, Inc. All rights reserved.</span>
           <div className="flex items-center gap-3 opacity-60 transition-opacity hover:opacity-100">
             <WhatsApp size={16} />
             <X size={16} />

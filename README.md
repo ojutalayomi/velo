@@ -1,4 +1,4 @@
-# Velo Chat App
+# OyaGist App
 
 A real-time chat application built with Next.js, Socket.IO, and Redux.
 

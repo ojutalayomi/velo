@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Welcome to Velo",
-  description: "Your Velo account is ready.",
+  title: "Welcome to OyaGist",
+  description: "Your OyaGist account is ready.",
   robots: { index: false, follow: false },
 };
 

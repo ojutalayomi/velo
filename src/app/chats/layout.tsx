@@ -5,7 +5,7 @@ import App from "./clientComps";
 
 export const metadata: Metadata = {
   title: "Chats",
-  description: "Your conversations on Velo.",
+  description: "Your conversations on OyaGist.",
   robots: { index: false, follow: false },
 };
 

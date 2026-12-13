@@ -70,7 +70,7 @@ function updateSession() {
     return;
   }
   if (typeof MediaMetadata !== "undefined") {
-    media.metadata = new MediaMetadata({ title: track.title, artist: "Velo", artwork: [{ src: "/icon.png", sizes: "512x512", type: "image/png" }] });
+    media.metadata = new MediaMetadata({ title: track.title, artist: "OyaGist", artwork: [{ src: "/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png" }] });
   }
   media.playbackState = state.playing ? "playing" : "paused";
 }

@@ -6,11 +6,11 @@ import { Card, CtaLink, InfoPage, Section } from "@/components/info/InfoPage";
 
 export const metadata: Metadata = {
   title: "Press",
-  description: "Press resources, brand assets and company facts for Velo.",
+  description: "Press resources, brand assets and company facts for OyaGist.",
 };
 
 const FACTS: [string, string][] = [
-  ["Product", "Velo, a social platform with posts, real-time chat and calls"],
+  ["Product", "OyaGist, a social platform with posts, real-time chat and calls"],
   ["Platform", "Web app, installable as a PWA on mobile and desktop"],
   ["Based in", "Nigeria"],
   ["Brand colour", "#FF6257"],
@@ -22,13 +22,13 @@ export default function PressPage() {
       current="/press"
       eyebrow="Press"
       icon={<Newspaper className="size-4" />}
-      title="Velo for the press"
-      intro="Everything you need to write accurately about Velo: a short description, key facts and our logo."
+      title="OyaGist for the press"
+      intro="Everything you need to write accurately about OyaGist: a short description, key facts and our logo."
     >
       <Section title="In one sentence">
         <Card>
           <p className="text-lg leading-relaxed">
-            Velo is a modern social platform for sharing, connecting and discovering new content,
+            OyaGist is a modern social platform for sharing, connecting and discovering new content,
             with real-time chat and calling built in.
           </p>
         </Card>
@@ -49,8 +49,8 @@ export default function PressPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex h-40 items-center justify-center rounded-2xl border border-border/60 bg-white">
             <Image
-              src="/velo11.png"
-              alt="Velo logo on light background"
+              src="/logo.png"
+              alt="OyaGist logo on light background"
               width={70}
               height={100}
               className="size-20 object-contain"
@@ -58,8 +58,8 @@ export default function PressPage() {
           </div>
           <div className="flex h-40 items-center justify-center rounded-2xl border border-white/10 bg-zinc-900">
             <Image
-              src="/velo11.png"
-              alt="Velo logo on dark background"
+              src="/logo.png"
+              alt="OyaGist logo on dark background"
               width={70}
               height={100}
               className="size-20 object-contain"
@@ -71,7 +71,7 @@ export default function PressPage() {
           around it equal to its width.
         </p>
         <a
-          href="/velo11.png"
+          href="/logo.png"
           download
           className="inline-flex items-center gap-2 text-sm font-semibold text-brand hover:underline"
         >

@@ -10,8 +10,8 @@ export async function generateMetadata({
   const { q } = await searchParams;
   const query = (Array.isArray(q) ? q[0] : q)?.trim();
   return query
-    ? { title: `${query} - Search`, description: `Search results for "${query}" on Velo.` }
-    : { title: "Search", description: "Search people and posts on Velo." };
+    ? { title: `${query} - Search`, description: `Search results for "${query}" on OyaGist.` }
+    : { title: "Search", description: "Search people and posts on OyaGist." };
 }
 
 export default function ExploreQPage() {

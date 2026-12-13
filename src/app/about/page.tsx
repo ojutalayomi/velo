@@ -6,20 +6,20 @@ import { CtaLink, FeatureCard, InfoPage, Section } from "@/components/info/InfoP
 export const metadata: Metadata = {
   title: "About",
   description:
-    "Velo is a modern social platform for sharing, connecting and chatting in real time. Built in Nigeria.",
+    "OyaGist is a modern social platform for sharing, connecting and chatting in real time. Built in Nigeria.",
 };
 
 export default function AboutPage() {
   return (
     <InfoPage
       current="/about"
-      eyebrow="About Velo"
+      eyebrow="About OyaGist"
       title="Share it. Say it. Right now."
-      intro="Velo is a social platform where posts, conversations and calls live in one place, and everything arrives the moment it happens."
+      intro="OyaGist is a social platform where posts, conversations and calls live in one place, and everything arrives the moment it happens."
     >
-      <Section title="Why we built Velo">
+      <Section title="Why we built OyaGist">
         <p>
-          Most of us juggle one app to post, another to message and a third to call. Velo brings
+          Most of us juggle one app to post, another to message and a third to call. OyaGist brings
           them together so a post can turn into a conversation, and a conversation into a call,
           without leaving the app.
         </p>
@@ -58,7 +58,7 @@ export default function AboutPage() {
       </Section>
 
       <Section className="flex flex-wrap gap-3 pt-8">
-        <CtaLink href="/accounts/signup">Join Velo</CtaLink>
+        <CtaLink href="/accounts/signup">Join OyaGist</CtaLink>
         <CtaLink href="/feedback" variant="outline">
           Send us feedback
         </CtaLink>

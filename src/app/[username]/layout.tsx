@@ -5,10 +5,10 @@ import { getUser } from "./action";
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL!;
 const defaultDescription =
-  "Velo is a modern social platform for sharing, connecting, and discovering new content.";
-const defaultTitle = "Velo App";
-const siteName = "Velo";
-const defaultImage = baseUrl + "/velo11.png";
+  "OyaGist is a modern social platform for sharing, connecting, and discovering new content.";
+const defaultTitle = "OyaGist";
+const siteName = "OyaGist";
+const defaultImage = baseUrl + "/logo.png";
 
 export async function generateMetadata({
   params,

@@ -4,8 +4,8 @@ import { getPost } from "@/lib/getStatus";
 import { ClientPostSchema } from "@/lib/types/type";
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL!;
-const siteName = "Velo";
-const defaultImage = baseUrl + "/velo11.png";
+const siteName = "OyaGist";
+const defaultImage = baseUrl + "/logo.png";
 
 type Props = {
   params: Promise<{ id: string }>;

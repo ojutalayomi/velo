@@ -13,7 +13,7 @@ export async function generateMetadata({
   const label = `#${decoded.replace(/^#/, "").trim()}`;
   return {
     title: label,
-    description: `Posts tagged ${label} on Velo.`,
+    description: `Posts tagged ${label} on OyaGist.`,
   };
 }
 

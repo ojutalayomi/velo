@@ -156,7 +156,7 @@ const ChatTextarea = ({
       ...(isGroupAdmin
         ? [{ userId: "all", username: "all", name: "Everyone", displayPicture: "" }]
         : []),
-      ...(isGroup ? [{ userId: "ai", username: "ai", name: "Velo AI", displayPicture: "" }] : []),
+      ...(isGroup ? [{ userId: "ai", username: "ai", name: "OyaGist AI", displayPicture: "" }] : []),
     ],
     [isGroup, isGroupAdmin]
   );

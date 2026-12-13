@@ -28,7 +28,7 @@ export default function NotificationSettingsPage() {
 
       <main className="divide-y divide-border/70 px-4 pb-28">
         <p className="py-4 text-sm text-muted-foreground">
-          Choose how Velo alerts you. Your notifications list keeps a history of activity either way.
+          Choose how OyaGist alerts you. Your notifications list keeps a history of activity either way.
         </p>
         <PushNotificationSettings />
         <NotificationPreferencesCard />

@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     url.searchParams.set("lon", lng.toFixed(3));
 
     const res = await fetch(url, {
-      headers: { "User-Agent": "Velo/1.0", "Accept-Language": "en" },
+      headers: { "User-Agent": "OyaGist/1.0", "Accept-Language": "en" },
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return NextResponse.json({ message: "Lookup failed" }, { status: 502 });

@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SharedContact } from "@/lib/chatShare";
 import { RootState } from "@/redux/store";
 
-/** A shared Velo user, with shortcuts to message them or open their profile. */
+/** A shared OyaGist user, with shortcuts to message them or open their profile. */
 export function ContactCard({ contact }: { contact: SharedContact }) {
   const router = useRouter();
   const { userdata } = useUser();

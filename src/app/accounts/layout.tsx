@@ -43,15 +43,17 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
         />
 
         {/* Logo */}
-        <Link href="/home" className="relative z-10 flex w-fit items-center gap-0.5">
+        <Link href="/home" className="relative z-10 flex w-fit items-center gap-2">
           <Image
             src="/logo.png"
-            className="-ml-1 -mr-3 size-11 drop-shadow-md"
+            className="size-10 drop-shadow-md"
             height={100}
             width={70}
             alt="OyaGist logo"
           />
-          <span className="text-4xl font-bold text-foreground">elo</span>
+          <span className="text-3xl font-bold tracking-tight text-foreground">
+            Oya<span className="text-brand">Gist</span>
+          </span>
         </Link>
 
         {/* Hero copy */}

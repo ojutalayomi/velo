@@ -19,15 +19,17 @@ const Wrapper = ({
 
       <div className="flex flex-col gap-6 sm:px-7 sm:py-8">
         {/* Logo — always visible so mobile users see branding */}
-        <div className="flex items-center justify-center gap-0.5 pb-2 sm:hidden">
+        <div className="flex items-center justify-center gap-2 pb-2 sm:hidden">
           <Image
             src="/logo.png"
-            className="-mr-3 size-12 drop-shadow-xs"
+            className="size-11 drop-shadow-xs"
             height={100}
             width={70}
             alt="OyaGist logo"
           />
-          <span className="text-4xl font-bold leading-none tracking-tight">elo</span>
+          <span className="text-3xl font-bold leading-none tracking-tight">
+            Oya<span className="text-brand">Gist</span>
+          </span>
         </div>
 
         {/* Slot: page-level heading / subtitle / nav link */}

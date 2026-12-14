@@ -1,6 +1,9 @@
 "use client";
 import { useChatLockState } from "@/hooks/useChatLock";
 import { LOCKED_PREVIEW } from "@/lib/chatLock";
+import { verifyWithPasskey } from "@/lib/chatLockClient";
+import { setChatLockEnabled } from "@/lib/chatLockStore";
+import { listPasskeys } from "@/lib/passkey-client";
 import { BellOff, Check, CheckCheck, Ellipsis, Info, Lock, MessageSquareText, Phone, Pin, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -228,6 +231,9 @@ const Card: React.FC<Props> = ({ chat }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const longPressTimeout = useRef<NodeJS.Timeout | null>(null);
 
+  // A locked chat shows no message text, draft or typing status in the list.
+  const { enabled: lockEnabled } = useChatLockState(chat.id);
+
   type CardOption = { id: number; name: string; action: () => void };
   const options: CardOption[] = [
     {
@@ -259,7 +265,30 @@ const Card: React.FC<Props> = ({ chat }) => {
       ? [{ id: 6, name: isBlocked ? "Unblock" : "Block", action: () => {} }]
       : []),
     ...(otherId || chat.type === "Group" ? [{ id: 7, name: "Report", action: () => {} }] : []),
+    // Local to this device, so it never touches the socket (see handleOption).
+    { id: 8, name: lockEnabled ? "Unlock chat" : "Lock chat", action: () => {} },
   ];
+
+  // Locking needs a passkey on the account; unlocking asks for it too, so a borrowed phone can't.
+  const changeLock = async (lock: boolean) => {
+    if (lock) {
+      const passkeys = await listPasskeys();
+      if (!passkeys.success || !passkeys.passkeys?.length) {
+        toast.error("Add a passkey in your account settings to lock chats.");
+        return;
+      }
+      setChatLockEnabled(chat.id, true);
+      toast(`Locked ${chat.name} on this device.`);
+      return;
+    }
+    const result = await verifyWithPasskey();
+    if (result.ok) {
+      setChatLockEnabled(chat.id, false);
+      toast(`Unlocked ${chat.name}.`);
+    } else if (!result.cancelled) {
+      toast.error(result.message);
+    }
+  };
 
   const handleOption = (option: CardOption) => {
     // Block and report open their own dialogs; they don't need the socket.
@@ -273,6 +302,10 @@ const Card: React.FC<Props> = ({ chat }) => {
     }
     if (option.name === "Report") {
       setReportOpen(true);
+      return;
+    }
+    if (option.name === "Lock chat" || option.name === "Unlock chat") {
+      void changeLock(option.name === "Lock chat");
       return;
     }
     // Deleting removes the chat on the server for everyone in it, so it needs a confirmation
@@ -321,8 +354,6 @@ const Card: React.FC<Props> = ({ chat }) => {
   const filteredIsTypingList = chat?.isTypingList.filter((i) => i.chatId === chat.id);
   const typing = filteredIsTypingList?.length > 0;
   const draft = useDraftValue(chatDraftKey(chat.id));
-  // A locked chat shows no message text, draft or typing status in the list.
-  const { enabled: lockEnabled } = useChatLockState(chat.id);
   // The latest message: "Name:" in groups, a read tick on my own in a DM.
   const fromMe = chat.lastSenderId === userdata._id;
   const system = !chat.lastMessageId || isSystemPreview(chat.lastMessage);

@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { OPEN_PERMISSIONS_EVENT } from "@/lib/permissions";
 import { ArrowLeft } from "lucide-react";
 
 import NotificationPreferencesCard from "@/components/NotificationPreferencesCard";
@@ -31,6 +33,18 @@ export default function NotificationSettingsPage() {
           Choose how OyaGist alerts you. Your notifications list keeps a history of activity either way.
         </p>
         <PushNotificationSettings />
+        <div className="flex items-center justify-between gap-3 py-4">
+          <p className="text-sm text-muted-foreground">
+            Notifications, microphone and camera, and location.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.dispatchEvent(new Event(OPEN_PERMISSIONS_EVENT))}
+          >
+            Review permissions
+          </Button>
+        </div>
         <NotificationPreferencesCard />
       </main>
     </div>

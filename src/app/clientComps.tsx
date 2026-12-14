@@ -1,4 +1,5 @@
 "use client";
+import { PermissionsSheet } from "@/components/PermissionsSheet";
 import { Megaphone, WifiOff, X, XCircle } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -647,6 +648,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
 
   return (
     <>
+      <PermissionsSheet />
       {displayAnnouncement.status && (
         <div
           id="announcement"

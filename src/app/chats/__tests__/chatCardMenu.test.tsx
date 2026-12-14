@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 
 import ChatListPage from "@/app/chats/ChatListPage";
+import { isChatLockEnabled, resetChatLockStore, setChatLockUser } from "@/lib/chatLockStore";
 import { toast } from "@/lib/toast";
 import { setUserBlocked } from "@/lib/userRelations";
 import chatReducer from "@/redux/chatSlice";
@@ -23,6 +24,10 @@ jest.mock("@/components/ReportDialog", () => ({
   default: ({ open, type, targetId, title }: { open: boolean; type: string; targetId: string; title: string }) =>
     open ? <div role="dialog" aria-label="report">{`${title}|${type}|${targetId}`}</div> : null,
 }));
+const mockPasskeys = jest.fn();
+jest.mock("@/lib/passkey-client", () => ({ listPasskeys: () => mockPasskeys() }));
+const mockVerify = jest.fn();
+jest.mock("@/lib/chatLockClient", () => ({ verifyWithPasskey: () => mockVerify() }));
 jest.mock("usehooks-ts", () => ({ useMediaQuery: () => false }));
 
 const chat = (over: Record<string, unknown>) =>
@@ -68,6 +73,10 @@ const items = () => screen.getAllByRole("menuitem").map((el) => el.textContent);
 
 beforeEach(() => {
   jest.clearAllMocks();
+  localStorage.clear();
+  resetChatLockStore();
+  setChatLockUser("me");
+  mockPasskeys.mockResolvedValue({ success: true, passkeys: [{ id: "k" }] });
   (setUserBlocked as jest.Mock).mockResolvedValue(null);
   mockBlocked([]);
 });
@@ -123,5 +132,45 @@ describe("chat list card menu", () => {
     await openMenu();
     expect(items()).not.toContain("Block");
     expect(items()).not.toContain("Report");
+  });
+});
+
+describe("chat list card menu: lock", () => {
+  const press = async (name: string) => {
+    await openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+  };
+
+  it("locks the chat on this device when there is a passkey, and hides the preview", async () => {
+    renderList(chat({}));
+    await press("Lock chat");
+    await waitFor(() => expect(isChatLockEnabled("c1")).toBe(true));
+    expect(screen.getByText("Locked chat")).toBeTruthy();
+    expect(screen.queryByText("hi")).toBeNull();
+  });
+
+  it("doesn't lock without a passkey and says why", async () => {
+    mockPasskeys.mockResolvedValue({ success: true, passkeys: [] });
+    renderList(chat({}));
+    await press("Lock chat");
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("passkey")));
+    expect(isChatLockEnabled("c1")).toBe(false);
+  });
+
+  it("offers Unlock chat once locked, and needs the passkey to unlock", async () => {
+    renderList(chat({}));
+    await press("Lock chat");
+    await waitFor(() => expect(isChatLockEnabled("c1")).toBe(true));
+
+    mockVerify.mockResolvedValueOnce({ ok: false, message: "Verification failed" });
+    fireEvent.contextMenu(screen.getByRole("heading", { name: /./ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Unlock chat" }));
+    await waitFor(() => expect(mockVerify).toHaveBeenCalledTimes(1));
+    expect(isChatLockEnabled("c1")).toBe(true);
+
+    mockVerify.mockResolvedValueOnce({ ok: true });
+    fireEvent.contextMenu(screen.getByRole("heading", { name: /./ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Unlock chat" }));
+    await waitFor(() => expect(isChatLockEnabled("c1")).toBe(false));
   });
 });

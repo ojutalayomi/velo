@@ -149,7 +149,7 @@ export default function ProfileHeader({
     <>
       <div
         className={cn(
-          "sticky top-0 z-20 -mb-14 flex h-14 w-full items-center gap-3 px-3 transition-colors duration-200",
+          "sticky top-0 z-2 -mb-14 flex h-14 w-full items-center gap-3 px-3 transition-colors duration-200",
           showTitle && "border-b bg-white/80 backdrop-blur-lg dark:border-zinc-800 dark:bg-black/70"
         )}
       >

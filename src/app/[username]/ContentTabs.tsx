@@ -74,7 +74,7 @@ export default function ContentSection({
   return (
     <div className="mt-3 w-full">
       {/* Tabs: same pill style as the chat list */}
-      <div role="tablist" className="flex items-center gap-2 border-y px-3 py-2 dark:text-slate-200">
+      <div role="tablist" className="flex items-center gap-2 border-y px-3 py-2 sticky top-[52.5px] z-2 bg-white/80 dark:bg-black/70 dark:text-slate-200">
         {visibleTabs.map((tab, index) => {
           const active = index === activeIndex;
           return (

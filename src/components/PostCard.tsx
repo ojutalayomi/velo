@@ -981,7 +981,7 @@ function Options({
 
   if (!userdata._id) return <></>
 
-  if (isMobile) {
+  if (isMobile) return (
     <Drawer open={isDrawerOpen} onOpenChange={handleDrawerChange}>
       <DrawerTrigger render={
         <button
@@ -1014,7 +1014,7 @@ function Options({
         </div>
       </DrawerContent>
     </Drawer>
-  }
+  )
 
   return (
     <DropdownMenu open={isPopoverOpen} onOpenChange={handlePopoverChange}>

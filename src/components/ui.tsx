@@ -4,6 +4,7 @@ interface SwitchProps {
   id: string;
   checked: boolean;
   onChange: (value: boolean) => void;
+  disabled?: boolean;
 }
 
 interface SliderProps {
@@ -14,15 +15,16 @@ interface SliderProps {
   onChange: (value: number) => void;
 }
 
-export const Switch: React.FC<SwitchProps> = ({ id, checked, onChange }) => {
+export const Switch: React.FC<SwitchProps> = ({ id, checked, onChange, disabled }) => {
   return (
     <div className="relative inline-block w-10 select-none align-middle">
       <input
         type="checkbox"
         id={id}
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="absolute right-4 block size-6 cursor-pointer appearance-none rounded-full border-4 bg-white outline-hidden duration-200 ease-in checked:right-0 checked:bg-brand focus:outline-hidden"
+        className="absolute right-4 block size-6 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 appearance-none rounded-full border-4 bg-white outline-hidden duration-200 ease-in checked:right-0 checked:bg-brand focus:outline-hidden"
       />
       <label
         htmlFor={id}

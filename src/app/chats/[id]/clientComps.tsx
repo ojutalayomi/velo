@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 /* eslint-disable no-unused-vars */
 "use client";
+import { ChatLockGate } from "@/components/chat/ChatLockGate";
 import type { SendOptions } from "@/app/chats/ChatTextarea";
 import { PinnedBar } from "@/components/chat/PinnedBar";
 import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
@@ -609,8 +610,9 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
 
   return (
     <div
-      className={`tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 border-l z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
+      className={`tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 border-l z-10 relative flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
     >
+      <ChatLockGate chatId={params?.id} name={otherPerson?.name} />
       <div className="sticky top-0 z-10 border-b flex min-h-12 items-center justify-between gap-4 px-3 py-2 dark:text-slate-200">
         {!searchBarOpen ? (
           <>

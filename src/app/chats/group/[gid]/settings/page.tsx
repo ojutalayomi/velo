@@ -1,4 +1,5 @@
 "use client";
+import { ChatLockSetting } from "@/components/chat-settings/ChatLockSetting";
 import {
   Archive,
   Bell,
@@ -291,6 +292,8 @@ const ChatSettingsPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      <ChatLockSetting chatId={gid} />
 
       <SettingsSection title="Preferences">
         <SettingsRow

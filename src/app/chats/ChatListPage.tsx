@@ -1,5 +1,7 @@
 "use client";
-import { BellOff, Check, CheckCheck, Ellipsis, Info, MessageSquareText, Phone, Pin, Video } from "lucide-react";
+import { useChatLockState } from "@/hooks/useChatLock";
+import { LOCKED_PREVIEW } from "@/lib/chatLock";
+import { BellOff, Check, CheckCheck, Ellipsis, Info, Lock, MessageSquareText, Phone, Pin, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useRef, useState } from "react";
@@ -319,6 +321,8 @@ const Card: React.FC<Props> = ({ chat }) => {
   const filteredIsTypingList = chat?.isTypingList.filter((i) => i.chatId === chat.id);
   const typing = filteredIsTypingList?.length > 0;
   const draft = useDraftValue(chatDraftKey(chat.id));
+  // A locked chat shows no message text, draft or typing status in the list.
+  const { enabled: lockEnabled } = useChatLockState(chat.id);
   // The latest message: "Name:" in groups, a read tick on my own in a DM.
   const fromMe = chat.lastSenderId === userdata._id;
   const system = !chat.lastMessageId || isSystemPreview(chat.lastMessage);
@@ -504,7 +508,12 @@ const Card: React.FC<Props> = ({ chat }) => {
                     : "text-gray-600 dark:text-gray-400"
                 )}
               >
-                {typing ? (
+                {lockEnabled ? (
+                  <>
+                    <Lock className="size-3.5 shrink-0" aria-hidden />
+                    <span className="truncate">{LOCKED_PREVIEW}</span>
+                  </>
+                ) : typing ? (
                   <span className="truncate italic text-brand">{typingLabel(filteredIsTypingList)}</span>
                 ) : draft ? (
                   <>

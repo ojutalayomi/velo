@@ -1,4 +1,5 @@
 "use client";
+import { ChatLockSetting } from "@/components/chat-settings/ChatLockSetting";
 import { Archive, BellOff, BellRing, Image as ImageIcon, Loader2, Moon, Pin, Sun } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
@@ -200,6 +201,8 @@ const ChatSettingsPage: React.FC = () => {
           />
         </SettingsRow>
       </SettingsSection>
+
+      <ChatLockSetting chatId={id} />
 
       <SettingsSection title="Conversation">
         <SettingsRow icon={Pin} tone="blue" title="Pin chat" description="Keep this chat at the top">

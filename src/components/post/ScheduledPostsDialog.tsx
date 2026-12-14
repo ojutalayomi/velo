@@ -62,7 +62,7 @@ export function ScheduledPostsDialog({ open, onOpenChange }: { open: boolean; on
   return (
     <>
       <ResponsiveDialog open={open} onOpenChange={onOpenChange} mobile="fullscreen">
-        <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-900">
+        <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-950">
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>Scheduled posts</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>

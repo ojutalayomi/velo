@@ -91,7 +91,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
       </aside>
 
       {/* ── Right panel ── */}
-      <main className="flex flex-1 flex-col items-center bg-background px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:justify-center sm:p-6 dark:bg-zinc-900/30">
+      <main className="flex flex-1 flex-col items-center bg-background px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] sm:justify-center sm:p-6 dark:bg-zinc-950/30">
         <Suspense fallback={null}>
           <AccountsGate>{children}</AccountsGate>
         </Suspense>

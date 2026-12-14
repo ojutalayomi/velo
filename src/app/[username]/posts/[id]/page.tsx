@@ -307,7 +307,7 @@ const PostContent: React.FC = () => {
         onWheel={onWheel}
         className="flex size-full h-screen max-h-screen w-full flex-col overflow-auto"
       >
-        <div className="sticky top-0 z-10 flex justify-between bg-white p-1 shadow-md dark:bg-zinc-900">
+        <div className="sticky top-0 z-10 flex justify-between bg-white p-1 shadow-md dark:bg-zinc-950">
           <div className="m-2 flex w-full items-center justify-between gap-2">
             <ArrowLeft size={24} className="cursor-pointer" onClick={() => navigate()} />
             <h1>
@@ -343,7 +343,7 @@ const PostContent: React.FC = () => {
           ))}
           <ThreadItem ref={mainPostRef} lineAbove={ancestors.length > 0} size="full">
           {loading.post ? (
-            <div className="mt-4 flex w-full cursor-progress flex-col space-y-3 rounded-xl bg-white p-4 shadow-md dark:bg-zinc-900">
+            <div className="mt-4 flex w-full cursor-progress flex-col space-y-3 rounded-xl bg-white p-4 shadow-md dark:bg-zinc-950">
               <div className="flex items-center justify-start gap-2">
                 <Skeleton className="size-10 rounded-full" />
                 <div className="flex flex-col space-y-2">
@@ -373,7 +373,7 @@ const PostContent: React.FC = () => {
 
           <div>
             {!errorMessage.comment ? 
-            <div className="flex items-center justify-between border-gray-200 bg-gray-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900 dark:text-slate-200">
+            <div className="flex items-center justify-between border-gray-200 bg-gray-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-slate-200">
               <SelectComponent />
               <Link
               href={pathname+'/shares'}
@@ -396,7 +396,7 @@ const PostContent: React.FC = () => {
                       type="button"
                       disabled={commentsLoadingMore}
                       onClick={() => void loadMoreComments()}
-                      className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm dark:border-zinc-600 dark:bg-zinc-900"
+                      className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm dark:border-zinc-600 dark:bg-zinc-950"
                     >
                       {commentsLoadingMore ? "Loading…" : "Load older comments"}
                     </button>
@@ -414,7 +414,7 @@ const PostContent: React.FC = () => {
           </div>
         </div>
         {(!errorMessage.post || !userdata._id || commentsMessage === "Disable Comment.") && (
-          <footer className="sticky bottom-0 w-full border-t border-gray-200 bg-gray-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900 dark:text-slate-200">
+          <footer className="sticky bottom-0 w-full border-t border-gray-200 bg-gray-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950 dark:text-slate-200">
             <CommentComposer
               variant="bar"
               className="mx-auto max-w-3xl"

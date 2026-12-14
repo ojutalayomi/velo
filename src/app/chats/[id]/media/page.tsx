@@ -58,7 +58,7 @@ const groupByDate = <T extends { message: MessageAttributes }>(
 
 const DateChip: React.FC<{ date: string }> = ({ date }) => (
   <div className="sticky top-0 z-10 my-2 text-center">
-    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600 shadow-xs dark:bg-neutral-800 dark:text-gray-400">
+    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600 shadow-xs dark:bg-zinc-950 dark:text-gray-400">
       {date}
     </span>
   </div>
@@ -155,14 +155,14 @@ const MediaPage: React.FC = () => {
 
   if (!convo) {
     return (
-      <div className="absolute z-10 flex size-full flex-col bg-gray-50 tablets1:w-1/2 dark:bg-neutral-900">
-        <header className="flex shrink-0 items-center justify-between border-b bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="absolute z-10 flex size-full flex-col bg-gray-50 tablets1:w-1/2 dark:bg-zinc-950">
+        <header className="flex shrink-0 items-center justify-between border-b bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-zinc-950">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => navigate()}
               aria-label="Go back"
-              className="rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-neutral-800"
+              className="rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-800"
             >
               <FontAwesomeIcon icon={"arrow-left"} size="lg" />
             </button>
@@ -177,14 +177,14 @@ const MediaPage: React.FC = () => {
   }
 
   return (
-    <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg bg-gray-50 shadow-md tablets1:w-1/2 dark:bg-neutral-900">
-      <header className="flex shrink-0 items-center justify-between border-b bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg bg-gray-50 shadow-md tablets1:w-1/2 dark:bg-zinc-950">
+      <header className="flex shrink-0 items-center justify-between border-b bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-zinc-950">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={() => navigate()}
             aria-label="Go back"
-            className="shrink-0 rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-neutral-800"
+            className="shrink-0 rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-800"
           >
             <FontAwesomeIcon icon={"arrow-left"} size="lg" />
           </button>
@@ -240,7 +240,7 @@ const MediaPage: React.FC = () => {
                               index: Math.max(0, allMedia.findIndex((item) => item.attachment === attachment)),
                             })
                           }
-                          className="group relative aspect-square cursor-pointer overflow-hidden rounded-lg bg-gray-100 transition hover:ring-2 hover:ring-brand/60 dark:bg-neutral-800"
+                          className="group relative aspect-square cursor-pointer overflow-hidden rounded-lg bg-gray-100 transition hover:ring-2 hover:ring-brand/60 dark:bg-zinc-950"
                         >
                           {isImage ? (
                             <CachedMedia url={attachment.url} kind="image">
@@ -304,7 +304,7 @@ const MediaPage: React.FC = () => {
                       return (
                         <div
                           key={`${message._id}-${index}`}
-                          className="flex items-center gap-3 rounded-xl border bg-white p-3 transition hover:bg-gray-50 dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-700/70"
+                          className="flex items-center gap-3 rounded-xl border bg-white p-3 transition hover:bg-gray-50 dark:border-neutral-700 dark:bg-zinc-950 dark:hover:bg-zinc-700/70"
                         >
                           <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand/10">
                             <FileText className="text-brand" size={22} />
@@ -359,7 +359,7 @@ const MediaPage: React.FC = () => {
                     {items.map(({ url, message }, index) => (
                       <div
                         key={`${message._id}-${index}`}
-                        className="flex items-center gap-3 rounded-xl border bg-white p-3 transition hover:bg-gray-50 dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-700/70"
+                        className="flex items-center gap-3 rounded-xl border bg-white p-3 transition hover:bg-gray-50 dark:border-neutral-700 dark:bg-zinc-950 dark:hover:bg-zinc-700/70"
                       >
                         <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-blue-100 dark:bg-blue-900/30">
                           <LinkIcon className="text-blue-600 dark:text-blue-400" size={22} />

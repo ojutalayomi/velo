@@ -99,7 +99,7 @@ export default function CommentComposer({
           >
             <TextAreaBox
               fontFamily="myCustomFont, myCustomFont Fallback"
-              className="max-h-28 min-h-[34px] flex-1 resize-none border bg-gray-100 py-2 pl-3 pr-[100px] text-sm outline-hidden placeholder:text-gray-500 dark:bg-zinc-900 dark:placeholder:text-gray-400"
+              className="max-h-28 min-h-[34px] flex-1 resize-none border bg-gray-100 py-2 pl-3 pr-[100px] text-sm outline-hidden placeholder:text-gray-500 dark:bg-zinc-950 dark:placeholder:text-gray-400"
               value={text}
               onChange={setText}
               onKeyDown={handleKeyDown}
@@ -141,7 +141,7 @@ export default function CommentComposer({
     <div className="group">
       <div
         className={cn(
-          "flex items-end gap-2 bg-white p-4 dark:bg-zinc-900 dark:text-white group-focus-within:flex-col",
+          "flex items-end gap-2 bg-white p-4 dark:bg-zinc-950 dark:text-white group-focus-within:flex-col",
           // Stay stacked while there is something to send or the picker is open (focus is elsewhere then).
           (text.length > 0 || hasMedia || pickerOpen) && "flex-col",
           className

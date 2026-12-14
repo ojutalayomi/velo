@@ -71,7 +71,7 @@ export function ExpressionPicker({
   const body = (
     <div className="flex h-[min(70vh,420px)] w-full flex-col gap-2 p-2 sm:w-[350px]">
       {tabs.length > 1 && (
-        <div className="flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-zinc-800">
+        <div className="flex gap-1 rounded-lg bg-gray-100 p-1 dark:bg-zinc-950">
           {tabs.map((t) => (
             <button
               key={t.id}

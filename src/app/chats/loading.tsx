@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function Loading() {
   return (
     <div className="z-10 flex size-full min-h-screen flex-1 flex-col overflow-hidden rounded-lg border-l bg-white shadow-md mobile:absolute dark:bg-black">
-      <div className="flex min-h-12 items-center gap-4 bg-gray-100 px-3 py-2 dark:bg-zinc-900">
+      <div className="flex min-h-12 items-center gap-4 bg-gray-100 px-3 py-2 dark:bg-zinc-950">
         <Skeleton className="size-6 rounded" />
         <Skeleton className="h-4 w-28 rounded" />
       </div>

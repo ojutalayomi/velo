@@ -18,13 +18,13 @@ export const SettingsShell: React.FC<{
   onBack: () => void;
   children?: React.ReactNode;
 }> = ({ title, onBack, children }) => (
-  <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden bg-gray-50 tablets1:w-1/2 dark:bg-neutral-900">
-    <header className="flex shrink-0 items-center gap-2 border-b bg-white/80 px-3 py-2.5 backdrop-blur-sm dark:border-neutral-800 dark:bg-neutral-900/80">
+  <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden bg-gray-50 tablets1:w-1/2 dark:bg-zinc-950">
+    <header className="flex shrink-0 items-center gap-2 border-b bg-white/80 px-3 py-2.5 backdrop-blur-sm dark:border-neutral-800 dark:bg-zinc-950/80">
       <button
         type="button"
         onClick={onBack}
         aria-label="Go back"
-        className="rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-neutral-800"
+        className="rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-800"
       >
         <ArrowLeft className="size-5" />
       </button>
@@ -50,7 +50,7 @@ export const SettingsSection: React.FC<{
         {action}
       </div>
     )}
-    <div className="divide-y overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xs dark:divide-neutral-700 dark:border-neutral-800 dark:bg-neutral-800">
+    <div className="divide-y overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xs dark:divide-neutral-700 dark:border-neutral-800 dark:bg-zinc-950">
       {children}
     </div>
   </section>
@@ -105,7 +105,7 @@ export const SettingsRow: React.FC<{
     <button
       type="button"
       onClick={onClick}
-      className={cn(base, "transition-colors hover:bg-gray-50 dark:hover:bg-neutral-900")}
+      className={cn(base, "transition-colors hover:bg-gray-50 dark:hover:bg-zinc-900")}
     >
       {body}
     </button>
@@ -123,7 +123,7 @@ export const RowButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> 
     type="button"
     {...props}
     className={cn(
-      "shrink-0 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 dark:border-neutral-600 dark:text-gray-300 dark:hover:bg-neutral-700",
+      "shrink-0 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 dark:border-neutral-600 dark:text-gray-300 dark:hover:bg-zinc-700",
       className
     )}
   />
@@ -171,7 +171,7 @@ export const SharedMediaSection: React.FC<{
   const empty = !data.media.length && !data.docs.length && !data.links.length;
   const label = "flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-400";
   const chip =
-    "flex items-center gap-2 rounded-lg bg-gray-50 p-2 text-xs text-gray-700 dark:bg-neutral-900 dark:text-gray-300";
+    "flex items-center gap-2 rounded-lg bg-gray-50 p-2 text-xs text-gray-700 dark:bg-zinc-950 dark:text-gray-300";
   return (
     <SettingsSection
       title="Media, links & docs"
@@ -193,7 +193,7 @@ export const SharedMediaSection: React.FC<{
             {data.media.map((att, i) => (
               <div
                 key={i}
-                className="relative aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-neutral-900"
+                className="relative aspect-square overflow-hidden rounded-lg bg-gray-100 dark:bg-zinc-950"
               >
                 {att.type?.startsWith("video") ? (
                   <video src={att.url} className="size-full object-cover" />

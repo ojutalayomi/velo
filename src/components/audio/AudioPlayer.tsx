@@ -98,7 +98,7 @@ export function AudioPlayer({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xs dark:border-neutral-700 dark:bg-neutral-800",
+        "flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-xs dark:border-neutral-700 dark:bg-zinc-950",
         variant === "post" ? "w-full max-w-md" : "min-w-[240px] max-w-[320px]",
         className
       )}
@@ -118,7 +118,7 @@ export function AudioPlayer({
             type="button"
             onClick={onDownload}
             aria-label="Download audio"
-            className="shrink-0 rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-neutral-700"
+            className="shrink-0 rounded-full p-2 text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-700"
           >
             <Download size={16} />
           </button>

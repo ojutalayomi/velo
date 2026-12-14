@@ -55,7 +55,7 @@ const uploadPicture = async (file: File): Promise<string> => {
 };
 
 const fieldClass =
-  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-hidden transition-colors focus:border-brand focus:ring-1 focus:ring-brand dark:border-neutral-600 dark:bg-neutral-800 dark:text-white";
+  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 outline-hidden transition-colors focus:border-brand focus:ring-1 focus:ring-brand dark:border-neutral-600 dark:bg-zinc-950 dark:text-white";
 
 const EditGroupForm: React.FC<Props> = ({
   chatId,
@@ -214,7 +214,7 @@ const EditGroupForm: React.FC<Props> = ({
               type="button"
               onClick={() => onOpenChange(false)}
               disabled={saving}
-              className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-neutral-800"
+              className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-zinc-800"
             >
               Cancel
             </button>

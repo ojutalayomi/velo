@@ -240,7 +240,7 @@ const ChatSettingsPage: React.FC = () => {
 
   return (
     <SettingsShell title="Group settings" onBack={() => navigate()}>
-      <section className="rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-xs dark:border-neutral-800 dark:bg-neutral-800">
+      <section className="rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-xs dark:border-neutral-800 dark:bg-zinc-950">
         <div className="relative mx-auto mb-3 size-fit">
           <Avatar className="size-24 border-2 border-white shadow-md dark:border-neutral-900">
             <AvatarFallback className="text-xl">
@@ -283,7 +283,7 @@ const ChatSettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-4 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-neutral-600 dark:text-gray-200 dark:hover:bg-neutral-700"
+              className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-4 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-neutral-600 dark:text-gray-200 dark:hover:bg-zinc-700"
             >
               <Pencil size={14} />
               Edit group

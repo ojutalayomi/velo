@@ -224,7 +224,7 @@ export default function NotificationPreferencesCard() {
                   value={preferences.dnd.start}
                   disabled={saving}
                   onChange={(event) => updateDnd({ start: event.target.value })}
-                  className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-200"
+                  className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-slate-200"
                 />
               </label>
               <label className="text-xs font-medium text-gray-600 dark:text-zinc-400">
@@ -234,7 +234,7 @@ export default function NotificationPreferencesCard() {
                   value={preferences.dnd.end}
                   disabled={saving}
                   onChange={(event) => updateDnd({ end: event.target.value })}
-                  className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-200"
+                  className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-slate-200"
                 />
               </label>
               <label className="col-span-2 text-xs font-medium text-gray-600 dark:text-zinc-400">
@@ -243,7 +243,7 @@ export default function NotificationPreferencesCard() {
                   value={preferences.dnd.timezone}
                   disabled={saving}
                   onChange={(event) => updateDnd({ timezone: event.target.value })}
-                  className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-200"
+                  className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-slate-200"
                 >
                   {timezones.map((zone) => (
                     <option key={zone} value={zone}>

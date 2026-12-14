@@ -133,7 +133,7 @@ const ChatProfileDialog: React.FC<{
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[90vw] max-w-xs gap-0 overflow-hidden rounded-3xl border-none p-0 dark:bg-zinc-900">
+      <DialogContent className="w-[90vw] max-w-xs gap-0 overflow-hidden rounded-3xl border-none p-0 dark:bg-zinc-950">
         <div className="flex flex-col break-all items-center gap-3 bg-linear-to-b from-brand/20 to-transparent px-6 pb-4 pt-10">
           <Avatar className="size-44 shadow-lg ring-4 ring-white dark:ring-zinc-900">
             <AvatarImage
@@ -373,7 +373,7 @@ const Card: React.FC<Props> = ({ chat }) => {
         <div
           className={cn(
             "group relative flex cursor-pointer items-center gap-3 overflow-visible border-b border-gray-100 px-3 py-2.5 transition-colors duration-150 hover:bg-slate-100 dark:border-zinc-800 dark:text-white dark:hover:bg-zinc-800",
-            chat.pinned && "bg-gray-50 dark:bg-zinc-900/70"
+            chat.pinned && "bg-gray-50 dark:bg-zinc-950/70"
           )}
           onContextMenu={handleContextMenu}
           onTouchStart={handleTouchStart}

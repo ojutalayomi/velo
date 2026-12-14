@@ -79,7 +79,7 @@ const PersonalInfoPage = () => {
       <main className="mx-auto mb-20 max-w-2xl space-y-6 p-4 tablets:mb-6">
         <form
           onSubmit={handleSubmit}
-          className="space-y-5 rounded-2xl border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900"
+          className="space-y-5 rounded-2xl border bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950"
         >
           <div className="space-y-1.5">
             <Label htmlFor="name">Name</Label>

@@ -236,7 +236,7 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search captions…"
               className={cn(
-                "h-11 rounded-full border-zinc-200 bg-white pl-10 pr-4 shadow-xs dark:border-zinc-700 dark:bg-zinc-900",
+                "h-11 rounded-full border-zinc-200 bg-white pl-10 pr-4 shadow-xs dark:border-zinc-700 dark:bg-zinc-950",
                 "placeholder:text-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-400/30 dark:focus-visible:ring-zinc-500/30"
               )}
               aria-label="Search posts"
@@ -273,7 +273,7 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
       ) : (
       <main className="mx-auto max-w-2xl pb-16">
         {props.variant === "search" && !props.queryFromUrl.trim() ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white/60 px-6 py-16 text-center dark:border-zinc-700 dark:bg-zinc-900/40">
+          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white/60 px-6 py-16 text-center dark:border-zinc-700 dark:bg-zinc-950/40">
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               Enter a search term above, then press Enter to find posts in captions.
             </p>
@@ -299,7 +299,7 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
         ) : null}
 
         {showEmpty ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 px-6 py-20 text-center dark:border-zinc-700 dark:bg-zinc-900/40">
+          <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 px-6 py-20 text-center dark:border-zinc-700 dark:bg-zinc-950/40">
             <p className="text-base font-medium text-zinc-800 dark:text-zinc-100">No posts found</p>
             <p className="mt-2 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">
               Nothing matched this {props.variant === "hashtag" ? "hashtag" : "search"} yet.
@@ -311,7 +311,7 @@ export function CaptionSearchFeed(props: CaptionSearchFeedProps) {
           <ul className="flex flex-col">
             {items.map((post) => (
               <li key={post.PostID ?? post._id}>
-                <div className="overflow-hidden border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="overflow-hidden border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-950">
                   <PostCard postData={post} />
                 </div>
               </li>

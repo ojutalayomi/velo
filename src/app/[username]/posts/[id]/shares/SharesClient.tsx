@@ -170,8 +170,8 @@ export default function SharesClient({
       : "No one has quoted this post yet.";
 
   return (
-    <div className="h-screen max-h-screen w-full overflow-auto dark:bg-black">
-      <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 bg-white/90 px-3 py-2 backdrop-blur-lg dark:bg-black/80">
+    <div className="h-screen max-h-screen w-full overflow-auto">
+      <div className="sticky top-0 z-10 flex w-full items-center justify-between gap-4 px-3 py-2 backdrop-blur-lg">
         <div className="flex min-w-0 items-center gap-4">
           <button
             type="button"
@@ -182,7 +182,7 @@ export default function SharesClient({
             <ArrowLeft className="size-7" />
           </button>
           <div className="min-w-0">
-            <p className="truncate text-2xl font-bold dark:text-white">Post activity</p>
+            <p className="truncate font-bold dark:text-white">Post activity</p>
             <p className="truncate text-sm text-gray-600 dark:text-gray-400">@{username}</p>
           </div>
         </div>
@@ -193,13 +193,15 @@ export default function SharesClient({
         <TabsList className="grid h-12 w-full grid-cols-2 rounded-none border-b border-gray-200 bg-transparent p-0 text-gray-600 dark:border-gray-800 dark:text-gray-400">
           <TabsTrigger
             value="quotes"
-            className="h-full rounded-none border-b-2 border-transparent data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-brand data-[state=active]:shadow-none"
+            data-state={activeTab === "quotes" ? "active" : "inactive"}
+            className="h-full rounded-none border-b-2 border-transparent cursor-pointer data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-brand data-[state=active]:shadow-none"
           >
             Quotes
           </TabsTrigger>
           <TabsTrigger
             value="reposts"
-            className="h-full rounded-none border-b-2 border-transparent data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-brand data-[state=active]:shadow-none"
+            data-state={activeTab === "reposts" ? "active" : "inactive"}
+            className="h-full rounded-none border-b-2 border-transparent cursor-pointer data-[state=active]:border-brand data-[state=active]:bg-transparent data-[state=active]:text-brand data-[state=active]:shadow-none"
           >
             Reposts
           </TabsTrigger>
@@ -221,7 +223,7 @@ export default function SharesClient({
                 className={
                   activeTab === "reposts"
                     ? "flex items-start gap-3 px-4 py-4"
-                    : "flex w-full cursor-progress flex-col space-y-3 rounded-xl bg-white p-4 shadow-md dark:bg-zinc-900"
+                    : "flex w-full cursor-progress flex-col space-y-3 rounded-xl bg-white p-4 shadow-md dark:bg-zinc-950"
                 }
               >
                 <div className="flex items-center gap-2">

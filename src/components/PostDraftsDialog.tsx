@@ -39,7 +39,7 @@ export function PostDraftsDialog({
 }) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-900">
+      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-950">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Drafts</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>

@@ -49,7 +49,8 @@ const PostPreview: React.FC = () => {
   const dispatch = useAppDispatch();
   const socket = useSocket();
   const { posts, loading } = useSelector((state: RootState) => state.posts);
-  const post = posts.find((post) => post.PostID === id) as ClientPostSchema;
+  // Undefined until the post is in the store: a direct visit or a refresh starts without it.
+  const post = posts.find((post) => post.PostID === id);
   const [toFetch, setToFetch] = useState<boolean>(true);
   const indexInt = parseInt(index || "0");
   const router = useRouter();
@@ -59,7 +60,6 @@ const PostPreview: React.FC = () => {
   const [postLoading, setPostLoading] = useState<boolean>(true);
   const [postError, setPostError] = useState<string | null>(null);
   const [currentPost, setCurrentPost] = useState<ClientPostSchema | null>(null);
-  const isAuthor = !!userdata._id && String(post.UserId) === String(userdata._id);
   // const commentsDisabled = replyPolicy(currentPost) === "none" && !isAuthor;
   // Single source of truth for the reply text, shared by the mobile and sidebar inputs.
   const [replyText, setReplyText] = useState("");
@@ -73,6 +73,7 @@ const PostPreview: React.FC = () => {
 
   // A comment is never put in the store, so it only exists as the fetched `currentPost`.
   const mediaPost = post ?? (currentPost?.PostID === id ? currentPost : null);
+  const isAuthor = !!userdata._id && !!mediaPost && String(mediaPost.UserId) === String(userdata._id);
 
   const fetchPost = useCallback(async () => {
     try {
@@ -255,7 +256,7 @@ const PostPreview: React.FC = () => {
               <MessageCircle size={24} />
               <span className="ml-1">{formatNo(currentPost?.NoOfComment ?? 0)}</span>
             </button>
-            <ShareButton post={post}>
+            <ShareButton post={mediaPost ?? undefined}>
               <span
                 className={`flex items-center text-gray-400 ${currentPost?.Shared ? "text-green-500" : ""}`}
                 onClick={handleReshare}
@@ -420,14 +421,14 @@ const RightSideBar = ({
   return (
     <div
       className={cn(
-        "min-h-screen hidden md:block flex-1 dark:bg-zinc-900 dark:text-slate-200 bg-gray-50",
+        "min-h-screen hidden md:block flex-1 dark:bg-zinc-950 dark:text-slate-200 bg-gray-50",
         className
       )}
       {...props}
     >
       <div className="mx-auto max-h-full space-y-2 overflow-auto">
         {/* Search Bar */}
-        {/* <div className="w-full bg-gray-50 px-4 py-2 dark:bg-zinc-900">
+        {/* <div className="w-full bg-gray-50 px-4 py-2 dark:bg-zinc-950">
           <div className="relative">
             <Search
               className="absolute left-3 top-1/2 -translate-y-1/2 transform text-gray-400"
@@ -436,7 +437,7 @@ const RightSideBar = ({
             <Input
               type="text"
               placeholder="Search people"
-              className="w-full rounded-xl border-0 bg-white py-2.5 pl-10 pr-4 text-sm shadow-xs focus:ring-2 focus:ring-brand/20 dark:bg-zinc-800"
+              className="w-full rounded-xl border-0 bg-white py-2.5 pl-10 pr-4 text-sm shadow-xs focus:ring-2 focus:ring-brand/20 dark:bg-zinc-950"
             />
           </div>
         </div> */}
@@ -498,7 +499,7 @@ const RightSideBar = ({
  */
 function RenderLoadingPlaceholder() {
   return (
-    <div className="m-4 flex cursor-progress flex-col space-y-3 rounded-xl bg-white p-4 shadow-md dark:bg-zinc-900">
+    <div className="m-4 flex cursor-progress flex-col space-y-3 rounded-xl bg-white p-4 shadow-md dark:bg-zinc-950">
       <div className="flex items-center justify-start gap-2">
         <Skeleton className="size-10 rounded-full" />
         <div className="flex flex-col space-y-2">

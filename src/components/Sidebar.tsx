@@ -151,7 +151,7 @@ const Sidebar: React.FC<SidebarProps> = ({ setLoad, activeRoute, setActiveRoute 
     >
       {/* Floating panel: the outer element reserves 4rem in the layout, this one expands over the content. */}
       <div
-        className={`absolute inset-y-0 left-0 flex flex-col overflow-hidden border-r bg-gray-50 transition-[width,box-shadow] duration-200 dark:bg-zinc-900 dark:text-slate-200 ${isCollapsed ? "w-16" : "w-64 rounded-r-2xl border-r-black/5 shadow-2xl dark:border-r-white/10"}`}
+        className={`absolute inset-y-0 left-0 flex flex-col overflow-hidden border-r bg-gray-50 transition-[width,box-shadow] duration-200 dark:bg-zinc-950 dark:text-slate-200 ${isCollapsed ? "w-16" : "w-64 rounded-r-2xl border-r-black/5 shadow-2xl dark:border-r-white/10"}`}
       >
         {/* Centred on the icon column below: rows are inset 8px + 11px and their icons are 25px wide, so the
             centre is 31.5px; a 30px logo starts 8px + 8.5px in. */}
@@ -159,9 +159,9 @@ const Sidebar: React.FC<SidebarProps> = ({ setLoad, activeRoute, setActiveRoute 
           <Image
             src="/logo.png"
             className="displayPicture mb-[-5px] mt-[10px]"
-            width={30}
-            height={30}
-            alt="logo"
+            width={40}
+            height={40}
+            alt="OyaGist logo"
           />
         </div>
         <div ref={navRef} className={`min-h-0 flex-1 overflow-hidden space-y-4 whitespace-nowrap`}>

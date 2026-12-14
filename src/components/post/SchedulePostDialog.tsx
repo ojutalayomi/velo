@@ -37,7 +37,7 @@ export function SchedulePostDialog({
 }) {
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-900">
+      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-950">
         {/* Remounts on open, so the form starts from the current value without an effect. */}
         {open && <ScheduleForm value={value} onSave={onSave} onDone={() => onOpenChange(false)} title={title} saveLabel={saveLabel} allowClear={allowClear} />}
       </ResponsiveDialogContent>

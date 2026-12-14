@@ -80,7 +80,7 @@ export function PasskeyManager() {
       <p className="mb-2 px-1 text-sm text-gray-500 dark:text-gray-400">
         Sign in with your face, fingerprint or device PIN instead of a password.
       </p>
-      <div className="divide-y overflow-hidden rounded-2xl border bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="divide-y overflow-hidden rounded-2xl border bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
         {isLoading ? (
           <div className="flex items-center gap-3 px-4 py-3.5">
             <Skeleton className="size-9 shrink-0 rounded-xl" />
@@ -94,7 +94,7 @@ export function PasskeyManager() {
             const Icon = ICONS[passkeyKind(passkey)];
             return (
               <div key={passkey.id} className="flex items-center gap-3 px-4 py-3.5">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-700 dark:bg-zinc-800 dark:text-gray-300">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-700 dark:bg-zinc-950 dark:text-gray-300">
                   <Icon size={20} />
                 </div>
                 <div className="min-w-0 flex-1">

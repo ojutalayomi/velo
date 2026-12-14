@@ -70,13 +70,13 @@ const RightSideBar = ({ className, ...props }: { className?: string; props?: HTM
   return (
     <div
       className={cn(
-        `${pathname?.includes("/accounts") || pathname?.includes("/chats") || pathname?.includes("/compose") || pathname?.includes("/admin") ? "hidden!" : ""} max-h-screen overflow-auto border-l min-h-screen hidden md:block w-2/5 dark:bg-zinc-900 dark:text-slate-200 bg-gray-50`,
+        `${pathname?.includes("/accounts") || pathname?.includes("/chats") || pathname?.includes("/compose") || pathname?.includes("/admin") ? "hidden!" : ""} max-h-screen overflow-auto border-l min-h-screen hidden md:block w-2/5 dark:bg-zinc-950 dark:text-slate-200 bg-gray-50`,
         className
       )}
       {...props}
     >
       {/* Search Bar */}
-      <div className="sticky top-0 z-30 mx-auto w-full bg-gray-50 px-4 py-2 dark:bg-zinc-900">
+      <div className="sticky top-0 z-30 mx-auto w-full bg-gray-50 px-4 py-2 dark:bg-zinc-950">
         <ExploreSearchPanel variant="sidebar" className="w-full" />
       </div>
       <div className="mx-auto max-h-full max-w-md space-y-4 overflow-auto">

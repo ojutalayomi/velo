@@ -346,12 +346,12 @@ const ChatTextarea = ({
     <div className="relative w-full">
       <div
         className={cn(
-          "sticky inset-x-0 bottom-0 z-10 border-t bg-white/95 p-2 tablets1:absolute tablets1:inset-x-auto tablets1:w-full dark:border-zinc-800 dark:bg-zinc-900/95",
+          "sticky inset-x-0 bottom-0 z-10 border-t bg-white/95 p-2 tablets1:absolute tablets1:inset-x-auto tablets1:w-full dark:border-zinc-800 dark:bg-zinc-950/95",
           disabled ? " pointer-events-none opacity-70" : ""
         )}
       >
         {quote.state && (
-          <div className="mb-2 rounded-lg bg-gray-100 p-1 dark:bg-zinc-800">
+          <div className="mb-2 rounded-lg bg-gray-100 p-1 dark:bg-zinc-950">
             <div className="flex max-w-full items-center justify-between gap-1">
               <div className="flex min-w-0 items-stretch space-x-2">
                 <div
@@ -455,7 +455,7 @@ const ChatTextarea = ({
           <div className="relative flex-1">
             {/* Mention picker */}
             {showPicker && (
-              <div className="absolute bottom-full left-0 z-50 mb-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
+              <div className="absolute bottom-full left-0 z-50 mb-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-950">
                 {isFetching ? (
                   <div className="p-3 text-center text-sm text-gray-500 dark:text-gray-400">
                     Loading members…
@@ -544,7 +544,7 @@ const ChatTextarea = ({
             <Button
               aria-label="Record a voice note"
               onClick={() => void startVoiceNote()}
-              className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-neutral-800"
+              className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-zinc-800"
             >
               <Mic size={30} className="text-brand" />
             </Button>
@@ -552,7 +552,7 @@ const ChatTextarea = ({
             <Button
               disabled={newMessage.length === 0 && attachments.length === 0}
               onClick={handleSendClick}
-              className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-neutral-800"
+              className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-zinc-800"
             >
               <Send size={30} className="text-brand" />
             </Button>
@@ -633,7 +633,7 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
     },
   ];
   const trigger = (
-    <Button className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2 text-white transition-colors dark:hover:bg-neutral-800">
+    <Button className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2 text-white transition-colors dark:hover:bg-zinc-800">
       <Plus size={20} className="text-brand" />
     </Button>
   );
@@ -673,7 +673,7 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
-        className="w-auto min-w-[160px] rounded-md bg-white p-1 shadow-lg dark:bg-zinc-800"
+        className="w-auto min-w-[160px] rounded-md bg-white p-1 shadow-lg dark:bg-zinc-950"
         align="start"
         sideOffset={10}
       >

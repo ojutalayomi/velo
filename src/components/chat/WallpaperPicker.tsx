@@ -95,7 +95,7 @@ export default function WallpaperPicker({
             aria-checked={parsed.kind === "none"}
             aria-label="Wallpaper: Default"
             onClick={() => void choose("")}
-            className={cn(tile, ring(parsed.kind === "none"), "bg-white dark:bg-zinc-900")}
+            className={cn(tile, ring(parsed.kind === "none"), "bg-white dark:bg-zinc-950")}
           >
             <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-gray-500">
               Default

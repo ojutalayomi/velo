@@ -461,7 +461,7 @@ function PostMakerClient({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
-      <DialogContent className="dialogCloseBtnHide flex flex-col overflow-auto bg-white mb:h-full mb:w-screen mb:max-w-none dark:bg-zinc-900">
+      <DialogContent className="dialogCloseBtnHide flex flex-col overflow-auto bg-white mb:h-full mb:w-screen mb:max-w-none dark:bg-zinc-950">
         <DialogHeader className="dark:text-white">
           <DialogTitle className="text-center" />
           <DialogDescription>
@@ -720,7 +720,7 @@ function PostMakerClient({
         <div className="sticky bottom-0 space-y-2">
           {/* Who sees and replies */}
           {type !== "comment" && (
-            <div className="flex items-center space-x-2 bg-white text-brand dark:bg-zinc-900">
+            <div className="flex items-center space-x-2 bg-white text-brand dark:bg-zinc-950">
               <CircleAlert size={16} />
               <span>{VISIBILITY_NOTE[visibility]}</span>
             </div>
@@ -736,7 +736,7 @@ function PostMakerClient({
             </span>
           </div>
 
-          <DialogFooter className="bg-white dark:bg-zinc-900">
+          <DialogFooter className="bg-white dark:bg-zinc-950">
             {/* Bottom Toolbar */}
             <div className="flex-1 border-t border-gray-800 py-3">
               <div className="grid grid-cols-2 gap-8 mb:grid-cols-1">
@@ -877,7 +877,7 @@ export function SignInPrompt({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="bg-white dark:bg-zinc-900">
+      <DialogContent className="bg-white dark:bg-zinc-950">
         <DialogTitle className="text-center font-bold text-brand">Sign In Required</DialogTitle>
         <DialogDescription className="mt-2 text-center text-gray-500">
           You need to sign in or sign up to create a post.

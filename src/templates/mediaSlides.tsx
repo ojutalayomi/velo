@@ -81,7 +81,7 @@ const MediaSlides: React.FC<MediaSlidesProps> = ({
             return (
               <CarouselItem
                 key={`${media}-${i}`}
-                className="flex size-full items-center justify-center bg-neutral-100 pl-0 dark:bg-neutral-900"
+                className="flex size-full items-center justify-center bg-zinc-100 pl-0 dark:bg-zinc-950"
               >
                 {isImage ? (
                   <ImageDiv {...(isLink ? { link } : {})} media={media} host={isHosted} />

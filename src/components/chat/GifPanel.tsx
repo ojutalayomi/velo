@@ -110,7 +110,7 @@ export function GifPanel({
                     onClick={() => {
                       onSelect({ kind, item, query, customerId });
                     }}
-                    className="aspect-square overflow-hidden rounded-lg bg-gray-100 transition hover:ring-2 hover:ring-brand dark:bg-zinc-800"
+                    className="aspect-square overflow-hidden rounded-lg bg-gray-100 transition hover:ring-2 hover:ring-brand dark:bg-zinc-950"
                   >
                     <img
                       src={item.previewUrl ?? item.url}

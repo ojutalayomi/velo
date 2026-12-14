@@ -133,7 +133,7 @@ function HotCard({ post, onClick }: { post: ClientPostSchema; onClick: (id: stri
     <button
       onClick={() => onClick(post.PostID ?? post._id)}
       aria-label={`Open post by ${post.NameOfPoster}`}
-      className="group relative aspect-3/4 w-36 shrink-0 snap-start overflow-hidden rounded-2xl bg-zinc-100 dark:bg-zinc-800 tablets:w-44"
+      className="border group relative aspect-3/4 w-36 shrink-0 snap-start overflow-hidden rounded-2xl bg-zinc-100 dark:bg-zinc-950 tablets:w-44"
     >
       <Media src={first} />
       <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/10 to-transparent" />
@@ -170,7 +170,7 @@ function ExploreCell({
 
   return (
     <button
-      className={`group relative w-full overflow-hidden rounded-lg bg-zinc-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand dark:bg-zinc-800 ${
+      className={`border group relative w-full overflow-hidden rounded-lg bg-zinc-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-brand dark:bg-zinc-950 ${
         featured ? "col-span-2 row-span-2 aspect-square" : "aspect-square"
       }`}
       onClick={() => onClick(post.PostID ?? post._id)}
@@ -398,10 +398,10 @@ const Explore = () => {
   return (
     <div
       ref={containerRef}
-      className="bg-white h-full min-h-screen overflow-auto dark:bg-neutral-950"
+      className="bg-white h-full min-h-screen overflow-auto dark:bg-zinc-950"
     >
       {/* Header */}
-      <header className="sticky top-0 bg-white dark:bg-neutral-900 dark:border-black-200 p-2 border-gray-300 z-10">
+      <header className="sticky top-0 border-b bg-white dark:bg-zinc-950 p-2 z-10">
         <div className="max-w-(--breakpoint-sm) mx-auto flex gap-2 items-center">
           <div className="cursor-pointer flex items-center gap-2 rounded-full p-2 shadow-sm hover:bg-accent" onClick={() => router.push("/home")} aria-label="Back to home">
             <ArrowLeft size={18}/>
@@ -495,7 +495,7 @@ const Explore = () => {
         <div
           role="tablist"
           aria-label="Explore filter"
-          className="no-scrollbar sticky top-[49px] z-5 -mx-1 mb-2 flex gap-2 overflow-x-auto bg-white px-2 py-2 dark:bg-neutral-950"
+          className="no-scrollbar sticky top-[49px] z-5 -mx-1 mb-2 flex gap-2 overflow-x-auto bg-white px-2 py-2 dark:bg-zinc-950"
         >
           {FILTERS.map((f) => (
             <button
@@ -506,7 +506,7 @@ const Explore = () => {
               className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
                 filter === f.id
                   ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-700"
               }`}
             >
               {f.label}

@@ -523,7 +523,7 @@ const ChatPage = () => {
 
   return (
     <div
-      className={`border-l tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-900 z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
+      className={`border-l tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
     >
       <div className="sticky top-0 z-10 border-b flex items-center justify-between gap-4 px-3 py-2 dark:text-slate-200">
         <div className="flex items-center justify-start gap-4">
@@ -557,7 +557,7 @@ const ChatPage = () => {
                 <EllipsisVertical className="max-h-[21px] cursor-pointer text-gray-600 transition-colors duration-300 ease-in-out hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200" />
               }
             />
-            <DropdownMenuContent className="z-10 mr-2 mt-2 max-w-52 rounded-md bg-white p-0 shadow-lg dark:bg-zinc-800">
+            <DropdownMenuContent className="z-10 mr-2 mt-2 max-w-52 rounded-md bg-white p-0 shadow-lg dark:bg-zinc-950">
               <DropdownMenuGroup className="py-1">
                 {options.map((option) => (
                   <DropdownMenuItem

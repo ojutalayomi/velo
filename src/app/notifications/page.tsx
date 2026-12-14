@@ -421,8 +421,8 @@ export default function NotificationPage() {
         : "Likes, replies, follows and mentions will show up here.";
 
   return (
-    <div className="h-screen max-h-screen w-full overflow-auto bg-white text-foreground dark:bg-zinc-900">
-      <header className="sticky top-0 z-10 border-b border-border/70 bg-white/90 backdrop-blur-md dark:bg-zinc-900/90">
+    <div className="h-screen max-h-screen w-full overflow-auto bg-white text-foreground dark:bg-zinc-950">
+      <header className="sticky top-0 z-10 border-b border-border/70 bg-white/90 backdrop-blur-md dark:bg-zinc-950/90">
         <div className="flex items-center gap-2 px-2 py-2">
           <button
             type="button"

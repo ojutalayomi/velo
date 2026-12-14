@@ -165,7 +165,7 @@ export const SidebarItem = forwardRef<
             align="end"
             aria-label="More"
             collisionPadding={8}
-            className="flex max-h-(--available-height) w-56 flex-col overflow-y-auto rounded-xl bg-gray-50 p-2 shadow-lg dark:bg-zinc-900 dark:text-slate-200"
+            className="flex max-h-(--available-height) w-56 flex-col overflow-y-auto rounded-xl bg-gray-50 p-2 shadow-lg dark:bg-zinc-950 dark:text-slate-200"
           >
             {overflowItems.map((overflow) => (
               <SidebarItem
@@ -218,7 +218,7 @@ const ThemeSwitch = ({
   isDarkMode: boolean;
   onChange: (isDark: boolean) => void;
 }) => (
-  <div className="flex items-center rounded-full bg-gray-100 p-1 dark:bg-zinc-900">
+  <div className="flex items-center rounded-full bg-gray-100 p-1 dark:bg-zinc-950">
     {[
       { dark: false, label: "Light", Icon: Sun },
       { dark: true, label: "Dark", Icon: Moon },
@@ -311,7 +311,7 @@ export const UserSection = forwardRef<
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            className="w-auto rounded-md bg-white p-2 shadow-lg dark:bg-neutral-950 dark:text-slate-200"
+            className="w-auto rounded-md bg-white p-2 shadow-lg dark:bg-zinc-950 dark:text-slate-200"
           >
             <div className="flex flex-col">
               <ThemeSwitch isDarkMode={isDarkMode} onChange={onThemeChange} />
@@ -353,7 +353,7 @@ const UserComponentLoading = ({
   refetchUser: () => void;
 }) => {
   return (
-    <div className="user mx-0! my-[.5em]! w-full justify-center! px-2! py-1! hover:bg-slate-200 md:items-center md:justify-between! dark:hover:bg-neutral-900">
+    <div className="user mx-0! my-[.5em]! w-full justify-center! px-2! py-1! hover:bg-slate-200 md:items-center md:justify-between! dark:hover:bg-zinc-900">
       <div className="img">
         {loading ? (
           <div className={`flex h-[90%] w-full items-center justify-center`}>
@@ -391,7 +391,7 @@ const UserComponent = ({
 }) => {
   return (
     <div
-      className={`${isCollapsed ? "shadow-none!" : ""} user mx-0! my-[.5em]! w-full px-2! py-1! hover:bg-slate-200 dark:hover:bg-neutral-900 ${isCollapsed ? "justify-center!" : "items-center! justify-between!"}`}
+      className={`${isCollapsed ? "shadow-none!" : ""} user mx-0! my-[.5em]! w-full px-2! py-1! hover:bg-slate-200 dark:hover:bg-zinc-900 ${isCollapsed ? "justify-center!" : "items-center! justify-between!"}`}
     >
       <div className="img size-10 max-h-10 max-w-10">
         <Image

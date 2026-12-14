@@ -28,7 +28,7 @@ const EXPIRY_OPTIONS = [
 const USE_OPTIONS = [1, 5, 10, 25, 50, 100];
 
 const selectClass =
-  "rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-200";
+  "rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 disabled:opacity-50 dark:border-neutral-700 dark:bg-zinc-950 dark:text-slate-200";
 
 const GroupInviteCard = ({ chatId }: { chatId: string }) => {
   const [metadata, setMetadata] = useState<ChatInviteMetadata | null>(null);
@@ -136,10 +136,10 @@ const GroupInviteCard = ({ chatId }: { chatId: string }) => {
       <h2 className="mb-2 px-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
         Invite link
       </h2>
-      <div className="divide-y overflow-hidden rounded-xl bg-white shadow-xs dark:divide-neutral-700 dark:bg-neutral-800">
+      <div className="divide-y overflow-hidden rounded-xl bg-white shadow-xs dark:divide-neutral-700 dark:bg-zinc-950">
         <div className="flex items-center justify-between gap-4 p-4">
           <div className="flex min-w-0 items-center gap-4">
-            <div className="rounded-lg bg-gray-100 p-2 dark:bg-neutral-900">
+            <div className="rounded-lg bg-gray-100 p-2 dark:bg-zinc-950">
               <LinkIcon className="text-brand" size={20} />
             </div>
             <div className="min-w-0">
@@ -248,7 +248,7 @@ const GroupInviteCard = ({ chatId }: { chatId: string }) => {
                     value={absoluteLink}
                     aria-label="Invite link"
                     onFocus={(event) => event.currentTarget.select()}
-                    className="w-full rounded-md border bg-gray-50 px-2 py-1.5 text-xs text-gray-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-300"
+                    className="w-full rounded-md border bg-gray-50 px-2 py-1.5 text-xs text-gray-700 dark:border-neutral-700 dark:bg-zinc-950 dark:text-gray-300"
                   />
                   <button
                     type="button"
@@ -274,7 +274,7 @@ const GroupInviteCard = ({ chatId }: { chatId: string }) => {
                 type="button"
                 onClick={() => setResetOpen(true)}
                 disabled={busy}
-                className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:text-gray-200 dark:hover:bg-neutral-900"
+                className="flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:pointer-events-none disabled:opacity-50 dark:border-neutral-700 dark:text-gray-200 dark:hover:bg-zinc-900"
               >
                 <RotateCcw size={16} />
                 Reset link

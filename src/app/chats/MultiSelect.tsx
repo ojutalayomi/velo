@@ -121,12 +121,12 @@ export const MultiSelect = () => {
   ];
 
   return (
-    <div className="flex w-full items-center gap-2 border-t bg-white/90 px-3 py-2 backdrop-blur-sm dark:border-neutral-800 dark:bg-zinc-900/90">
+    <div className="flex w-full items-center gap-2 border-t bg-white/90 px-3 py-2 backdrop-blur-sm dark:border-neutral-800 dark:bg-zinc-950/90">
       <button
         type="button"
         aria-label="Cancel selection"
         onClick={() => dispatch(clearSelectedMessages())}
-        className="rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-neutral-800"
+        className="rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-800"
       >
         <X className="size-5" />
       </button>
@@ -144,7 +144,7 @@ export const MultiSelect = () => {
             className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               danger
                 ? "text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-neutral-800"
+                : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-zinc-800"
             }`}
           >
             <Icon className="size-4" />

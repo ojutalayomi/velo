@@ -29,7 +29,7 @@ export function MiniPlayer() {
   return (
     <section
       aria-label="Now playing"
-      className="fixed inset-x-2 top-[max(0.5rem,env(safe-area-inset-top))] z-70 mx-auto flex max-w-md items-center gap-2 rounded-full border border-gray-200 bg-white/95 py-1.5 pl-1.5 pr-2 shadow-lg backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95 dark:text-white"
+      className="fixed inset-x-2 top-[max(0.5rem,env(safe-area-inset-top))] z-70 mx-auto flex max-w-md items-center gap-2 rounded-full border border-gray-200 bg-white/95 py-1.5 pl-1.5 pr-2 shadow-lg backdrop-blur dark:border-zinc-700 dark:bg-zinc-950/95 dark:text-white"
     >
       <button
         type="button"

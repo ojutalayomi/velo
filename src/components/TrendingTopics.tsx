@@ -146,13 +146,13 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
                 <li key={trend.tag}>
                   <Link
                     href={trendHref(trend)}
-                    className="group flex min-w-0 items-center gap-4 rounded-2xl bg-white p-4 shadow-xs transition-colors hover:bg-zinc-50 focus-visible:outline-solid focus-visible:outline-brand dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                    className="group flex min-w-0 items-center gap-4 rounded-2xl bg-white p-4 shadow-xs transition-colors hover:bg-zinc-50 focus-visible:outline-solid focus-visible:outline-brand dark:bg-zinc-950 dark:hover:bg-zinc-800"
                   >
                     <span
                       className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                         hot
                           ? "bg-brand text-white"
-                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                          : "bg-zinc-100 text-zinc-600 dark:bg-zinc-950 dark:text-zinc-300"
                       }`}
                       aria-label={`Rank ${index + 1}`}
                     >
@@ -170,7 +170,7 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
                       </span>
                       <span
                         aria-hidden
-                        className="mt-2 block h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"
+                        className="mt-2 block h-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-950"
                       >
                         <span
                           className="block h-full rounded-full bg-brand/70"

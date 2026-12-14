@@ -132,7 +132,7 @@ const MemberPicker: React.FC<PickerProps> = ({
   return (
     <>
       <input
-        className="w-full rounded-full border px-4 py-2 text-sm outline-0 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-200"
+        className="w-full rounded-full border px-4 py-2 text-sm outline-0 dark:border-neutral-700 dark:bg-zinc-950 dark:text-slate-200"
         value={searchQuery}
         onChange={(event) => void search(event.target.value)}
         type="text"
@@ -144,7 +144,7 @@ const MemberPicker: React.FC<PickerProps> = ({
           {selected.map((user) => (
             <div
               key={String(user._id)}
-              className="flex items-center gap-2 rounded-full bg-gray-100 px-2 py-1 dark:bg-neutral-900"
+              className="flex items-center gap-2 rounded-full bg-gray-100 px-2 py-1 dark:bg-zinc-950"
             >
               <Avatar className="size-6">
                 <AvatarFallback className="text-xs">

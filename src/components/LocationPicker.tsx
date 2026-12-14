@@ -79,7 +79,7 @@ export function LocationPicker({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-900">
+      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-950">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Add location</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>Tag a place, or use your current location.</ResponsiveDialogDescription>

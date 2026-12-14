@@ -205,12 +205,12 @@ export default function ShareButton({
         >
           {children}
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="mr-2 mt-1 hidden w-auto space-y-2 rounded-md bg-white p-2 shadow-lg tablets:block dark:bg-zinc-800">
+        <DropdownMenuContent className="mr-2 mt-1 hidden w-auto space-y-2 rounded-md bg-white p-2 shadow-lg tablets:block dark:bg-zinc-950">
           {options.map(({ icon, text, onClick }, index) => {
             return (
               <Button
                 key={index}
-                className="flex w-full cursor-pointer items-center gap-1 bg-white text-black hover:bg-white/90 dark:bg-zinc-900 dark:text-white dark:hover:bg-zinc-900/90"
+                className="flex w-full cursor-pointer items-center gap-1 bg-white text-black hover:bg-white/90 dark:bg-zinc-950 dark:text-white dark:hover:bg-zinc-900/90"
                 onClick={onClick}
               >
                 {icon}

@@ -67,8 +67,8 @@ const CodeBlock: React.FC<{ language: string; code: string; isDark: boolean }> =
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-900">
-      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-100 px-3 py-1.5 dark:border-neutral-700 dark:bg-neutral-800">
+    <div className="my-3 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-zinc-950">
+      <div className="flex items-center justify-between gap-2 border-b border-neutral-200 bg-zinc-100 px-3 py-1.5 dark:border-neutral-700 dark:bg-zinc-950">
         <span className="font-mono text-[11px] font-medium lowercase tracking-wide text-neutral-500 dark:text-neutral-400">
           {language}
         </span>
@@ -76,7 +76,7 @@ const CodeBlock: React.FC<{ language: string; code: string; isDark: boolean }> =
           type="button"
           onClick={handleCopy}
           aria-label="Copy code"
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-neutral-700 dark:hover:text-neutral-200"
+          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-zinc-200 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-zinc-700 dark:hover:text-neutral-200"
         >
           {copied ? <Check size={12} /> : <Copy size={12} />}
           {copied ? "Copied" : "Copy"}
@@ -215,7 +215,7 @@ export const Markdown = ({
         },
         th({ children }) {
           return (
-            <th className="border-b border-neutral-200 bg-neutral-100 px-3 py-2 text-left font-semibold dark:border-neutral-700 dark:bg-neutral-800">
+            <th className="border-b border-neutral-200 bg-zinc-100 px-3 py-2 text-left font-semibold dark:border-neutral-700 dark:bg-zinc-950">
               {children}
             </th>
           );

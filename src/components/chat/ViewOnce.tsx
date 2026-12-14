@@ -114,7 +114,7 @@ export function ViewOnceBubble({ message, userId, senderId, time, statusIcon }: 
         aria-label={state === "ready" ? `View once ${kind}. Tap to open` : text.title}
         className={cn(
           "flex min-w-44 items-center gap-3 rounded-lg px-3 py-2.5 text-left shadow-sm",
-          mine ? "bg-brand/15 dark:bg-brand/25" : "bg-white dark:bg-zinc-800",
+          mine ? "bg-brand/15 dark:bg-brand/25" : "bg-white dark:bg-zinc-950",
           canOpen ? "cursor-pointer hover:brightness-95" : "cursor-default opacity-80"
         )}
       >

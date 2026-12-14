@@ -69,7 +69,7 @@ const MediaCollage = ({ media, voiceNote = false }: MediaCollageProps) => {
       <MediaDialogComponent files={media} mediaDialog={mediaDialog} toggleMediaDialog={toggleMediaDialog} />
 
       {isAudio ? (
-        <div className="flex flex-col gap-1 rounded-xl bg-white px-3 py-1 shadow-xs dark:bg-zinc-800 dark:text-white">
+        <div className="flex flex-col gap-1 rounded-xl bg-white px-3 py-1 shadow-xs dark:bg-zinc-950 dark:text-white">
           {media.map((m) => (
             <VoiceNotePlayer key={m.name} url={m.url || ""} name={m.name} />
           ))}
@@ -100,7 +100,7 @@ const MediaCollage = ({ media, voiceNote = false }: MediaCollageProps) => {
                 key={m.name}
                 onClick={() => toggleMediaDialog({ open: true, index: key })}
                 className={cn(
-                  "group relative cursor-pointer overflow-hidden rounded-xl bg-gray-100 transition hover:ring-2 hover:ring-brand/60 dark:bg-neutral-800",
+                  "group relative cursor-pointer overflow-hidden rounded-xl bg-gray-100 transition hover:ring-2 hover:ring-brand/60 dark:bg-zinc-950",
                   single
                     ? "block min-h-24 min-w-24 max-w-full"
                     : wideThird
@@ -135,7 +135,7 @@ const MediaCollage = ({ media, voiceNote = false }: MediaCollageProps) => {
             <button
               type="button"
               onClick={() => toggleMediaDialog({ open: true, index: 3 })}
-              className="relative aspect-square cursor-pointer overflow-hidden rounded-xl bg-gray-100 transition hover:ring-2 hover:ring-brand/60 dark:bg-neutral-800"
+              className="relative aspect-square cursor-pointer overflow-hidden rounded-xl bg-gray-100 transition hover:ring-2 hover:ring-brand/60 dark:bg-zinc-950"
             >
               <CachedMedia url={media[3].url} kind="image">
                 {(src, save) => (
@@ -157,7 +157,7 @@ const MediaCollage = ({ media, voiceNote = false }: MediaCollageProps) => {
             return (
               <div
                 key={m.name}
-                className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-xs transition hover:bg-gray-50 dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-700/70"
+                className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-xs transition hover:bg-gray-50 dark:border-neutral-700 dark:bg-zinc-950 dark:hover:bg-zinc-700/70"
               >
                 <div
                   className={cn(
@@ -166,7 +166,7 @@ const MediaCollage = ({ media, voiceNote = false }: MediaCollageProps) => {
                   )}
                 >
                   <FileText className={icon} size={22} />
-                  <span className="absolute -right-1.5 -top-1.5 rounded-md border border-gray-200 bg-white px-1 text-[9px] font-semibold text-gray-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-gray-300">
+                  <span className="absolute -right-1.5 -top-1.5 rounded-md border border-gray-200 bg-white px-1 text-[9px] font-semibold text-gray-600 dark:border-neutral-700 dark:bg-zinc-950 dark:text-gray-300">
                     {label}
                   </span>
                 </div>

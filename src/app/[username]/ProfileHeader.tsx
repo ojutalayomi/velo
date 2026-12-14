@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import {
@@ -195,9 +196,13 @@ export default function ProfileHeader({
 
       {/* Cover: shorter than before, and a brand-tinted gradient when there is no photo. */}
       <div className="relative h-36 w-full overflow-hidden bg-linear-to-br from-brand/35 via-brand/15 to-transparent sm:h-44">
+      {!profileData.coverPhoto && (
+        <div className="flex items-center justify-center h-full w-full">
+          <img src="/logo.svg" alt="Cover placeholder" className="max-h-28" />
+        </div>
+      )}
         {profileData.coverPhoto && (
           <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={profileData.coverPhoto} alt="" className="size-full object-cover" />
             <button
               type="button"

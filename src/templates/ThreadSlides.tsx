@@ -79,7 +79,7 @@ function useTapGuard() {
 // classes govern in feeds; in height-constrained grids (e.g. profile media
 // tiles) the frame fills the cell and the aspect is ignored.
 const frameClass =
-  "relative aspect-video size-full select-none overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-950";
+  "relative aspect-video size-full select-none overflow-hidden rounded-2xl border border-neutral-200 bg-zinc-100 dark:border-neutral-800 dark:bg-zinc-950";
 
 function VideoPlayer({
   src,

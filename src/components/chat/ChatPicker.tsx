@@ -25,7 +25,7 @@ export function PickRow({
       type="button"
       onClick={onToggle}
       aria-pressed={checked}
-      className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-100 dark:hover:bg-neutral-800"
+      className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-100 dark:hover:bg-zinc-800"
     >
       {icon}
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
@@ -79,7 +79,7 @@ export function ChatPicker({
         placeholder="Search chats"
         aria-label="Search chats"
         autoComplete="off"
-        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-hidden focus:border-brand focus:ring-1 focus:ring-brand dark:border-neutral-600 dark:bg-neutral-800"
+        className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-hidden focus:border-brand focus:ring-1 focus:ring-brand dark:border-neutral-600 dark:bg-zinc-950"
       />
 
       <ul className="max-h-72 space-y-1 overflow-y-auto">

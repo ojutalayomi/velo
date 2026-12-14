@@ -221,7 +221,7 @@ export function ExploreSearchPanel({ variant, className }: ExploreSearchPanelPro
       id={listId}
       role="listbox"
       className={cn(
-        "absolute left-0 right-0 top-full dark:bg-zinc-900 dark:text-slate-200 z-9999 mt-1 max-h-[min(70vh,420px)] overflow-auto rounded-2xl border bg-gray-50 py-2 text-zinc-100 shadow-xl",
+        "absolute left-0 right-0 top-full dark:bg-zinc-950 dark:text-slate-200 z-9999 mt-1 max-h-[min(70vh,420px)] overflow-auto rounded-2xl border bg-gray-50 py-2 text-zinc-100 shadow-xl",
         "ring-1 ring-black/20"
       )}
     >

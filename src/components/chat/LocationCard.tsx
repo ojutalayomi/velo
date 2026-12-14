@@ -13,10 +13,10 @@ export function LocationCard({ location }: { location: SharedLocation }) {
       href={mapsLink(location)}
       target="_blank"
       rel="noopener noreferrer"
-      className="block w-[240px] max-w-full overflow-hidden rounded-xl border border-gray-200 bg-white transition-colors hover:bg-gray-50 dark:border-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-700/70"
+      className="block w-[240px] max-w-full overflow-hidden rounded-xl border border-gray-200 bg-white transition-colors hover:bg-gray-50 dark:border-neutral-700 dark:bg-zinc-950 dark:hover:bg-zinc-700/70"
     >
       {tile ? (
-        <div className="relative h-32 w-full overflow-hidden bg-gray-100 dark:bg-neutral-700">
+        <div className="relative h-32 w-full overflow-hidden bg-gray-100 dark:bg-zinc-700">
           {/* One OpenStreetMap tile, centred on the point (tiles are 256px; shown at 2x for a wider view). */}
           <img
             src={`https://tile.openstreetmap.org/${tile.zoom}/${tile.x}/${tile.y}.png`}

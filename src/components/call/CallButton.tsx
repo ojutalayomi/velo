@@ -58,7 +58,7 @@ export default function CallButton({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-44 rounded-xl bg-white p-1 shadow-lg dark:bg-zinc-800"
+        className="w-44 rounded-xl bg-white p-1 shadow-lg dark:bg-zinc-950"
       >
         {OPTIONS.map(({ type, label, Icon }) => (
           <button

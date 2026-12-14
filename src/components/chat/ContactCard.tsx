@@ -23,7 +23,7 @@ export function ContactCard({ contact }: { contact: SharedContact }) {
     "flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand/10 py-1.5 text-xs font-medium text-brand transition-colors hover:bg-brand/20";
 
   return (
-    <div className="w-[240px] max-w-full rounded-xl border border-gray-200 bg-white p-3 dark:border-neutral-700 dark:bg-neutral-800">
+    <div className="w-[240px] max-w-full rounded-xl border border-gray-200 bg-white p-3 dark:border-neutral-700 dark:bg-zinc-950">
       <div className="flex items-center gap-3">
         <Avatar className="size-12">
           <AvatarImage src={contact.displayPicture} alt={contact.name} className="object-cover" />

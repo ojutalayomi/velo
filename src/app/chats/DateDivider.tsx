@@ -23,7 +23,7 @@ export const formatDayLabel = (timestamp: string, now: Date = new Date()) => {
  */
 export const DayLabel = ({ timestamp }: { timestamp: string }) => (
   <div className="pointer-events-none flex justify-center px-2 py-3">
-    <span className="rounded-full border border-gray-200/70 bg-white/95 px-3 py-1 text-xs font-medium text-gray-600 shadow-xs dark:border-zinc-700/70 dark:bg-zinc-800/95 dark:text-gray-300">
+    <span className="rounded-full border border-gray-200/70 bg-white/95 px-3 py-1 text-xs font-medium text-gray-600 shadow-xs dark:border-zinc-700/70 dark:bg-zinc-950/95 dark:text-gray-300">
       {timestamp ? formatDayLabel(timestamp) : ""}
     </span>
   </div>

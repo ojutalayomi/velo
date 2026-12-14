@@ -54,7 +54,7 @@ export function PollCreator({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-900">
+      <ResponsiveDialogContent className="max-w-md bg-white dark:bg-zinc-950">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Create poll</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>Ask a question and add up to {POLL_LIMITS.maxOptions} options.</ResponsiveDialogDescription>

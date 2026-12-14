@@ -152,7 +152,7 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
           <div
             className={`absolute right-0 top-full max-h-[calc(100vh-100px)] w-full z-10 mt-2 p-2 ${searchFocus ? "block" : "hidden"}`}
           >
-            <div className="bg-white dark:shadow-slate-200 dark:bg-zinc-900 overflow-y-auto border-2 rounded-lg">
+            <div className="bg-white dark:shadow-slate-200 dark:bg-zinc-950 overflow-y-auto border-2 rounded-lg">
               {searchResults.length > 0 ? (
                 <ChatListPage className="p-2" filteredChats={() => searchResults} />
               ) : (
@@ -297,7 +297,7 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
         </Swiper>
         {/*  */}
         <div
-          className={`${createPage ? "absolute z-1" : "hidden z-1"} bg-gray-100 dark:bg-zinc-900 overflow-auto h-full w-full top-0`}
+          className={`${createPage ? "absolute z-1" : "hidden z-1"} bg-gray-100 dark:bg-zinc-950 overflow-auto h-full w-full top-0`}
         >
           {/* add a new page here if needed */}
         </div>

@@ -71,6 +71,7 @@ import ShareButton from "./ShareButton";
 import { Skeleton } from "./ui/skeleton";
 import { Post, formatNo, timeFormatter, updateLiveTime } from "../templates/PostProps";
 import ThreadsSlide from "../templates/ThreadSlides";
+import { useMediaQuery } from "usehooks-ts";
 
 type PostComponentProps = {
   postData: Post["post"];
@@ -620,7 +621,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
       data-post-analytics-id={postData.PostID}
       onClick={handleCardClick}
       className={cn(
-        "w-full bg-white text-foreground dark:bg-zinc-900",
+        "w-full bg-white text-foreground dark:bg-zinc-950",
         !showMoreInfo && "cursor-pointer",
         showMoreInfo ? "border border-border/70" : "border-b border-border/70"
       )}
@@ -961,6 +962,7 @@ function Options({
   options: Option[];
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
+  const isMobile = useMediaQuery("(max-width: 640px)");
   const { userdata } = useUser();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
@@ -979,74 +981,74 @@ function Options({
 
   if (!userdata._id) return <></>
 
-  return (
-    <>
-      <Drawer open={isDrawerOpen} onOpenChange={handleDrawerChange}>
-        <DrawerTrigger render={
-          <button
-            type="button"
-            aria-label="Post options"
-            className="-m-2 rounded-full p-2 text-muted-foreground transition-colors duration-150 ease-out-expo hover:bg-accent tablets:hidden"
-          />
-          }>
-            <Ellipsis className="size-[18px]" />
-        </DrawerTrigger>
-        <DrawerContent className="bg-gray-50 tablets:hidden dark:bg-zinc-900 dark:text-slate-200">
-          <div className="p-2 flex flex-col gap-0.5">
-            {options.map(({ icon, text, onClick, destructive }, index) => (
-              <button
-                key={index}
-                type="button"
-                onClick={() => {
-                  onClick();
-                  setIsDrawerOpen(false);
-                }}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] transition-colors duration-150 active:bg-muted",
-                  destructive ? "text-destructive" : "text-foreground"
-                )}
-              >
-                {icon}
-                <span className="truncate">{text}</span>
-              </button>
-            ))}
-          </div>
-        </DrawerContent>
-      </Drawer>
-
-      <DropdownMenu open={isPopoverOpen} onOpenChange={handlePopoverChange}>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label="Post options"
-            className="-m-2 hidden rounded-full p-2 text-muted-foreground transition-colors duration-150 ease-out-expo hover:bg-accent tablets:block"
-          >
-            <Ellipsis className="size-[18px]" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60 bg-gray-50 p-1.5 dark:bg-zinc-900 dark:text-slate-200">
+  if (isMobile) {
+    <Drawer open={isDrawerOpen} onOpenChange={handleDrawerChange}>
+      <DrawerTrigger render={
+        <button
+          type="button"
+          aria-label="Post options"
+          className="-m-2 rounded-full p-2 text-muted-foreground transition-colors duration-150 ease-out-expo hover:bg-accent"
+        />
+        }>
+          <Ellipsis className="size-[18px]" />
+      </DrawerTrigger>
+      <DrawerContent className="bg-gray-50 dark:bg-zinc-950 dark:text-slate-200">
+        <div className="p-2 flex flex-col gap-0.5">
           {options.map(({ icon, text, onClick, destructive }, index) => (
-            <DropdownMenuItem
+            <button
               key={index}
-              onClick={onClick}
+              type="button"
+              onClick={() => {
+                onClick();
+                setIsDrawerOpen(false);
+              }}
               className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm",
-                destructive && "text-destructive focus:text-destructive"
+                "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] transition-colors duration-150 active:bg-muted",
+                destructive ? "text-destructive" : "text-foreground"
               )}
             >
               {icon}
               <span className="truncate">{text}</span>
-            </DropdownMenuItem>
+            </button>
           ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+        </div>
+      </DrawerContent>
+    </Drawer>
+  }
+
+  return (
+    <DropdownMenu open={isPopoverOpen} onOpenChange={handlePopoverChange}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Post options"
+          className="-m-2 rounded-full p-2 text-muted-foreground transition-colors duration-150 ease-out-expo hover:bg-accent"
+        >
+          <Ellipsis className="size-[18px]" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60 bg-gray-50 p-1.5 dark:bg-zinc-950 dark:text-slate-200">
+        {options.map(({ icon, text, onClick, destructive }, index) => (
+          <DropdownMenuItem
+            key={index}
+            onClick={onClick}
+            className={cn(
+              "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm",
+              destructive && "text-destructive focus:text-destructive"
+            )}
+          >
+            {icon}
+            <span className="truncate">{text}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
 export function RenderLoadingPlaceholder() {
   return (
-    <div className="w-full border-b border-border/70 bg-white px-4 py-3 sm:px-5 dark:bg-zinc-900">
+    <div className="w-full border-b border-border/70 bg-white px-4 py-3 sm:px-5 dark:bg-zinc-950">
       <div className="flex items-center gap-3">
         <Skeleton className="size-10 rounded-full" />
         <div className="flex flex-col gap-1.5">

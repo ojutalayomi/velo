@@ -28,7 +28,7 @@ const StatusTray = () => {
 
   if (loading && groups.length === 0) {
     return (
-      <div className="flex items-center gap-2 border-b border-border bg-gray-50 px-4 py-3 text-sm text-muted-foreground dark:bg-zinc-900">
+      <div className="flex items-center gap-2 border-b border-border bg-gray-50 px-4 py-3 text-sm text-muted-foreground dark:bg-zinc-950">
         <Loader2 className="size-4 animate-spin" />
         Loading statuses
       </div>
@@ -39,7 +39,7 @@ const StatusTray = () => {
   if (!userdata._id) return <></>
 
   return (
-    <section className="border-b border-border bg-gray-50 p-3 dark:bg-zinc-900">
+    <section className="border-b border-border bg-gray-50 p-3 dark:bg-zinc-950">
       <div className="flex gap-3 overflow-x-auto p-1">
         <button
           type="button"

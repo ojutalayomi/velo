@@ -44,7 +44,7 @@ export function SettingsGroup({
         </h2>
       )}
       {description && <p className="mb-2 px-1 text-sm text-gray-500 dark:text-gray-400">{description}</p>}
-      <div className="divide-y overflow-hidden rounded-2xl border bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="divide-y overflow-hidden rounded-2xl border bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
         {children}
       </div>
     </section>
@@ -113,7 +113,7 @@ export function SettingsRow({
       {icon && (
         <div
           className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-xl bg-gray-100 dark:bg-zinc-800",
+            "flex size-9 shrink-0 items-center justify-center rounded-xl bg-gray-100 dark:bg-zinc-950",
             destructive ? "text-red-500" : "text-gray-700 dark:text-gray-300"
           )}
         >

@@ -26,7 +26,7 @@ const TooltipContent = React.forwardRef<HTMLDivElement, TooltipContentProps>(
         <TooltipPrimitive.Popup
           ref={ref}
           className={cn(
-            "overflow-hidden rounded-md bg-white px-3 py-1.5 text-xs shadow-md dark:bg-zinc-900 transition-[opacity,transform] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
+            "overflow-hidden rounded-md bg-white px-3 py-1.5 text-xs shadow-md dark:bg-zinc-950 transition-[opacity,transform] duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
             className
           )}
           {...props}

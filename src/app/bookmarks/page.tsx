@@ -134,7 +134,7 @@ export default function BookmarksPage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search by caption, author, or username…"
               className={cn(
-                "h-11 rounded-full border-zinc-200 bg-white pl-10 pr-10 shadow-xs dark:border-zinc-700 dark:bg-zinc-900",
+                "h-11 rounded-full border-zinc-200 bg-white pl-10 pr-10 shadow-xs dark:border-zinc-700 dark:bg-zinc-950",
                 "placeholder:text-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-400/30 dark:focus-visible:ring-zinc-500/30"
               )}
               aria-label="Search bookmarks"
@@ -177,8 +177,8 @@ export default function BookmarksPage() {
         ) : null}
 
         {showEmpty ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 px-6 py-20 text-center dark:border-zinc-700 dark:bg-zinc-900/40">
-            <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-800">
+          <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 px-6 py-20 text-center dark:border-zinc-700 dark:bg-zinc-950/40">
+            <div className="mb-4 flex size-16 items-center justify-center rounded-2xl bg-zinc-100 dark:bg-zinc-950">
               <Bookmark className="size-8 text-zinc-500 dark:text-zinc-400" strokeWidth={1.5} />
             </div>
             <p className="text-base font-medium text-zinc-800 dark:text-zinc-100">No bookmarks yet</p>
@@ -199,7 +199,7 @@ export default function BookmarksPage() {
           <ul className="flex flex-col gap-6">
             {items.map((post) => (
               <li key={post.PostID}>
-                <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="overflow-hidden rounded-2xl border border-zinc-200/90 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-950">
                   <PostCard postData={post} />
                 </div>
               </li>

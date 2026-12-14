@@ -32,7 +32,7 @@ interface InfoPageProps {
 export function InfoPage({ eyebrow, title, intro, current, children, icon }: InfoPageProps) {
   return (
     <main className="h-dvh w-full overflow-y-auto bg-gray-50 text-foreground dark:bg-zinc-950">
-      <header className="relative overflow-hidden border-b border-border/60 bg-white dark:border-white/6 dark:bg-zinc-900">
+      <header className="relative overflow-hidden border-b border-border/60 bg-white dark:border-white/6 dark:bg-zinc-950">
         <div className="pointer-events-none absolute -right-24 -top-24 size-80 rounded-full bg-brand/15 blur-3xl" />
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.05] dark:opacity-[0.03]"
@@ -124,7 +124,7 @@ export function Card({ children, className }: { children: React.ReactNode; class
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border/60 bg-white p-5 shadow-xs dark:border-white/8 dark:bg-zinc-900",
+        "rounded-2xl border border-border/60 bg-white p-5 shadow-xs dark:border-white/8 dark:bg-zinc-950",
         className
       )}
     >

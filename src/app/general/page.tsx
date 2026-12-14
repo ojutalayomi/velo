@@ -48,7 +48,7 @@ const SettingsPage = () => {
         {signedIn && (
           <Link
             href={`/${userdata.username}`}
-            className="flex items-center gap-4 rounded-2xl border bg-white p-4 transition-colors hover:bg-gray-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:bg-zinc-800/60"
+            className="flex items-center gap-4 rounded-2xl border bg-white p-4 transition-colors hover:bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:bg-zinc-800/60"
           >
             <Avatar className="size-14">
               <AvatarImage src={userdata.displayPicture} />

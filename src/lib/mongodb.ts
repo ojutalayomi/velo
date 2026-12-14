@@ -202,6 +202,10 @@ export class MongoDBClient {
     return this.db.collection("User_Feedback");
   }
 
+  supportTickets() {
+    return this.db.collection("Support_Tickets");
+  }
+
   /**
    * Gets the users collection
    * @returns Collection for storing user profiles

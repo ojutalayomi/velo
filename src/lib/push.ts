@@ -63,7 +63,7 @@ function configureVapid(): boolean {
   const signature = `${publicKey}:${privateKey}`;
   if (signature !== configuredSignature) {
     webpush.setVapidDetails(
-      process.env.VAPID_SUBJECT || "mailto:noreply.noow@gmail.com",
+      process.env.VAPID_SUBJECT || "mailto:support@oyagist.app",
       publicKey,
       privateKey
     );

@@ -78,7 +78,7 @@ const FeedbackPage = () => {
 
           <button
             className="w-full py-2 px-4 rounded-lg flex items-center justify-center space-x-2 dark:bg-blue-600 dark:hover:bg-blue-700 bg-blue-500 hover:bg-blue-600 text-white transition duration-300"
-            onClick={() => window.open("mailto:noreply.noow@gmail.com", "_blank")}
+            onClick={() => window.open("mailto:support@oyagist.app", "_blank")}
           >
             <Mail size={20} />
             <span>Send Email</span>

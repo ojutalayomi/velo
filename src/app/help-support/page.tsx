@@ -1,6 +1,9 @@
 "use client";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+
+import { toast } from "@/lib/toast";
+import { TICKET_BODY_MAX, TICKET_SUBJECT_MAX } from "@/lib/supportTicket";
 import {
   ArrowLeft,
   HelpCircle,
@@ -49,10 +52,31 @@ const HelpSupportPage = () => {
     setExpandedFaq(expandedFaq === index ? null : index);
   };
 
-  const handleSubmitTicket = (e: React.FormEvent) => {
+  const [ticket, setTicket] = useState({ subject: "", description: "", priority: "medium" });
+  const [sending, setSending] = useState(false);
+
+  const handleSubmitTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: Implement ticket submission logic
-    // console.log('Support ticket submitted');
+    if (sending) return;
+    setSending(true);
+    try {
+      const res = await fetch("/api/support-tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(ticket),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.message || "Couldn't send your ticket. Try again.");
+        return;
+      }
+      toast(`Ticket ${data.reference} sent. We'll reply by email.`);
+      setTicket({ subject: "", description: "", priority: "medium" });
+    } catch {
+      toast.error("Couldn't send your ticket. Check your connection.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -86,14 +110,14 @@ const HelpSupportPage = () => {
           </a>
 
           <a
-            href="mailto:support@example.com"
+            href="mailto:support@oyagist.app"
             className="bg-white dark:bg-zinc-800 p-6 rounded-xl shadow-xs hover:shadow-md transition-shadow flex flex-col items-center text-center"
           >
             <Mail className="w-8 h-8 text-blue-500 mb-2" />
             <h3 className="font-medium text-gray-900 dark:text-white">Email Support</h3>
             <p className="text-sm text-gray-500 dark:text-gray-400">Get email support</p>
             <p className="text-sm font-medium text-blue-600 dark:text-blue-400">
-              support@example.com
+              support@oyagist.app
             </p>
           </a>
 
@@ -153,6 +177,10 @@ const HelpSupportPage = () => {
               </label>
               <input
                 type="text"
+                required
+                maxLength={TICKET_SUBJECT_MAX}
+                value={ticket.subject}
+                onChange={(e) => setTicket({ ...ticket, subject: e.target.value })}
                 className="block w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded-md shadow-xs focus:ring-blue-500 focus:border-blue-500 dark:bg-zinc-700 dark:text-white"
                 placeholder="What do you need help with?"
               />
@@ -164,6 +192,10 @@ const HelpSupportPage = () => {
               </label>
               <textarea
                 rows={4}
+                required
+                maxLength={TICKET_BODY_MAX}
+                value={ticket.description}
+                onChange={(e) => setTicket({ ...ticket, description: e.target.value })}
                 className="block w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded-md shadow-xs focus:ring-blue-500 focus:border-blue-500 dark:bg-zinc-700 dark:text-white"
                 placeholder="Please describe your issue in detail..."
               />
@@ -173,7 +205,10 @@ const HelpSupportPage = () => {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Priority
               </label>
-              <select className="block w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded-md shadow-xs focus:ring-blue-500 focus:border-blue-500 dark:bg-zinc-700 dark:text-white">
+              <select
+                value={ticket.priority}
+                onChange={(e) => setTicket({ ...ticket, priority: e.target.value })}
+                className="block w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 rounded-md shadow-xs focus:ring-blue-500 focus:border-blue-500 dark:bg-zinc-700 dark:text-white">
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
@@ -183,9 +218,10 @@ const HelpSupportPage = () => {
 
             <button
               type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md shadow-xs transition-colors duration-200"
+              disabled={sending}
+              className="w-full disabled:opacity-60 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md shadow-xs transition-colors duration-200"
             >
-              Submit Ticket
+              {sending ? "Sending..." : "Submit Ticket"}
             </button>
           </form>
         </section>

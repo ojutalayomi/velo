@@ -6,11 +6,13 @@ import handle from "@/pages/api/user";
 const findOne = jest.fn();
 const updateOne = jest.fn();
 const setSession = jest.fn();
-const sendMail = jest.fn();
+const sendEmail = jest.fn();
 let throttleDocs: Map<string, { count: number }>;
 
-jest.mock("nodemailer", () => ({ createTransport: () => ({ sendMail: (...a: unknown[]) => sendMail(...a) }) }));
-jest.mock("@/lib/email", () => ({ generateEmailHtml: () => "" }));
+jest.mock("@/lib/email", () => ({
+  generateEmailHtml: () => "",
+  sendEmail: (...a: unknown[]) => sendEmail(...a),
+}));
 jest.mock("@/templates/PostProps", () => ({ timeFormatter: () => "t" }));
 jest.mock("@/lib/suspension", () => ({
   SUSPENDED_MESSAGE: "Account suspended",
@@ -96,8 +98,8 @@ beforeEach(() => {
   process.env.JWT_SECRET = "test-secret";
   delete process.env.VERCEL;
   throttleDocs = new Map();
-  [findOne, updateOne, setSession, sendMail].forEach((m) => m.mockReset());
-  sendMail.mockResolvedValue({ messageId: "m" });
+  [findOne, updateOne, setSession, sendEmail].forEach((m) => m.mockReset());
+  sendEmail.mockResolvedValue({ id: "m" });
   findOne.mockResolvedValue(account());
 });
 

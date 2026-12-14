@@ -54,7 +54,7 @@ const FeedbackModal: React.FC<{ isOpen: () => boolean; onClose: () => void }> = 
   };
 
   const openEmail = () => {
-    window.location.href = "mailto:feedback@example.com";
+    window.location.href = "mailto:support@oyagist.app";
   };
 
   const toggleDarkMode = () => {

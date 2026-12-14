@@ -2,27 +2,15 @@ import { randomBytes } from "node:crypto";
 
 import bcrypt from "bcrypt";
 import type { NextApiRequest, NextApiResponse } from "next";
-import nodemailer from "nodemailer";
 
 import { SocialMediaUser } from "@/lib/class/User";
 import { clientAddress, consumeThrottles, loginThrottleRules } from "@/lib/authThrottle";
-import { generateEmailHtml } from "@/lib/email";
+import { generateEmailHtml, sendEmail } from "@/lib/email";
 import { parseLoginBody } from "@/lib/loginRules";
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { AccountSuspendedError, SUSPENDED_MESSAGE } from "@/lib/suspension";
 import { timeFormatter } from "@/templates/PostProps";
-
-const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
 
 /**
  * Compared against when no account matches, so a wrong username takes as long to answer as a wrong
@@ -103,8 +91,7 @@ const sendSignInEmail = async (
   time: string
 ) => {
   // send mail with defined transport object
-  const info = await transporter.sendMail({
-    from: '"OyaGist" noreply@ayocodex.site', // sender address
+  await sendEmail({
     to: email, // list of receivers
     subject: "Sign-in Successful", // Subject line
     html: generateEmailHtml({
@@ -119,5 +106,4 @@ const sendSignInEmail = async (
     }),
   });
 
-  console.log("Message sent: %s", info.messageId);
 };

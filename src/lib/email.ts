@@ -1,16 +1,39 @@
 import crypto from "crypto";
-import nodemailer from "nodemailer";
 
-export const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
-  port: 465,
-  secure: true,
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+/**
+ * Who our emails come from. The address must belong to a domain verified in Resend
+ * (oyagist.app); override with EMAIL_FROM.
+ */
+export const MAIL_FROM = process.env.EMAIL_FROM || "OyaGist <noreply@oyagist.app>";
+
+export type OutgoingEmail = {
+  to: string;
+  subject: string;
+  html?: string;
+  text?: string;
+  replyTo?: string;
+};
+
+/** Sends through Resend's HTTP API (RESEND_API_KEY). Throws when it is not configured or refused. */
+export async function sendEmail(mail: OutgoingEmail): Promise<{ id: string }> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) throw new Error("RESEND_API_KEY is not set");
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: MAIL_FROM,
+      to: [mail.to],
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+      reply_to: mail.replyTo,
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
+  if (!res.ok || !data.id) throw new Error(data.message || `Resend answered ${res.status}`);
+  return { id: data.id };
+}
 
 /**
  * The logo shown at the top of our emails, from the configured public address. It was a fixed
@@ -254,8 +277,7 @@ export const confirmationEmail = async (
     Click: "Confirm Email",
   });
 
-  const info = await transporter.sendMail({
-    from: "OyaGist <no-reply@velo.com>",
+  await sendEmail({
     to: email,
     subject: "Email Confirmation",
     html,
@@ -282,21 +304,9 @@ export async function sendConfirmationEmail(
     imageSrc: "https://ojutalayomi.github.io/feetbook/FeetBook/public/images/congrats.png",
   });
 
-  transporter.sendMail(
-    {
-      from: '"OyaGist <no-reply@velo.com>',
-      to: email,
-      subject: "Account Creation Confirmation",
-      html,
-    },
-    function (error, info) {
-      if (error) {
-        // console.log(error);
-      } else {
-        // console.log('Email sent: ' + info.response);
-      }
-    }
-  );
+  sendEmail({ to: email, subject: "Account Creation Confirmation", html }).catch(() => {
+    /* a welcome email isn't worth failing signup over */
+  });
 }
 
 /** Sent when someone signs up with an address that already has an account, instead of telling them. */
@@ -306,8 +316,7 @@ export const accountExistsEmail = async (
   lastname: string,
   signInLink: string
 ) => {
-  await transporter.sendMail({
-    from: "OyaGist <no-reply@velo.com>",
+  await sendEmail({
     to: email,
     subject: "You already have an OyaGist account",
     html: generateEmailHtml({
@@ -332,8 +341,7 @@ export const passwordResetEmail = async (
   lastname: string,
   resetLink: string
 ) => {
-  await transporter.sendMail({
-    from: "OyaGist <no-reply@velo.com>",
+  await sendEmail({
     to: email,
     subject: "Reset your OyaGist password",
     html: generateEmailHtml({

@@ -319,23 +319,44 @@ async function handleNavigation(event) {
 }
 
 /**
- * Page data (RSC) for a navigation: always the network first, so it is never stale online. A
- * good response is kept, and used only when the network fails. Without it, Next answers a failed
- * fetch by reloading the page, which makes the same fetch again, and so on.
+ * Page data (RSC) for a navigation: always the network first, so it is never stale online. A good
+ * response is kept, and used only when the network fails. Without it, Next answers a failed fetch
+ * by reloading the page (and, offline, that lands on the "not saved" screen).
+ *
+ * The request's own URL ends in `?_rsc=<hash>`, and the hash changes with the router's internal state,
+ * so the same page is asked for under a different URL almost every time. A copy is therefore also kept
+ * under two keys that do not depend on it, one for the page it was opened from (`Next-Url`, which the
+ * data depends on) and one for the path alone, and offline the closest one is used: the exact URL,
+ * then the same page opened from the same place, then any copy of that path.
  */
+function rscKeys(url, request) {
+  const key = (from) => {
+    const base = new URL(url.pathname, self.location.origin);
+    base.searchParams.set("__rsc_from", from);
+    return base.href;
+  };
+  return { fromKey: key(request.headers.get("next-url") || "-"), anyKey: key("*") };
+}
+
 async function handleRsc(event) {
-  const key = event.request.url;
+  const request = event.request;
+  const url = new URL(request.url);
+  const { fromKey, anyKey } = rscKeys(url, request);
   try {
-    const response = await fetch(event.request);
+    const response = await fetch(request);
     const type = response.headers.get("content-type") || "";
     if (response.status === 200 && !response.redirected && type.includes("text/x-component")) {
-      event.waitUntil(put(PAGES_CACHE, key, response.clone()));
+      event.waitUntil(
+        Promise.all([put(PAGES_CACHE, fromKey, response.clone()), put(PAGES_CACHE, anyKey, response.clone())])
+      );
     }
     return response;
   } catch (error) {
     const cache = await caches.open(PAGES_CACHE);
-    const copy = await cache.match(key, { ignoreVary: true });
-    if (copy) return copy;
+    for (const key of [request.url, fromKey, anyKey]) {
+      const copy = await cache.match(key, { ignoreVary: true });
+      if (copy) return copy;
+    }
     throw error;
   }
 }
@@ -366,6 +387,12 @@ async function savePages(paths) {
         headers: { accept: "text/html" },
       });
       if (isCacheablePage(response)) await put(PAGES_CACHE, key, response);
+      // The page's data for a client-side navigation, so opening it offline needs no reload.
+      const data = await fetch(`${key}?_rsc`, { credentials: "same-origin", headers: { RSC: "1" } });
+      const type = data.headers.get("content-type") || "";
+      if (data.status === 200 && !data.redirected && type.includes("text/x-component")) {
+        await put(PAGES_CACHE, rscKeys(new URL(key), { headers: new Headers() }).anyKey, data);
+      }
     } catch {
       return; // offline or failing: stop, the next request tries again
     }

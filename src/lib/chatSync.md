@@ -226,6 +226,18 @@ only when the URL would actually change.
 Updating the worker: a new `/sw.js` takes over on the next load; old
 `velo-(static|pages|assets)-*` caches are removed on activate.
 
+**Moving between pages offline without a reload.** Next asks for a page's data at `?_rsc=<hash>`, and the hash
+changes with the router's state, so the exact URL is almost never in the cache. Online, most navigations are
+answered from Next's own prefetch cache, so the worker never sees a full request for them. Two things make
+offline navigation soft: `handleRsc` also keeps each copy under `path?__rsc_from=<Next-Url>` and
+`path?__rsc_from=*` and, when the network fails, tries the exact URL, then the same page opened from the same
+place, then any copy of the path; and `savePages` downloads the page data (`path?_rsc` with `RSC: 1`) next to
+the HTML. The app asks for `APP_PAGES` (`lib/offlinePages.ts`) plus the chat pages. Checked in a real Chrome
+against a production build, offline after a cold start: the old worker reloaded on 4 of 4 navigations (landing
+on the "not saved" page), the new one navigated softly on 5 of 5. A page that was never saved still reloads.
+Note `npm run build` uses Turbopack, so `public/sw.js` is the plain copy of `serviceworker/index.js`
+(next-pwa's workbox worker only exists in `--webpack` builds, where it fails to install).
+
 ## 6. Knowing who is signed in offline
 
 The cached chats are keyed by user, so the app must know the user id with no

@@ -21,6 +21,8 @@ import {
   LockKeyhole,
   MessageCirclePlus,
 } from "lucide-react";
+import StatusTray from "@/components/status/StatusTray";
+
 import ChatListPage from "./ChatListPage";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import ChatPage from "./page";
@@ -166,6 +168,8 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
             </div>
           </div>
         </div>
+        {/* Statuses: yours (with the + to add one) and the people you follow */}
+        <StatusTray />
         {/* Tabs */}
         <div className="dark:text-slate-200 flex gap-2 items-center justify-between w-full border-b py-2 px-3">
           {tabs.map((tab) => (

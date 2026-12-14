@@ -180,7 +180,22 @@ describe("page data (RSC) fetches", () => {
     await result.settle();
 
     expect(await result.response!.text()).toBe("live");
-    expect(worker.store.names("velo-pages-v1")).toEqual(["https://app.test/chats/1?_rsc=abc"]);
+    // Kept under the page it was opened from and under the path alone, because the ?_rsc hash changes.
+    expect(worker.store.names("velo-pages-v1").sort()).toEqual([
+      "https://app.test/chats/1?__rsc_from=*",
+      "https://app.test/chats/1?__rsc_from=-",
+    ]);
+  });
+
+  it("offline, answers a request with a different hash from the copy of the same page", async () => {
+    const worker = loadWorker();
+    worker.fetchMock.mockResolvedValueOnce(flight("saved"));
+    await (await dispatchFetch(worker, rsc("/chats/1?_rsc=abc"))).settle();
+
+    worker.fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    const offline = await dispatchFetch(worker, rsc("/chats/1?_rsc=other"));
+
+    expect(await offline.response!.text()).toBe("saved");
   });
 
   it("answers from the saved copy when the network is down, so Next never reloads the page", async () => {
@@ -280,7 +295,17 @@ describe("saving pages ahead of time", () => {
     old.fetchMock.mockClear();
     old.fetchMock.mockResolvedValueOnce(html("<html>new</html>"));
     await send(old, { type: "save-pages", urls: ["/chats/a"] });
-    expect(old.fetchMock).toHaveBeenCalledTimes(1);
+    // The page itself, then its data for client-side navigation.
+    expect(old.fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("also keeps each page's data, so opening it offline needs no reload", async () => {
+    const worker = loadWorker();
+    worker.fetchMock.mockResolvedValueOnce(html("<html>page</html>")).mockResolvedValueOnce(flight("data"));
+    await send(worker, { type: "save-pages", urls: ["/bookmarks"] });
+
+    expect(worker.fetchMock.mock.calls[1][0]).toBe("https://app.test/bookmarks?_rsc");
+    expect(worker.store.names("velo-pages-v1")).toContain("https://app.test/bookmarks?__rsc_from=*");
   });
 
   it("does not keep a redirect (e.g. to login) or an error page", async () => {

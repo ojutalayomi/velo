@@ -21,6 +21,7 @@ import WallpaperPicker from "@/components/chat/WallpaperPicker";
 import { wallpaperStyle } from "@/lib/chatWallpaper";
 import { saveChatSettings } from "@/lib/chatSettingsApi";
 import { patchChatSettings } from "@/redux/chatSlice";
+import { UserStatusAvatar } from "@/components/status/UserStatusAvatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -623,20 +624,28 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
               {load && !otherPerson.name ? (
                 <Skeleton className="mb-1 h-4 w-24 rounded bg-gray-200" />
               ) : (
-                <div className="cursor-pointer" onClick={() => OnOpenSettings()}>
-                  <div className="flex items-center text-left text-sm font-semibold">
-                    <div className="truncate">{otherPerson?.name}</div>
-                    {otherPerson?.verified && <Statuser className="ml-1 size-4" />}
+                <>
+                  <UserStatusAvatar
+                    userId={otherPerson?._id as string | undefined}
+                    name={otherPerson?.name ?? ""}
+                    src={otherPerson?.displayPicture}
+                    onClick={() => OnOpenSettings()}
+                  />
+                  <div className="cursor-pointer" onClick={() => OnOpenSettings()}>
+                    <div className="flex items-center text-left text-sm font-semibold">
+                      <div className="truncate">{otherPerson?.name}</div>
+                      {otherPerson?.verified && <Statuser className="ml-1 size-4" />}
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {onlineUsers.includes(otherPerson?._id as string)
+                        ? "Online"
+                        : convo?.lastSeenHidden
+                          ? "Offline"
+                          : `Last seen: ${time}`}
+                      {convo?.isTypingList.some((i) => i.chatId === pid) && " • typing…"}
+                    </p>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {onlineUsers.includes(otherPerson?._id as string)
-                      ? "Online"
-                      : convo?.lastSeenHidden
-                        ? "Offline"
-                        : `Last seen: ${time}`}
-                    {convo?.isTypingList.some((i) => i.chatId === pid) && " • typing…"}
-                  </p>
-                </div>
+                </>
               )}
             </div>
             <div className="flex items-center gap-4">

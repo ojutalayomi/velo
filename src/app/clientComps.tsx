@@ -61,7 +61,7 @@ import { addPost, updatePosts } from "@/redux/postsSlice";
 import { useOutbox } from "@/hooks/useOutbox";
 import { unreadAfterMessage } from "@/lib/chatUnread";
 import { removeQueued } from "@/lib/outbox";
-import { pagesToSave, requestPageSave } from "@/lib/offlinePages";
+import { APP_PAGES, pagesToSave, requestPageSave } from "@/lib/offlinePages";
 import { registerServiceWorker } from "@/lib/serviceWorker";
 import { startChatPersistence } from "@/redux/chatPersistence";
 import { addRoute } from "@/redux/routeSlice";
@@ -162,7 +162,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
   useEffect(() => {
     if (!userdata._id || chatsLoading || !conversations.length) return;
     const urls = [
-      "/notifications",
+      ...APP_PAGES,
       ...(userdata.username ? [`/${userdata.username}`] : []),
       ...pagesToSave(conversations),
     ];

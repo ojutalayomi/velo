@@ -12,6 +12,9 @@ export const OFFLINE_CHAT_PAGES = 30;
 /** The service worker's message type for this request (keep in sync with serviceworker/index.js). */
 export const SAVE_PAGES_MESSAGE = "save-pages";
 
+/** The main screens, saved with their page data so moving between them works offline. */
+export const APP_PAGES = ["/home", "/explore", "/bookmarks", "/notifications", "/chats", "/trending"];
+
 /** Where a chat lives. "Message yourself" has no settings page. */
 export function chatPageUrls(chat: Pick<ConvoType, "id" | "type">): string[] {
   if (!chat?.id) return [];

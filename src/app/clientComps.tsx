@@ -197,7 +197,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
         adminIds: data.chat.adminIds,
         onlyAdminsCanSend: data.chat.onlyAdminsCanSend ?? false,
         pinnedMessages: data.chat.pinnedMessages ?? [],
-        displayPicture: otherParticipant?.displayPicture || "",
+        displayPicture: data.chat.chatType === "DM" ? otherParticipant?.displayPicture || "" : "",
         description: data.chat.groupDescription || "",
         verified: data.chat.verified || false,
         lastMessage: "",

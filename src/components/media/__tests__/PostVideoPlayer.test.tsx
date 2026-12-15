@@ -38,4 +38,16 @@ describe("PostVideoPlayer", () => {
     fireEvent.click(container.querySelector("video")!);
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
   });
+
+  it("reads the length even when Safari says Infinity, and seeks from the bar", () => {
+    const { container } = render(<PostVideoPlayer {...props} />);
+    const video = container.querySelector("video")!;
+    Object.defineProperty(video, "duration", { configurable: true, value: Infinity });
+    Object.defineProperty(video, "seekable", { configurable: true, value: { length: 1, end: () => 58 } });
+    fireEvent.loadedMetadata(video);
+    expect(screen.getByText("0:00 / 0:58")).toBeTruthy();
+    const bar = screen.getByRole("slider", { name: "Seek video" });
+    fireEvent.keyDown(bar, { key: "ArrowRight" });
+    expect(video.currentTime).toBe(5);
+  });
 });

@@ -421,7 +421,7 @@ const RightSideBar = ({
   return (
     <div
       className={cn(
-        "min-h-screen hidden md:block flex-1 dark:bg-zinc-950 dark:text-slate-200 bg-gray-50",
+        "min-h-screen hidden md:block border-l flex-1 dark:bg-zinc-950 dark:text-slate-200 bg-gray-50",
         className
       )}
       {...props}

@@ -981,40 +981,42 @@ function Options({
 
   if (!userdata._id) return <></>
 
-  if (isMobile) return (
-    <Drawer open={isDrawerOpen} onOpenChange={handleDrawerChange}>
-      <DrawerTrigger render={
-        <button
-          type="button"
-          aria-label="Post options"
-          className="-m-2 rounded-full p-2 text-muted-foreground transition-colors duration-150 ease-out-expo hover:bg-accent"
-        />
-        }>
-          <Ellipsis className="size-[18px]" />
-      </DrawerTrigger>
-      <DrawerContent className="bg-gray-50 dark:bg-zinc-950 dark:text-slate-200">
-        <div className="p-2 flex flex-col gap-0.5">
-          {options.map(({ icon, text, onClick, destructive }, index) => (
-            <button
-              key={index}
-              type="button"
-              onClick={() => {
-                onClick();
-                setIsDrawerOpen(false);
-              }}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] transition-colors duration-150 active:bg-muted",
-                destructive ? "text-destructive" : "text-foreground"
-              )}
-            >
-              {icon}
-              <span className="truncate">{text}</span>
-            </button>
-          ))}
-        </div>
-      </DrawerContent>
-    </Drawer>
-  )
+  if (isMobile) {
+    return (
+      <Drawer open={isDrawerOpen} onOpenChange={handleDrawerChange}>
+        <DrawerTrigger render={
+          <button
+            type="button"
+            aria-label="Post options"
+            className="-m-2 rounded-full p-2 text-muted-foreground transition-colors duration-150 ease-out-expo hover:bg-accent"
+          />
+          }>
+            <Ellipsis className="size-[18px]" />
+        </DrawerTrigger>
+        <DrawerContent className="bg-gray-50 dark:bg-zinc-950 dark:text-slate-200">
+          <div className="p-2 flex flex-col gap-0.5">
+            {options.map(({ icon, text, onClick, destructive }, index) => (
+              <button
+                key={index}
+                type="button"
+                onClick={() => {
+                  onClick();
+                  setIsDrawerOpen(false);
+                }}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-[15px] transition-colors duration-150 active:bg-muted",
+                  destructive ? "text-destructive" : "text-foreground"
+                )}
+              >
+                {icon}
+                <span className="truncate">{text}</span>
+              </button>
+            ))}
+          </div>
+        </DrawerContent>
+      </Drawer>
+    )
+  }
 
   return (
     <DropdownMenu open={isPopoverOpen} onOpenChange={handlePopoverChange}>

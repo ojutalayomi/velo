@@ -9,8 +9,8 @@ import { formatClock } from "@/lib/voiceNote";
 
 export type AudioPlayerProps = {
   url: string;
-  /** voice: compact voice note. card: a named audio file. post: a card sized for a feed. */
-  variant?: "voice" | "card" | "post";
+  /** voice: compact voice note. card: a named audio file. post: a card sized for a feed. tile: fills a small square (profile grid). */
+  variant?: "voice" | "card" | "post" | "tile";
   name?: string;
   size?: number;
   durationHint?: number;
@@ -91,6 +91,54 @@ export function AudioPlayer({
           </div>
         </div>
         <PlaybackSpeedButton />
+      </div>
+    );
+  }
+
+  if (variant === "tile") {
+    return (
+      <div
+        className={cn(
+          "flex size-full flex-col justify-between gap-2 bg-linear-to-br from-purple-500/15 to-transparent p-3",
+          className
+        )}
+        onContextMenu={onContextMenu}
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-purple-500/20 text-purple-600 dark:text-purple-300">
+            <Music size={18} />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{name || "Audio"}</p>
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">Audio</p>
+          </div>
+        </div>
+        <div>
+          <input
+            type="range"
+            min={0}
+            max={duration || 1}
+            step={0.1}
+            value={Math.min(time, duration || 1)}
+            aria-label="Seek audio"
+            onChange={(event) => seek(Number(event.target.value))}
+            className="block h-4 w-full cursor-pointer accent-brand"
+          />
+          <div className="mt-1 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={playing ? "Pause audio" : "Play audio"}
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:opacity-90"
+            >
+              {playing ? <Pause size={16} /> : <Play size={16} className="ml-0.5" />}
+            </button>
+            <span className="truncate text-[11px] tabular-nums text-gray-500 dark:text-gray-400">
+              {formatClock(playing || time > 0 ? time : duration)}
+              <span className="hidden sm:inline">{duration ? ` / ${formatClock(duration)}` : ""}</span>
+            </span>
+          </div>
+        </div>
       </div>
     );
   }

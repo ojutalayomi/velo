@@ -1,5 +1,4 @@
 "use client";
-import { Play, Volume2, VolumeX } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -14,6 +13,7 @@ import {
   type CarouselApi,
 } from "@/components/ui/carousel";
 import { AudioPlayer, audioNameFromUrl, isAudioUrl } from "@/components/audio/AudioPlayer";
+import { PostVideoPlayer } from "@/components/media/PostVideoPlayer";
 import { ClientPostSchema } from "@/lib/types/type";
 import { cn } from "@/lib/utils";
 
@@ -81,116 +81,6 @@ function useTapGuard() {
 const frameClass =
   "relative aspect-video size-full select-none overflow-hidden rounded-2xl border border-neutral-200 bg-zinc-100 dark:border-neutral-800 dark:bg-zinc-950";
 
-function VideoPlayer({
-  src,
-  inlinePlayback,
-  hasDots,
-  isTap,
-  onRatio,
-}: {
-  src: string;
-  inlinePlayback: boolean;
-  hasDots: boolean;
-  isTap: () => boolean;
-  onRatio: (ratio: number) => void;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isMuted, setIsMuted] = useState(true);
-  const [hasStarted, setHasStarted] = useState(false);
-  const [progress, setProgress] = useState(0);
-
-  const togglePlay = useCallback(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) {
-      if (video.ended) video.currentTime = 0;
-      // First explicit play carries sound intent; later toggles keep the
-      // user's chosen mute state.
-      if (!hasStarted) {
-        video.muted = false;
-        setIsMuted(false);
-        setHasStarted(true);
-      }
-      video.play().catch(() => {});
-    } else {
-      video.pause();
-    }
-  }, [hasStarted]);
-
-  return (
-    <div className="group/frame relative size-full">
-      <video
-        ref={videoRef}
-        src={src}
-        className={cn("size-full object-cover", inlinePlayback && "cursor-pointer")}
-        playsInline
-        preload="metadata"
-        muted={isMuted}
-        onClick={() => {
-          if (inlinePlayback && isTap()) togglePlay();
-        }}
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
-        onEnded={() => setIsPlaying(false)}
-        onTimeUpdate={(e) => {
-          const { currentTime, duration } = e.currentTarget;
-          if (duration > 0) setProgress((currentTime / duration) * 100);
-        }}
-        onLoadedMetadata={(e) => {
-          const { videoWidth, videoHeight } = e.currentTarget;
-          if (videoWidth && videoHeight) onRatio(clampRatio(videoWidth / videoHeight));
-        }}
-      />
-
-      <div className="pointer-events-none absolute inset-0 z-10">
-        <button
-          type="button"
-          aria-label={isPlaying ? "Pause video" : "Play video"}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (isTap()) togglePlay();
-          }}
-          className={cn(
-            "pointer-events-auto absolute left-1/2 top-1/2 grid size-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white ring-1 ring-white/20 backdrop-blur-md",
-            "motion-safe:transition-[opacity,transform] motion-safe:duration-150 motion-safe:ease-out-expo",
-            isPlaying ? "pointer-events-none scale-95 opacity-0" : "opacity-100"
-          )}
-        >
-          <Play className="size-6 translate-x-0.5 fill-current" />
-        </button>
-
-        <button
-          type="button"
-          aria-label={isMuted ? "Unmute video" : "Mute video"}
-          onClick={(e) => {
-            e.stopPropagation();
-            const video = videoRef.current;
-            if (!video) return;
-            video.muted = !video.muted;
-            setIsMuted(video.muted);
-          }}
-          className="pointer-events-auto absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md transition-colors duration-150 ease-out-expo hover:bg-black/60"
-        >
-          {isMuted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-        </button>
-
-        <div
-          className={cn(
-            "absolute inset-x-2.5 h-1 hidden group-hover/frame:block overflow-hidden rounded-full bg-white/25 shadow-[0_0_2px_rgba(0,0,0,0.5)] transition-all duration-200 ease-out-expo group-hover/frame:h-1.5",
-            hasDots ? "bottom-4" : "bottom-2.5"
-          )}
-        >
-          <div
-            className="h-full rounded-full bg-brand transition-[width] duration-200 ease-linear"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function MediaFrame({
   media,
   index,
@@ -214,6 +104,14 @@ function MediaFrame({
 
   // Audio is a player, not a picture: it keeps its own height and never starts a swipe or a link.
   if (isAudioUrl(media)) {
+    // In a grid tile the player fills the square, like a photo or video would.
+    if (fill) {
+      return (
+        <div className={frameClass} onClick={(e) => e.stopPropagation()}>
+          <AudioPlayer variant="tile" url={src} name={audioNameFromUrl(media)} />
+        </div>
+      );
+    }
     return (
       <div
         className="w-full px-1 py-1"
@@ -264,9 +162,10 @@ function MediaFrame({
           image
         )
       ) : (
-        <VideoPlayer
+        <PostVideoPlayer
           src={src}
           inlinePlayback={!isLink}
+          compact={fill}
           hasDots={hasDots}
           isTap={isTap}
           onRatio={setRatio}

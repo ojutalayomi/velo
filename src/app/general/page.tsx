@@ -1,14 +1,22 @@
 "use client";
-import { Bell, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserRound } from "lucide-react";
+import { Bell, Clapperboard, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import { SettingsGroup, SettingsHeader, SettingsRow, Switch } from "@/components/settings/SettingsUI";
 import { handleThemeChange1 } from "@/components/ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DEFAULT_VIDEO_AUTOPLAY,
+  getVideoAutoplay,
+  parseVideoAutoplay,
+  setVideoAutoplay,
+  subscribeVideoAutoplay,
+  VIDEO_AUTOPLAY_OPTIONS,
+} from "@/lib/videoAutoplay";
 
 const SettingsPage = () => {
   const pathname = usePathname();
@@ -100,6 +108,12 @@ const SettingsPage = () => {
             trailing={<Switch checked={isDark} onChange={toggleDark} label="Dark mode" />}
           />
           <SettingsRow
+            icon={<Clapperboard size={20} />}
+            label="Autoplay videos"
+            description="Videos in posts start muted as you scroll. Saved on this device."
+            trailing={<AutoplaySelect />}
+          />
+          <SettingsRow
             icon={<HelpCircle size={20} />}
             label="Help and support"
             description="Get help or contact us"
@@ -128,5 +142,23 @@ const SettingsPage = () => {
     </div>
   );
 };
+
+function AutoplaySelect() {
+  const value = useSyncExternalStore(subscribeVideoAutoplay, getVideoAutoplay, () => DEFAULT_VIDEO_AUTOPLAY);
+  return (
+    <select
+      aria-label="Autoplay videos"
+      value={value}
+      onChange={(event) => setVideoAutoplay(parseVideoAutoplay(event.target.value))}
+      className="shrink-0 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-gray-100"
+    >
+      {VIDEO_AUTOPLAY_OPTIONS.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 export default SettingsPage;

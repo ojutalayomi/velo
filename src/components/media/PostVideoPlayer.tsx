@@ -18,14 +18,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Scrubber } from "@/components/media/Scrubber";
 import { cn } from "@/lib/utils";
+import { canAutoplayVideo } from "@/lib/videoAutoplay";
 import { formatClock } from "@/lib/voiceNote";
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const HIDE_AFTER_MS = 2500;
 const SKIP_SECONDS = 10;
 
-// One video plays at a time: starting one pauses the last.
+// One video plays at a time: starting one pauses the last. A video someone chose to play is never
+// interrupted by one that only started itself.
 let current: HTMLVideoElement | null = null;
+let currentChosen = false;
+const AUTOPLAY_RATIO = 0.6;
 
 /** A fine pointer that can hover (a mouse), as opposed to a finger. */
 const usesMouse = () =>
@@ -90,6 +94,8 @@ export function PostVideoPlayer({
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPointer = useRef<string | null>(null);
   const resumeAfterScrub = useRef(false);
+  // Paused by hand: don't start it again by itself until it has left the screen.
+  const pausedByHand = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [ended, setEnded] = useState(false);
   const [muted, setMuted] = useState(true);
@@ -115,19 +121,41 @@ export function PostVideoPlayer({
     };
   }, []);
 
-  // Stop when scrolled away, like other feeds do.
+  // Stop when scrolled away; start muted when mostly on screen, if the autoplay setting allows.
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting && fullscreenElement() !== frame) videoRef.current?.pause();
+        const video = videoRef.current;
+        if (!video) return;
+        if (entry.intersectionRatio < 0.25) {
+          if (fullscreenElement() !== frame) video.pause();
+          pausedByHand.current = false;
+          return;
+        }
+        if (
+          entry.intersectionRatio >= AUTOPLAY_RATIO &&
+          !compact &&
+          video.paused &&
+          !video.ended &&
+          !pausedByHand.current &&
+          !(current && current !== video && !current.paused && currentChosen) &&
+          canAutoplayVideo()
+        ) {
+          if (current && current !== video) current.pause();
+          current = video;
+          currentChosen = false;
+          video.muted = true;
+          setMuted(true);
+          video.play().catch(() => {});
+        }
       },
-      { threshold: 0.25 }
+      { threshold: [0, 0.25, AUTOPLAY_RATIO, 1] }
     );
     observer.observe(frame);
     return () => observer.disconnect();
-  }, []);
+  }, [compact]);
 
   useEffect(() => {
     if (!menu) return;
@@ -173,6 +201,8 @@ export function PostVideoPlayer({
     }
     if (current && current !== video) current.pause();
     current = video;
+    currentChosen = true;
+    pausedByHand.current = false;
     video.play().catch(() => {});
   }, [started]);
 
@@ -180,8 +210,17 @@ export function PostVideoPlayer({
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) play();
-    else video.pause();
-  }, [play]);
+    else if (!started) {
+      // It started by itself, muted: the first press turns the sound on instead of stopping it.
+      video.muted = false;
+      setMuted(false);
+      setStarted(true);
+      currentChosen = true;
+    } else {
+      pausedByHand.current = true;
+      video.pause();
+    }
+  }, [play, started]);
 
   const seekTo = (seconds: number) => {
     const video = videoRef.current;

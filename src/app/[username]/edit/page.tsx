@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useTheme } from "@/app/providers/ThemeProvider";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import { BUCKETNAME, S3UploadBody, s3ObjectUrl } from "@/lib/types/s3";
 import { cn } from "@/lib/utils";
@@ -38,7 +37,6 @@ export default function EditProfile() {
     isPrivate: false,
     theme: "system" as "system" | "light" | "dark",
   });
-  const { setTheme } = useTheme();
 
   const [selectedFiles, setSelectedFiles] = useState<{
     displayPicture?: File;
@@ -176,7 +174,6 @@ export default function EditProfile() {
 
       const data = await res.json();
       dispatch(updateUserData(data.data));
-      setTheme(formData.theme);
 
       toast.success("Profile updated successfully");
       router.push(`/${data.data?.username || userdata.username}`);

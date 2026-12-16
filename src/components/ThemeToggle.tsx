@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
-import { useTheme } from "next-themes";
 import { Sun, Moon, Monitor } from "lucide-react";
-import { Theme } from "@/app/providers/ThemeProvider";
+import { Theme, useTheme } from "@/app/providers/ThemeProvider";
 
 export const handleThemeChange1 = (
   value: string,
@@ -12,30 +11,13 @@ export const handleThemeChange1 = (
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
 ) => {
   setOpen(!isOpen);
-  const selectedTheme = value as "light" | "dark" | "system";
-  if (selectedTheme === "system") {
-    localStorage.removeItem("theme");
-    if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      document.documentElement.classList.add("dark");
-      setTheme("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-      setTheme("light");
-    }
-  } else {
-    setTheme(selectedTheme);
-  }
+  setTheme(value as Theme);
 };
 
 const ThemeToggle: React.FC = () => {
-  const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const { theme, setTheme } = useTheme();
   const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -51,12 +33,10 @@ const ThemeToggle: React.FC = () => {
   const handleKeyDown = (e: React.KeyboardEvent, newTheme: string) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      setTheme(newTheme);
+      setTheme(newTheme as Theme);
       setIsOpen(false);
     }
   };
-
-  if (!mounted) return null;
 
   return (
     <div className="relative" ref={menuRef}>

@@ -22,7 +22,7 @@ export const EmojiPicker = React.forwardRef<
   HTMLButtonElement,
   EmojiPickerProps
 >(({ onChange, children, triggerClassName, asChild, noPopover }, ref) => {
-  const { theme } = useTheme();
+  const { resolvedTheme } = useTheme();
   const isMobile = useMediaQuery("(max-width: 640px)");
 
   // An element, not an inner component: a component declared during render gets a new
@@ -35,7 +35,7 @@ export const EmojiPicker = React.forwardRef<
       onEmojiClick={(emojiObject) => onChange(emojiObject.emoji)}
       width="100%"
       className="bg-transparent! mt-0! border-none"
-      theme={theme === "dark" ? Theme.DARK : Theme.LIGHT}
+      theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
       skinTonesDisabled
       searchDisabled
       previewConfig={{

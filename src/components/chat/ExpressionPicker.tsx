@@ -48,7 +48,7 @@ export function ExpressionPicker({
   onOpenChange?: (open: boolean) => void;
   children?: React.ReactNode;
 }) {
-  const { theme } = useTheme();
+  const { resolvedTheme } = useTheme();
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const [open, setOpenState] = useState(false);
   const setOpen = (next: boolean) => {
@@ -96,7 +96,7 @@ export function ExpressionPicker({
             width="100%"
             height="100%"
             className="bg-transparent! mt-0! border-none"
-            theme={theme === "dark" ? Theme.DARK : Theme.LIGHT}
+            theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
             skinTonesDisabled
             searchDisabled
             previewConfig={{ showPreview: false }}

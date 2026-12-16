@@ -25,16 +25,16 @@ const SettingsPage = () => {
   const tab = searchParams?.get("tab");
   const isProfile = tab === "profile";
   const { userdata, loading } = useUser();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [isOpen, setOpen] = useState<boolean>(false);
   const [isDark, setIsDark] = useState(false);
   const signedIn = !loading && Boolean(userdata.username);
   const loginPath = pathname ? `/accounts/login?backto=${pathname}` : "/accounts/login";
 
   useEffect(() => {
-    const t = setTimeout(() => setIsDark(theme === "dark"), 0);
+    const t = setTimeout(() => setIsDark(resolvedTheme === "dark"), 0);
     return () => clearTimeout(t);
-  }, [theme]);
+  }, [resolvedTheme]);
 
   useEffect(() => {
     if (isProfile && userdata.username) {

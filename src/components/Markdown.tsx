@@ -141,7 +141,7 @@ export const Markdown = ({
   mentionUsernames?: string[];
 }) => {
   const theme = useTheme();
-  const isDark = theme.theme === "dark";
+  const isDark = theme.resolvedTheme === "dark";
   return (
     <MarkdownComponent
       remarkPlugins={[remarkGfm, remarkBreaks]}

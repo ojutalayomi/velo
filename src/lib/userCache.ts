@@ -34,6 +34,19 @@ export function writeCachedUser(data: UserData): void {
   }
 }
 
+/** Change fields of the saved user without making it look freshly fetched. */
+export function patchCachedUser(patch: Partial<UserData>): void {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { data?: UserData; timestamp?: number };
+    if (!parsed?.data) return;
+    localStorage.setItem(KEY, JSON.stringify({ ...parsed, data: { ...parsed.data, ...patch } }));
+  } catch {
+    // best-effort
+  }
+}
+
 export function clearCachedUser(): void {
   try {
     localStorage.removeItem(KEY);

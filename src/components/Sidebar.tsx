@@ -27,7 +27,7 @@ const Sidebar: React.FC<SidebarProps> = ({ setLoad, activeRoute, setActiveRoute 
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const router = useRouter();
   const pathname = usePathname();
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
   const [isOpen, setOpen] = useState<boolean>(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -121,9 +121,9 @@ const Sidebar: React.FC<SidebarProps> = ({ setLoad, activeRoute, setActiveRoute 
 
   useEffect(() => {
     setTimeout(() => {
-      setIsDarkMode(theme === "dark");
+      setIsDarkMode(resolvedTheme === "dark");
     }, 100);
-  }, [theme]);
+  }, [resolvedTheme]);
 
   const darkMode = (isDark: boolean) => {
     setIsDarkMode(isDark);

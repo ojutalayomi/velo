@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Loader2, Plus, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Check, Clock, Loader2, Plus, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -121,13 +121,15 @@ export default function SharesClient({
     
     // Optimistic update
     const previousState = target.isFollowing;
-    setItems((prev) =>
-      prev.map((item) =>
-        !isPost(item) && String(item._id) === String(target._id)
-          ? { ...item, isFollowing: follow }
-          : item
-      )
-    );
+    const previousRequested = target.isRequested;
+    const patchRow = (patch: Partial<UserData>) =>
+      setItems((prev) =>
+        prev.map((item) =>
+          !isPost(item) && String(item._id) === String(target._id) ? { ...item, ...patch } : item
+        )
+      );
+    // A private account answers with a request, so "Following" waits for the server.
+    if (!(follow && target.isPrivate)) patchRow({ isFollowing: follow, isRequested: false });
 
     try {
       const res = await submitFollowUpdate({
@@ -138,38 +140,20 @@ export default function SharesClient({
 
       if (!res.ok) {
         // Revert optimistic update
-        setItems((prev) =>
-          prev.map((item) =>
-            !isPost(item) && String(item._id) === String(target._id)
-              ? { ...item, isFollowing: previousState }
-              : item
-          )
-        );
+        patchRow({ isFollowing: previousState, isRequested: previousRequested });
         const body = (await res.json().catch(() => ({}))) as { message?: string };
         toast.error(body.message || "Could not update follow status");
         return;
       }
-      // A private account got a request, not a follow: the row stays "Follow" until it is approved.
+      // A private account got a request, not a follow: the row says "Requested" until it answers.
       const outcome = (await res.json().catch(() => ({}))) as { requested?: boolean };
       if (outcome.requested) {
-        setItems((prev) =>
-          prev.map((item) =>
-            !isPost(item) && String(item._id) === String(target._id)
-              ? { ...item, isFollowing: previousState }
-              : item
-          )
-        );
+        patchRow({ isFollowing: false, isRequested: true });
         toast.success("Follow request sent");
       }
     } catch {
       // Revert optimistic update on error
-      setItems((prev) =>
-        prev.map((item) =>
-          !isPost(item) && String(item._id) === String(target._id)
-            ? { ...item, isFollowing: previousState }
-            : item
-        )
-      );
+      patchRow({ isFollowing: previousState, isRequested: previousRequested });
       toast.error("Could not update follow status");
     } finally {
       setUpdatingId("");
@@ -302,17 +286,19 @@ export default function SharesClient({
                           <Button
                             type="button"
                             disabled={isUpdating}
-                            onClick={() => handleFollow(user, !user.isFollowing)}
+                            onClick={() => handleFollow(user, !(user.isFollowing || user.isRequested))}
                             className="mt-1 h-10 shrink-0 rounded-full bg-gray-100 px-5 font-bold text-gray-950 hover:bg-gray-200 dark:bg-gray-100 dark:text-gray-950 dark:hover:bg-gray-200"
                           >
                             {isUpdating ? (
                               <Loader2 className="size-4 animate-spin" />
                             ) : user.isFollowing ? (
                               <Check className="size-4" />
+                            ) : user.isRequested ? (
+                              <Clock className="size-4" />
                             ) : (
                               <Plus className="size-4" />
                             )}
-                            <span>{user.isFollowing ? "Following" : "Follow"}</span>
+                            <span>{user.isFollowing ? "Following" : user.isRequested ? "Requested" : "Follow"}</span>
                           </Button>
                         ) : null}
                       </div>

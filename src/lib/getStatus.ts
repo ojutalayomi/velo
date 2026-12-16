@@ -117,6 +117,9 @@ export type ExplorePerson = {
   followers?: number;
   verified?: boolean;
   isFollowing?: boolean;
+  isPrivate?: boolean;
+  /** Waiting for a private account to approve the follow. */
+  isRequested?: boolean;
 };
 
 export async function fetchCommentsPage(

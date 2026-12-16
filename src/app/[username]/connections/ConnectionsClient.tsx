@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, Loader2, Plus } from "lucide-react";
+import { ArrowLeft, Check, Clock, Loader2, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -114,11 +114,11 @@ export default function ConnectionsClient({
     
     // Optimistic update
     const previousState = target.isFollowing;
-    setRows((prev) =>
-      prev.map((row) =>
-        String(row._id) === String(target._id) ? { ...row, isFollowing: follow } : row
-      )
-    );
+    const previousRequested = target.isRequested;
+    const patchRow = (patch: Partial<UserData>) =>
+      setRows((prev) => prev.map((row) => (String(row._id) === String(target._id) ? { ...row, ...patch } : row)));
+    // A private account answers with a request, so "Following" waits for the server.
+    if (!(follow && target.isPrivate)) patchRow({ isFollowing: follow, isRequested: false });
 
     try {
       const res = await submitFollowUpdate({
@@ -129,32 +129,20 @@ export default function ConnectionsClient({
 
       if (!res.ok) {
         // Revert optimistic update
-        setRows((prev) =>
-          prev.map((row) =>
-            String(row._id) === String(target._id) ? { ...row, isFollowing: previousState } : row
-          )
-        );
+        patchRow({ isFollowing: previousState, isRequested: previousRequested });
         const body = (await res.json().catch(() => ({}))) as { message?: string };
         toast.error(body.message || "Could not update follow status");
         return;
       }
-      // A private account got a request, not a follow: the row stays "Follow" until it is approved.
+      // A private account got a request, not a follow: the row says "Requested" until it answers.
       const outcome = (await res.json().catch(() => ({}))) as { requested?: boolean };
       if (outcome.requested) {
-        setRows((prev) =>
-          prev.map((row) =>
-            String(row._id) === String(target._id) ? { ...row, isFollowing: previousState } : row
-          )
-        );
+        patchRow({ isFollowing: false, isRequested: true });
         toast.success("Follow request sent");
       }
     } catch {
       // Revert optimistic update on error
-      setRows((prev) =>
-        prev.map((row) =>
-          String(row._id) === String(target._id) ? { ...row, isFollowing: previousState } : row
-        )
-      );
+      patchRow({ isFollowing: previousState, isRequested: previousRequested });
       toast.error("Could not update follow status");
     } finally {
       setUpdatingId("");
@@ -256,21 +244,23 @@ export default function ConnectionsClient({
                   <Button
                     type="button"
                     disabled={isUpdating}
-                    variant={user.isFollowing ? "outline" : "default"}
-                    onClick={() => handleFollow(user, !user.isFollowing)}
+                    variant={user.isFollowing || user.isRequested ? "outline" : "default"}
+                    onClick={() => handleFollow(user, !(user.isFollowing || user.isRequested))}
                     className={cn(
                       "h-9 rounded-full px-4",
-                      !user.isFollowing && "bg-brand text-white hover:bg-brand/90"
+                      !(user.isFollowing || user.isRequested) && "bg-brand text-white hover:bg-brand/90"
                     )}
                   >
                     {isUpdating ? (
                       <Loader2 className="size-4 animate-spin" />
                     ) : user.isFollowing ? (
                       <Check className="size-4" />
+                    ) : user.isRequested ? (
+                      <Clock className="size-4" />
                     ) : (
                       <Plus className="size-4" />
                     )}
-                    <span>{user.isFollowing ? "Following" : "Follow"}</span>
+                    <span>{user.isFollowing ? "Following" : user.isRequested ? "Requested" : "Follow"}</span>
                   </Button>
                 ) : null}
               </div>

@@ -116,12 +116,12 @@ function PersonCard({
         disabled={busy}
         onClick={() => onToggle(person)}
         className={`mt-1 w-full rounded-full px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-60 ${
-          person.isFollowing
+          person.isFollowing || person.isRequested
             ? "bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100"
             : "bg-brand text-white hover:bg-brand/90"
         }`}
       >
-        {person.isFollowing ? "Following" : "Follow"}
+        {person.isFollowing ? "Following" : person.isRequested ? "Requested" : "Follow"}
       </button>
     </div>
   );
@@ -316,14 +316,16 @@ const Explore = () => {
         router.push("/login");
         return;
       }
-      const follow = !person.isFollowing;
-      const patch = (isFollowing: boolean) =>
+      const follow = !(person.isFollowing || person.isRequested);
+      const patch = (changes: Partial<ExplorePerson>) =>
         setPeople((prev) => {
-          const next = prev.map((p) => (p._id === person._id ? { ...p, isFollowing } : p));
+          const next = prev.map((p) => (p._id === person._id ? { ...p, ...changes } : p));
           peopleCache = { people: next, at: peopleCache?.at ?? Date.now() };
           return next;
         });
-      patch(follow);
+      const before = { isFollowing: person.isFollowing, isRequested: person.isRequested };
+      // A private account answers with a request, so "Following" waits for the server.
+      if (!(follow && person.isPrivate)) patch({ isFollowing: follow, isRequested: false });
       setFollowingBusy(person._id);
       try {
         const res = await submitFollowUpdate({
@@ -331,17 +333,17 @@ const Explore = () => {
           followedId: person._id,
           follow,
         });
-        if (!res.ok) patch(!follow);
+        if (!res.ok) patch(before);
         else {
           // A private account got a request, not a follow.
           const outcome = (await res.json().catch(() => ({}))) as { requested?: boolean };
           if (outcome.requested) {
-            patch(false);
+            patch({ isFollowing: false, isRequested: true });
             toast.success("Follow request sent");
           }
         }
       } catch {
-        patch(!follow);
+        patch(before);
       } finally {
         setFollowingBusy("");
       }

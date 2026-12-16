@@ -4,7 +4,7 @@ import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
 import { hasRequest } from "@/lib/followRequests";
 import { readablePostsFilter } from "@/lib/postAudience";
-import { isHiddenByPrivacy } from "@/lib/privateAccounts";
+import { isHiddenByPrivacy, PRIVATE_HIDDEN_FIELDS } from "@/lib/privateAccounts";
 import { PUBLIC_PROFILE_PROJECTION, toPublicProfile } from "@/lib/publicProfile";
 import { Payload } from "@/lib/types/type";
 
@@ -59,7 +59,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       });
       profile.canViewContent = !hidden;
       if (hidden) {
-        for (const field of ["bio", "coverPhoto", "website", "location", "dob"]) delete profile[field];
+        for (const field of PRIVATE_HIDDEN_FIELDS) delete profile[field];
         profile.isRequested = viewerId ? await hasRequest(db, viewerId, user._id.toString()) : false;
       }
 

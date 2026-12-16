@@ -2,9 +2,11 @@ import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { addInteractionFlags } from "@/lib/apiUtils";
+import { getRequestedIds } from "@/lib/followRequests";
 import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
 import { canViewerReadThread, readablePostsFilter } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
+import { redactPrivateRow } from "@/lib/privateAccounts";
 import { MAX_API_LIMIT, pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
@@ -127,12 +129,20 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
           : [];
       const followedByViewerIds = new Set(followedByViewer.map((row) => row.followedId));
 
+      const requestedIds = await getRequestedIds(db, payload?._id, safeUsers.map((user) => user._id.toString()));
       return res.status(200).json({
-        data: safeUsers.map((user) => ({
-          ...user,
-          isFollowing:
-            payload?._id !== user._id.toString() && followedByViewerIds.has(user._id.toString()),
-        })),
+        data: safeUsers.map((user) => {
+          const follows = followedByViewerIds.has(user._id.toString());
+          return redactPrivateRow(
+            {
+              ...user,
+              isFollowing: payload?._id !== user._id.toString() && follows,
+              isRequested: requestedIds.has(user._id.toString()),
+            },
+            payload?._id,
+            follows
+          );
+        }),
         pagination: pagingMeta(skip, pageLimit, hasMore),
       });
     }

@@ -31,6 +31,8 @@ const InviteJoin = ({ token }: { token: string }) => {
   const [preview, setPreview] = useState<ChatInvitePreview | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+  // A private account is asked once before joining: the whole group sees who they are.
+  const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +52,7 @@ const InviteJoin = ({ token }: { token: string }) => {
   }, [token]);
 
   const signedIn = Boolean(userdata._id);
+  const needsConfirmation = signedIn && userdata.isPrivate === true;
 
   const join = async () => {
     if (joining) return;
@@ -120,24 +123,37 @@ const InviteJoin = ({ token }: { token: string }) => {
             <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
               {preview.isMember
                 ? "You are already a member of this group."
-                : signedIn
-                  ? "You have been invited to join this group."
-                  : "Sign in with your OyaGist account to join this group."}
+                : confirming
+                  ? "Your account is private. Everyone in this group will see your name, username and profile picture. They still can't see your posts unless you approve them as followers."
+                  : signedIn
+                    ? "You have been invited to join this group."
+                    : "Sign in with your OyaGist account to join this group."}
             </p>
             {preview.isMember ? (
               <button type="button" onClick={openGroup} className={actionClass}>
                 Open group
               </button>
             ) : signedIn ? (
-              <button
-                type="button"
-                onClick={() => void join()}
-                disabled={joining}
-                className={actionClass}
-              >
-                {joining && <Loader2 className="size-4 animate-spin" />}
-                Join group
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => (needsConfirmation && !confirming ? setConfirming(true) : void join())}
+                  disabled={joining}
+                  className={actionClass}
+                >
+                  {joining && <Loader2 className="size-4 animate-spin" />}
+                  {confirming ? "Join anyway" : "Join group"}
+                </button>
+                {confirming && !joining && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(false)}
+                    className="mt-2 w-full rounded-md px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-800"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </>
             ) : (
               <button type="button" onClick={signIn} className={actionClass}>
                 Sign in to join

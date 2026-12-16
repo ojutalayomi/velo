@@ -6,6 +6,7 @@ import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
 import { blockedEitherWay, DISCOVERABLE_USERS, excludeUserIds } from "@/lib/discoverableUsers";
 import { MongoDBClient } from "@/lib/mongodb";
+import { redactPrivateRow } from "@/lib/privateAccounts";
 import { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -147,7 +148,8 @@ async function addIsFollowing(db: MongoDBClient, users: UserSchema[], payload: P
             })
           : false;
       obj.isFollowing = !!isFollowing;
-      return obj;
+      // A private account the viewer doesn't follow shows only who it is.
+      return redactPrivateRow(obj, payload?._id ?? undefined, !!isFollowing);
     })
   );
 }

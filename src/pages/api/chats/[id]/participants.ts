@@ -12,6 +12,7 @@ import {
 import { forViewer } from "@/lib/participantView";
 import { storedSender } from "@/lib/messageSender";
 import { MongoDBClient } from "@/lib/mongodb";
+import { privateAccountsOutOfReach, privateAddMessage } from "@/lib/privateAccounts";
 import { emitViaSocketServer } from "@/lib/socket";
 import { ChatParticipant, MessageSchema, NewChatSettings } from "@/lib/types/type";
 
@@ -36,6 +37,12 @@ const addMembers = async (
   const candidateIds = requestedIds.filter((userId) => !existingIds.has(userId));
   if (candidateIds.length === 0) {
     return res.status(200).json({ added: [], participants: forViewer(existing, callerId) });
+  }
+
+  // A private account is put in a group only by someone it follows or who follows it.
+  const outOfReach = await privateAccountsOutOfReach(db, callerId, candidateIds);
+  if (outOfReach.length > 0) {
+    return res.status(403).json({ error: privateAddMessage(outOfReach) });
   }
 
   const users = await db

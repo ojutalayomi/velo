@@ -1,8 +1,8 @@
 /** @jest-environment node */
 import { ObjectId } from "mongodb";
 
-import { acceptAllRequests, acceptRequest, addFollow, createRequest, deleteRequest, hasRequest } from "../followRequests";
-import { getPrivateStrangerIds, isHiddenByPrivacy, canStartDm, canViewerSeeAuthor } from "../privateAccounts";
+import { acceptAllRequests, acceptRequest, addFollow, createRequest, deleteRequest, getRequestedIds, hasRequest } from "../followRequests";
+import { getPrivateStrangerIds, isHiddenByPrivacy, canStartDm, canViewerSeeAuthor, privateAccountsOutOfReach, privateAddMessage, redactPrivateRow } from "../privateAccounts";
 import { readableFilter } from "../postVisibility";
 
 const OWNER = new ObjectId().toString();
@@ -10,7 +10,7 @@ const FAN = new ObjectId().toString();
 const STRANGER = new ObjectId().toString();
 const OPEN = new ObjectId().toString();
 
-let users: { _id: ObjectId; isPrivate?: boolean; followers: number; following: number }[];
+let users: { _id: ObjectId; isPrivate?: boolean; username?: string; followers: number; following: number }[];
 let follows: { followerId: string; followedId: string; follow?: true }[];
 let requests: { requesterId: string; targetId: string; time: string }[];
 
@@ -18,7 +18,7 @@ const matches = (row: Record<string, unknown>, filter: Record<string, unknown>):
   Object.entries(filter).every(([k, v]) => {
     if (k === "$or") return (v as Record<string, unknown>[]).some((c) => matches(row, c));
     if (k === "$and") return (v as Record<string, unknown>[]).every((c) => matches(row, c));
-    if (v && typeof v === "object" && "$in" in (v as object)) return (v as { $in: unknown[] }).$in.includes(row[k]);
+    if (v && typeof v === "object" && "$in" in (v as object)) return (v as { $in: unknown[] }).$in.some((x) => String(x) === String(row[k]));
     if (v && typeof v === "object" && "$exists" in (v as object)) return ((v as { $exists: boolean }).$exists) === (row[k] !== undefined);
     return row[k] === v;
   });
@@ -62,7 +62,7 @@ const db = {
 
 beforeEach(() => {
   users = [
-    { _id: new ObjectId(OWNER), isPrivate: true, followers: 0, following: 0 },
+    { _id: new ObjectId(OWNER), isPrivate: true, username: "qaowner", followers: 0, following: 0 },
     { _id: new ObjectId(FAN), followers: 0, following: 0 },
     { _id: new ObjectId(STRANGER), followers: 0, following: 0 },
     { _id: new ObjectId(OPEN), followers: 0, following: 0 },
@@ -153,9 +153,68 @@ describe("follow requests", () => {
     expect(users.find((u) => u._id.toString() === OWNER)!.followers).toBe(2);
   });
 
+  it("tells which accounts the viewer is still waiting on, in one lookup", async () => {
+    await createRequest(db, STRANGER, OWNER, "t");
+    expect([...(await getRequestedIds(db, STRANGER, [OWNER, OPEN, FAN]))]).toEqual([OWNER]);
+    expect((await getRequestedIds(db, FAN, [OWNER])).size).toBe(0);
+    expect((await getRequestedIds(db, undefined, [OWNER])).size).toBe(0);
+  });
+
   it("addFollow counts a pair once", async () => {
     expect(await addFollow(db, OPEN, OWNER, "t")).toBe(true);
     expect(await addFollow(db, OPEN, OWNER, "t")).toBe(false);
     expect(users.find((u) => u._id.toString() === OWNER)!.followers).toBe(1);
+  });
+});
+
+describe("redactPrivateRow", () => {
+  const row = { _id: OWNER, username: "o", name: "Owner", displayPicture: "pic", bio: "b", coverPhoto: "c", website: "w", location: "l", dob: "2000-01-01", followers: 3, isPrivate: true };
+
+  it("drops the details of a private account from someone who doesn't follow it, and keeps who it is", () => {
+    const out = redactPrivateRow(row, STRANGER, false) as Record<string, unknown>;
+    for (const field of ["bio", "coverPhoto", "website", "location", "dob"]) expect(out).not.toHaveProperty(field);
+    expect(out).toMatchObject({ username: "o", name: "Owner", displayPicture: "pic", followers: 3, canViewContent: false });
+  });
+
+  it("also drops them for a signed-out viewer", () => {
+    expect(redactPrivateRow(row, undefined, false)).not.toHaveProperty("bio");
+  });
+
+  it("leaves a follower, the owner and public accounts alone", () => {
+    expect(redactPrivateRow(row, FAN, true)).toBe(row);
+    expect(redactPrivateRow(row, OWNER, false)).toBe(row);
+    const open = { ...row, isPrivate: false };
+    expect(redactPrivateRow(open, STRANGER, false)).toBe(open);
+  });
+
+  it("does not change the row it was given", () => {
+    redactPrivateRow(row, STRANGER, false);
+    expect(row.bio).toBe("b");
+  });
+});
+
+describe("adding private accounts to a group", () => {
+  it("refuses a private account the adder has no follow link with, and names it", async () => {
+    const out = await privateAccountsOutOfReach(db, STRANGER, [OWNER, OPEN]);
+    expect(out).toEqual([{ id: OWNER, username: "qaowner" }]);
+    expect(privateAddMessage(out)).toBe("You can't add @qaowner to a group. Their account is private.");
+  });
+
+  it("allows it when the adder follows the account, or the account follows the adder", async () => {
+    expect(await privateAccountsOutOfReach(db, FAN, [OWNER])).toEqual([]);
+    follows.push({ followerId: OWNER, followedId: STRANGER });
+    expect(await privateAccountsOutOfReach(db, STRANGER, [OWNER])).toEqual([]);
+  });
+
+  it("never blocks public accounts or the adder themselves", async () => {
+    expect(await privateAccountsOutOfReach(db, STRANGER, [OPEN, FAN, STRANGER])).toEqual([]);
+    expect(await privateAccountsOutOfReach(db, OWNER, [OWNER])).toEqual([]);
+    expect(await privateAccountsOutOfReach(db, STRANGER, [])).toEqual([]);
+  });
+
+  it("words the message for several accounts", () => {
+    expect(privateAddMessage([{ username: "a" }, { username: "b" }, { username: "c" }])).toBe(
+      "You can't add @a, @b and @c to a group. Their accounts are private."
+    );
   });
 });

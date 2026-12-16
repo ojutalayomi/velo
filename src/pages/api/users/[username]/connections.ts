@@ -5,7 +5,9 @@ import { MAX_API_LIMIT, pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
 import { blockedEitherWay, DISCOVERABLE_USERS } from "@/lib/discoverableUsers";
+import { getRequestedIds } from "@/lib/followRequests";
 import { FollowersSchema, MongoDBClient } from "@/lib/mongodb";
+import { redactPrivateRow } from "@/lib/privateAccounts";
 import { Payload } from "@/lib/types/type";
 
 type ConnectionType = "followers" | "following";
@@ -114,10 +116,19 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         : [];
     const followedByViewerIds = new Set(followedByViewer.map((row) => row.followedId));
 
-    const data = safeUsers.map((user) => ({
-      ...user,
-      isFollowing: viewerId !== user._id.toString() && followedByViewerIds.has(user._id.toString()),
-    }));
+    const requestedIds = await getRequestedIds(db, viewerId, safeUserIds);
+    const data = safeUsers.map((user) => {
+      const follows = followedByViewerIds.has(user._id.toString());
+      return redactPrivateRow(
+        {
+          ...user,
+          isFollowing: viewerId !== user._id.toString() && follows,
+          isRequested: requestedIds.has(user._id.toString()),
+        },
+        viewerId,
+        follows
+      );
+    });
 
     return res.status(200).json({
       data,

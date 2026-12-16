@@ -25,7 +25,7 @@ import {
 import { parseSince } from "@/lib/chatSync";
 import { buildMessageFilter, loadMissingLastMessages } from "@/lib/chatSyncServer";
 import { dmKeyFor } from "@/lib/dmKey";
-import { canStartDm } from "@/lib/privateAccounts";
+import { canStartDm, privateAccountsOutOfReach, privateAddMessage } from "@/lib/privateAccounts";
 import { forViewer } from "@/lib/participantView";
 import { isAllowedProfilePicture } from "@/lib/signupRules";
 import { storedSender, withSenders } from "@/lib/messageSender";
@@ -571,6 +571,12 @@ export const chatRepository = {
         .countDocuments({ _id: { $in: memberIds.map((memberId) => new ObjectId(memberId)) } });
       if (knownUsers !== memberIds.length) {
         return res.status(400).json({ error: "One or more participants do not exist" });
+      }
+
+      // A private account is put in a group only by someone it follows or who follows it.
+      if (chatData.chatType === "Group") {
+        const outOfReach = await privateAccountsOutOfReach(db, payload._id, memberIds);
+        if (outOfReach.length > 0) return res.status(403).json({ error: privateAddMessage(outOfReach) });
       }
 
       // One DM per pair: the stored pair key is authoritative; the roster join below also finds

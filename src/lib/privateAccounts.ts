@@ -20,6 +20,25 @@ export function isHiddenByPrivacy(input: { isPrivate: boolean; authorId: string;
   return !input.follows;
 }
 
+/** Profile details a private account keeps from people it hasn't let in. */
+export const PRIVATE_HIDDEN_FIELDS = ["bio", "coverPhoto", "website", "location", "dob"] as const;
+
+/**
+ * A person as listed somewhere (suggestions, followers, search): for a private account the viewer
+ * doesn't follow, the details above are dropped and `canViewContent: false` says why. Anyone else
+ * comes back unchanged.
+ */
+export function redactPrivateRow<T extends { _id?: unknown; isPrivate?: boolean }>(
+  row: T,
+  viewerId: string | undefined,
+  follows: boolean
+): T {
+  if (!isHiddenByPrivacy({ isPrivate: !!row.isPrivate, authorId: String(row._id), viewerId, follows })) return row;
+  const copy: Record<string, unknown> = { ...row, canViewContent: false };
+  for (const field of PRIVATE_HIDDEN_FIELDS) delete copy[field];
+  return copy as T;
+}
+
 let indexReady: Promise<unknown> | null = null;
 function ensureIndex(db: MongoDBClient) {
   // Only private accounts are listed, so the index holds just those.
@@ -87,4 +106,52 @@ export async function canStartDm(db: MongoDBClient, senderId: string, otherId: s
     { projection: { _id: 1 } }
   );
   return !!link;
+}
+
+/**
+ * Of these accounts, the private ones `adderId` may not put into a group: the same people who may
+ * not start a DM with them (neither follows the other). Returns their usernames for the message.
+ */
+export async function privateAccountsOutOfReach(
+  db: MongoDBClient,
+  adderId: string,
+  candidateIds: string[]
+): Promise<{ id: string; username: string }[]> {
+  const ids = candidateIds.filter((id) => id !== adderId && ObjectId.isValid(id));
+  if (ids.length === 0) return [];
+  const privateUsers = await db
+    .users()
+    .find({ _id: { $in: ids.map((id) => new ObjectId(id)) }, isPrivate: true }, { projection: { username: 1 } })
+    .toArray();
+  if (privateUsers.length === 0) return [];
+  const privateIds = privateUsers.map((user) => user._id.toString());
+
+  const links = await db
+    .followers()
+    .find(
+      {
+        $and: [
+          {
+            $or: [
+              { followerId: adderId, followedId: { $in: privateIds } },
+              { followedId: adderId, followerId: { $in: privateIds } },
+            ],
+          },
+          ACTIVE,
+        ],
+      },
+      { projection: { followerId: 1, followedId: 1 } }
+    )
+    .toArray();
+  const reachable = new Set(links.flatMap((row) => [row.followerId, row.followedId]));
+  return privateUsers
+    .filter((user) => !reachable.has(user._id.toString()))
+    .map((user) => ({ id: user._id.toString(), username: String(user.username ?? "") }));
+}
+
+/** "You can't add @a and @b to a group: their accounts are private." */
+export function privateAddMessage(blocked: { username: string }[]): string {
+  const names = blocked.map((user) => `@${user.username}`);
+  const list = names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `You can't add ${list} to a group. Their ${names.length === 1 ? "account is" : "accounts are"} private.`;
 }

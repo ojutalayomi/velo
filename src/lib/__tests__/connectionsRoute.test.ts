@@ -12,6 +12,7 @@ jest.mock("@/lib/auth", () => ({ verifyToken: jest.fn() }));
 type Row = Record<string, unknown>;
 let users: Row[];
 let follows: Row[];
+let requests: { requesterId: string; targetId: string }[] = [];
 let blocks: Row[];
 
 const matches = (row: Row, f: Row): boolean =>
@@ -44,6 +45,11 @@ jest.mock("@/lib/mongodb", () => ({
           return chain;
         },
       }),
+      followRequests: () => ({
+        find: (f: { requesterId: string; targetId: { $in: string[] } }) => ({
+          toArray: async () => requests.filter((r) => r.requesterId === f.requesterId && f.targetId.$in.includes(r.targetId)),
+        }),
+      }),
       blockedUsers: () => ({
         find: () => ({ toArray: async () => blocks }),
       }),
@@ -57,6 +63,7 @@ beforeEach(() => {
   users = [user(ids.target, { username: "target" }), user(ids.a), user(ids.b, { suspended: true }), user(ids.c, { isEmailConfirmed: false }), user(ids.d)];
   follows = [ids.a, ids.b, ids.c, ids.d].map((f) => ({ followerId: s(f), followedId: s(ids.target), time: 1 }));
   blocks = [];
+  requests = [];
   (verifyToken as jest.Mock).mockResolvedValue({ _id: s(ids.viewer) });
 });
 
@@ -89,4 +96,12 @@ it("hides the lists of someone who blocked the viewer, or whom the viewer blocke
 it("treats a suspended account's lists as not found", async () => {
   users[0].suspended = true;
   expect((await get()).status).toHaveBeenCalledWith(404);
+});
+
+it("marks the accounts the viewer has asked to follow and is still waiting on", async () => {
+  requests = [{ requesterId: s(ids.viewer), targetId: s(ids.a) }];
+  const res = await get();
+  const rows = res.json.mock.calls[0][0].data as { _id: unknown; isRequested: boolean }[];
+  expect(rows.find((u) => String(u._id) === s(ids.a))?.isRequested).toBe(true);
+  expect(rows.find((u) => String(u._id) === s(ids.d))?.isRequested).toBe(false);
 });

@@ -44,6 +44,16 @@ export async function createRequest(db: MongoDBClient, requesterId: string, targ
   return !!result.upsertedCount;
 }
 
+/** Which of these accounts has the viewer asked to follow and not yet been answered by? One query. */
+export async function getRequestedIds(db: MongoDBClient, requesterId: string | undefined, targetIds: string[]): Promise<Set<string>> {
+  if (!requesterId || targetIds.length === 0) return new Set();
+  const rows = await db
+    .followRequests()
+    .find({ requesterId, targetId: { $in: targetIds } }, { projection: { targetId: 1 } })
+    .toArray();
+  return new Set(rows.map((row) => row.targetId));
+}
+
 export async function hasRequest(db: MongoDBClient, requesterId: string, targetId: string): Promise<boolean> {
   return !!(await db.followRequests().findOne({ requesterId, targetId }, { projection: { _id: 1 } }));
 }

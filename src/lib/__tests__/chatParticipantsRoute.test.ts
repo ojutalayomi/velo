@@ -5,6 +5,7 @@ import { MongoBulkWriteError, ObjectId } from "mongodb";
 
 import { verifyToken } from "@/lib/auth";
 import { CHAT_PARTICIPANT_INDEX_NAME } from "@/lib/chatMembership";
+import { privateAccountsOutOfReach } from "@/lib/privateAccounts";
 import { emitViaSocketServer } from "@/lib/socket";
 import handler from "@/pages/api/chats/[id]/participants";
 
@@ -32,6 +33,13 @@ jest.mock("@/lib/auth", () => ({
 
 jest.mock("@/lib/chatDeletion", () => ({ deleteChatCompletely: jest.fn().mockResolvedValue({}) }));
 jest.mock("@/lib/chatFiles", () => ({ deleteChatObjects: jest.fn() }));
+
+// Which private accounts are out of reach is covered in privateAccounts.test.ts; here it is a given.
+jest.mock("@/lib/privateAccounts", () => ({
+  ...jest.requireActual("@/lib/privateAccounts"),
+  privateAccountsOutOfReach: jest.fn(),
+}));
+const outOfReachMock = privateAccountsOutOfReach as jest.Mock;
 
 jest.mock("@/lib/socket", () => ({
   emitViaSocketServer: jest.fn(),
@@ -136,6 +144,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   verifyTokenMock.mockResolvedValue({ _id: adminId });
   emitMock.mockResolvedValue(undefined);
+  outOfReachMock.mockResolvedValue([]);
   mockDb.chats.mockReturnValue(chatsCollection);
   mockDb.chatParticipants.mockReturnValue(participantsCollection);
   mockDb.chatMessages.mockReturnValue(messagesCollection);
@@ -285,6 +294,18 @@ describe("POST /api/chats/[id]/participants", () => {
     const body = res.json.mock.calls[0][0];
     expect(body.added).toHaveLength(2);
     expect(body.participants).toHaveLength(4);
+  });
+
+  it("refuses to add a private account the admin has no follow link with, and adds nobody", async () => {
+    outOfReachMock.mockResolvedValue([{ id: newUserB, username: "quiet" }]);
+    const res = makeRes();
+    await handler(makeReq({ userIds: [newUserA, newUserB] }), res as never);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({ error: "You can't add @quiet to a group. Their account is private." });
+    expect(participantsCollection.insertMany).not.toHaveBeenCalled();
+    expect(emitMock).not.toHaveBeenCalled();
+    expect(outOfReachMock).toHaveBeenCalledWith(expect.anything(), adminId, [newUserA, newUserB]);
   });
 
   it("ensures the unique membership index before inserting", async () => {

@@ -1,3 +1,4 @@
+/** @jest-environment node */
 import type { MongoDBClient } from "@/lib/mongodb";
 import { canViewerReadPost, canViewerReadPostId, canViewerReadThread, getMutualIds } from "@/lib/postAudience";
 import {

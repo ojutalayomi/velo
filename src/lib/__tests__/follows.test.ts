@@ -21,6 +21,7 @@ const db = {
     },
   }),
   users: () => users.collection,
+  followRequests: () => ({ deleteMany: async () => ({ deletedCount: 0 }) }),
   blockedUsers: () => ({
     createIndex: async () => "ok",
     updateOne: async (f: { blockerId: string; blockedId: string }) => {

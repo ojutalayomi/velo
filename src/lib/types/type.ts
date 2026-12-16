@@ -700,7 +700,13 @@ export interface HiddenTrendSchema {
   hiddenAt: string;
 }
 
-export type NotificationType = "like" | "comment" | "follow" | "mention";
+export type NotificationType =
+  | "like"
+  | "comment"
+  | "follow"
+  | "follow_request"
+  | "follow_accepted"
+  | "mention";
 
 export type NotificationTarget = "post" | "comment" | "chat_message" | "user" | "status";
 

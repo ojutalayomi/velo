@@ -1,5 +1,5 @@
 import { addInteractionFlags } from "@/lib/apiUtils";
-import { excludeAuthors, getHiddenAuthorIds } from "@/lib/hiddenAuthors";
+import { excludeAuthors, getUnseeableAuthorIds } from "@/lib/hiddenAuthors";
 import { loadPostForViewer } from "@/lib/postAudience";
 import { withAuthors } from "@/lib/postAuthors";
 import { pagingMeta, DEFAULT_COMMENT_LIMIT, MAX_API_LIMIT, parsePaging } from "@/lib/apiPagination";
@@ -42,7 +42,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const [post, hiddenIds] = await Promise.all([
       loadPostForViewer(db, postId, payload?._id),
       // Replies an admin hid stay hidden, and so do replies by anyone this viewer blocked or muted.
-      payload?._id ? getHiddenAuthorIds(db, payload._id) : Promise.resolve([] as string[]),
+      getUnseeableAuthorIds(db, payload?._id),
     ]);
     if (!post) {
       return res.status(404).json({ error: "Post not found" });

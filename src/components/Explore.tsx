@@ -13,6 +13,7 @@ import {
   setExplorePostsCache,
 } from "@/lib/explorePostsCache";
 import { submitFollowUpdate } from "@/lib/followApi";
+import { toast } from "@/lib/toast";
 import { fetchExplorePeople, fetchExplorePosts, type ExplorePerson } from "@/lib/getStatus";
 import { isImageUrl } from "@/lib/mediaType";
 import type { ClientPostSchema } from "@/lib/types/type";
@@ -331,6 +332,14 @@ const Explore = () => {
           follow,
         });
         if (!res.ok) patch(!follow);
+        else {
+          // A private account got a request, not a follow.
+          const outcome = (await res.json().catch(() => ({}))) as { requested?: boolean };
+          if (outcome.requested) {
+            patch(false);
+            toast.success("Follow request sent");
+          }
+        }
       } catch {
         patch(!follow);
       } finally {

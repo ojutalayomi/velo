@@ -10,6 +10,8 @@ let followRows: Set<string>;
 let userUpdates: Call[];
 let blocks: { blockerId: string; blockedId: string }[];
 let userIds: Set<string>;
+let privateIds: Set<string>;
+let requestRows: Set<string>;
 const userReads = { count: 0 };
 const emit = jest.fn();
 const verifyToken = jest.fn();
@@ -23,7 +25,9 @@ jest.mock("@/lib/mongodb", () => ({
         users: () => ({
           findOne: async (f: { _id: { toString(): string } }) => {
             userReads.count++;
-            return userIds.has(f._id.toString()) ? { _id: f._id, username: "u", followers: 1, following: 1 } : null;
+            return userIds.has(f._id.toString())
+              ? { _id: f._id, username: "u", followers: 1, following: 1, isPrivate: privateIds.has(f._id.toString()) }
+              : null;
           },
           updateOne: async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
             userUpdates.push({ filter, update });
@@ -34,7 +38,21 @@ jest.mock("@/lib/mongodb", () => ({
             return userIds.has(filter._id.toString()) ? { _id: filter._id, username: "u", followers: 2, following: 2 } : null;
           },
         }),
+        followRequests: () => ({
+          createIndex: async () => "ok",
+          updateOne: async (f: { requesterId: string; targetId: string }) => {
+            const key = `${f.requesterId}>${f.targetId}`;
+            const had = requestRows.has(key);
+            requestRows.add(key);
+            return { upsertedCount: had ? 0 : 1 };
+          },
+          deleteOne: async (f: { requesterId: string; targetId: string }) => ({
+            deletedCount: requestRows.delete(`${f.requesterId}>${f.targetId}`) ? 1 : 0,
+          }),
+        }),
         followers: () => ({
+          findOne: async (f: { followerId: string; followedId: string }) =>
+            followRows.has(`${f.followerId}>${f.followedId}`) ? { _id: "row" } : null,
           updateOne: async (f: { followerId: string; followedId: string }) => {
             const key = `${f.followerId}>${f.followedId}`;
             const had = followRows.has(key);
@@ -70,6 +88,8 @@ beforeEach(() => {
   userReads.count = 0;
   blocks = [];
   userIds = new Set([A, B]);
+  privateIds = new Set();
+  requestRows = new Set();
   emit.mockReset();
   emit.mockResolvedValue(undefined);
   verifyToken.mockReset();
@@ -221,5 +241,40 @@ describe("how many reads a follow costs", () => {
     await call({ followerId: A, followedId: B, follow: false });
     expect(userReads.count).toBe(2);
     expect(emit).toHaveBeenCalledWith(A, "unfollow", expect.objectContaining({ following: false }));
+  });
+});
+
+describe("private accounts", () => {
+  beforeEach(() => privateIds.add(B));
+
+  it("turns a follow of a private account into a request: no follow, no counters", async () => {
+    expect(await follow()).toMatchObject({ status: 200, body: { requested: true } });
+    expect(followRows.has(`${A}>${B}`)).toBe(false);
+    expect(requestRows.has(`${A}>${B}`)).toBe(true);
+    expect(userUpdates).toHaveLength(0);
+    expect(emit).toHaveBeenCalledWith(A, "followRequest", expect.objectContaining({ targetId: B }));
+  });
+
+  it("asking twice is still one request and tells the owner once", async () => {
+    await follow();
+    emit.mockClear();
+    expect(await follow()).toMatchObject({ status: 200, body: { requested: true } });
+    expect(requestRows.size).toBe(1);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("taking the request back is not an unfollow", async () => {
+    await follow();
+    emit.mockClear();
+    expect(await follow({ follow: false })).toMatchObject({ status: 200, body: { cancelled: true } });
+    expect(requestRows.size).toBe(0);
+    expect(userUpdates).toHaveLength(0);
+    expect(emit).toHaveBeenCalledWith(A, "followRequestCancelled", { targetId: B });
+  });
+
+  it("someone who already follows before the account went private stays a follower", async () => {
+    followRows.add(`${A}>${B}`);
+    expect(await follow()).toMatchObject({ status: 200, body: { alreadyFollowing: true } });
+    expect(requestRows.size).toBe(0);
   });
 });

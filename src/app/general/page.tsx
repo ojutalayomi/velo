@@ -1,5 +1,5 @@
 "use client";
-import { Bell, Clapperboard, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserRound } from "lucide-react";
+import { Bell, Clapperboard, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
@@ -92,6 +92,14 @@ const SettingsPage = () => {
             description="Visibility, passkeys and signed-in devices"
             href="/account/privacy-security"
           />
+          {userdata.isPrivate && (
+            <SettingsRow
+              icon={<UserCheck size={20} />}
+              label="Follow requests"
+              description="Approve the people who asked to follow you"
+              href="/account/follow-requests"
+            />
+          )}
           <SettingsRow
             icon={<ShieldBan size={20} />}
             label="Muted and blocked"

@@ -3,12 +3,13 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { validateFollowRequest } from "@/lib/followRules";
+import { createRequest, deleteRequest } from "@/lib/followRequests";
 import { removeFollow } from "@/lib/follows";
 import { MongoDBClient } from "@/lib/mongodb";
 import { emitViaSocketServer } from "@/lib/socket";
 import { Payload } from "@/lib/types/type";
 
-const projection = { _id: 1, username: 1, profilePicture: 1, followers: 1, following: 1 };
+const projection = { _id: 1, username: 1, profilePicture: 1, followers: 1, following: 1, isPrivate: 1 };
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
@@ -62,6 +63,23 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         return res.status(403).json({ message: "You can't follow this account" });
       }
 
+      // A private account decides who follows it: this becomes a request, not a follow. Someone who
+      // already follows (before the account went private) stays a follower.
+      if (target.isPrivate) {
+        const alreadyFollowing = await followers.findOne({ followerId, followedId }, { projection: { _id: 1 } });
+        if (!alreadyFollowing) {
+          const created = await createRequest(db, followerId, followedId, time);
+          if (created) {
+            try {
+              await emitViaSocketServer(followerId, "followRequest", { targetId: followedId, time });
+            } catch (e) {
+              console.error("[api/follow] socket follow request notify failed:", e);
+            }
+          }
+          return res.status(200).json({ message: "Follow request sent", requested: true });
+        }
+      }
+
       // One atomic upsert decides whether this request created the follow, so two simultaneous
       // taps cannot both bump the counters.
       const result = await followers.updateOne(
@@ -108,6 +126,16 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return res.status(200).json({
         message: "User is now following the target user",
       });
+    }
+
+    // Taking back a request that is still waiting is not an unfollow.
+    if (await deleteRequest(db, followerId, followedId)) {
+      try {
+        await emitViaSocketServer(followerId, "followRequestCancelled", { targetId: followedId });
+      } catch (e) {
+        console.error("[api/follow] socket follow request cancel notify failed:", e);
+      }
+      return res.status(200).json({ message: "Follow request cancelled", cancelled: true });
     }
 
     // Unfollowing is always allowed, even across a block or for an account that is gone.

@@ -66,6 +66,43 @@ export default function Profile({
 
   const viewedProfileKey = `${pd._id}:${pd.username ?? ""}`;
 
+  // A private account's profile and posts depend on whether I follow it. When that changes (a
+  // request was approved, or I stopped following) read both again instead of guessing.
+  const refreshAccess = useCallback(async () => {
+    const uname = pd.username;
+    if (!uname) return;
+    const name = encodeURIComponent(uname);
+    try {
+      const [profileRes, postsRes] = await Promise.all([
+        fetch(`/api/users/${name}`, { credentials: "include" }),
+        fetch(`/api/posts/${name}?skip=0&limit=${initialPagination.limit}`, { credentials: "include" }),
+      ]);
+      if (profileRes.ok) {
+        const fresh = (await profileRes.json()) as UserData;
+        setProfileData((prev) => ({
+          ...prev,
+          bio: fresh.bio,
+          coverPhoto: fresh.coverPhoto,
+          website: fresh.website,
+          location: fresh.location,
+          dob: fresh.dob,
+          followers: fresh.followers ?? prev.followers,
+          isFollowing: fresh.isFollowing === true,
+          isRequested: fresh.isRequested === true,
+          canViewContent: fresh.canViewContent,
+        }));
+        setPostTotal((fresh as { postCount?: number }).postCount);
+      }
+      if (postsRes.ok) {
+        const body = (await postsRes.json()) as { data?: ClientPostSchema[]; pagination?: PaginationMeta };
+        setPostCards(body.data ?? []);
+        if (body.pagination) setPostsPagination(body.pagination);
+      }
+    } catch (error) {
+      console.error("Could not refresh the profile", error);
+    }
+  }, [pd.username, initialPagination.limit]);
+
   // Take a post off this profile and lower the total if it was one the total counts. `type` is
   // used when the post isn't in the loaded list, which is the only way to know what it was.
   const removeCard = useCallback((postId: string, type?: string) => {
@@ -128,6 +165,10 @@ export default function Profile({
         };
       });
 
+      if (followerId === me && followedId === pd._id && pd.isPrivate) {
+        void refreshAccess();
+      }
+
       if (followerId === me) {
         setPostCards((prev) =>
           prev.map((post) =>
@@ -175,7 +216,7 @@ export default function Profile({
       socket.off("deletePost", onDeleted);
       socket.off("newPost", onNew);
     };
-  }, [socket, userdata._id, viewedProfileKey, pd._id, onDeleted]);
+  }, [socket, userdata._id, viewedProfileKey, pd._id, pd.isPrivate, onDeleted, refreshAccess]);
 
   if (!profileData || !profileData._id) {
     notFound();
@@ -188,13 +229,30 @@ export default function Profile({
     // Save state before optimistic update for potential revert
     const profileId = profileData._id;
     const previousState = profileData.isFollowing ?? false;
+    const previousRequested = profileData.isRequested ?? false;
     const previousFollowers = profileData.followers;
+    // Following a private account is a request, so the page can't claim "Following" before the answer.
+    const needsApproval = follow && !!profileData.isPrivate && !previousState;
+
+    const revert = () => {
+      setProfileData((prev) => ({
+        ...prev,
+        isFollowing: previousState,
+        isRequested: previousRequested,
+        followers: previousFollowers,
+      }));
+      setPostCards((prev) =>
+        prev.map((post) => (post.UserId === profileId ? { ...post, IsFollowing: previousState } : post))
+      );
+    };
 
     try {
       setIsLoading(true);
-      
+
       // Optimistic update
-      if (follow) {
+      if (needsApproval) {
+        // Wait for the server: it decides whether this was a follow or a request.
+      } else if (follow) {
         setProfileData((prev) => ({
           ...prev,
           isFollowing: true,
@@ -203,6 +261,8 @@ export default function Profile({
         setPostCards((prev) =>
           prev.map((post) => (post.UserId === profileId ? { ...post, IsFollowing: true } : post))
         );
+      } else if (previousRequested) {
+        setProfileData((prev) => ({ ...prev, isRequested: false }));
       } else {
         setProfileData((prev) => ({
           ...prev,
@@ -222,32 +282,38 @@ export default function Profile({
         followedId: String(profileData._id),
         follow,
       });
-      
+
       if (!res.ok) {
         // Revert optimistic update on error
-        setProfileData((prev) => ({
-          ...prev,
-          isFollowing: previousState,
-          followers: previousFollowers,
-        }));
-        setPostCards((prev) =>
-          prev.map((post) => (post.UserId === profileId ? { ...post, IsFollowing: previousState } : post))
-        );
-        
+        revert();
         const data = await res.json().catch(() => ({ message: "Failed to update follow status" }));
         toast.error(data.message || "Something went wrong");
+        return;
+      }
+
+      const body = await res.json().catch(() => ({}));
+      if (body?.requested) {
+        setProfileData((prev) => ({ ...prev, isFollowing: false, isRequested: true }));
+        toast.success("Follow request sent", {
+          description: `${profileData.username} will need to approve it.`,
+        });
+      } else if (body?.cancelled) {
+        setProfileData((prev) => ({ ...prev, isRequested: false }));
+      } else if (!follow && profileData.isPrivate) {
+        // No longer following a private account: its posts are no longer mine to see.
+        void refreshAccess();
+      } else if (needsApproval) {
+        // Followed after all (the account went public meanwhile).
+        setProfileData((prev) => ({
+          ...prev,
+          isFollowing: true,
+          isRequested: false,
+          followers: typeof prev.followers === "number" ? prev.followers + 1 : prev.followers,
+        }));
       }
     } catch (error) {
       // Revert on network error
-      setProfileData((prev) => ({
-        ...prev,
-        isFollowing: previousState,
-        followers: previousFollowers,
-      }));
-      setPostCards((prev) =>
-        prev.map((post) => (post.UserId === profileId ? { ...post, IsFollowing: previousState } : post))
-      );
-      
+      revert();
       console.error(error);
       toast.error("Error", {
         description: "Failed to follow user",
@@ -308,7 +374,7 @@ export default function Profile({
       <ProfileHeader
         profileData={profileData}
         isOwnProfile={isOwnProfile}
-        canMessage={!isOwnProfile && !profileData.isPrivate}
+        canMessage={!isOwnProfile && (!profileData.isPrivate || profileData.isFollowing === true)}
         postCount={postCount}
         followBusy={isLoading}
         onBack={() => navigate()}

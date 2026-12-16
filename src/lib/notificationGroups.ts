@@ -43,6 +43,10 @@ export function notificationAction(
         : "commented on your post";
     case "follow":
       return "started following you";
+    case "follow_request":
+      return "asked to follow you";
+    case "follow_accepted":
+      return "accepted your follow request";
     case "mention":
       if (group.targetType === "chat_message") return "mentioned you in a chat";
       if (group.targetType === "comment") return "mentioned you in a comment";

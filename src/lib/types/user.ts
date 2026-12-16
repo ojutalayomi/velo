@@ -40,6 +40,10 @@ export interface User {
   isEmailConfirmed?: boolean;
   isFollowing?: boolean;
   isPrivate?: boolean;
+  /** Profile of a private account: the viewer follows it (or owns it), so its posts are visible. */
+  canViewContent?: boolean;
+  /** The viewer asked to follow this private account and is waiting for approval. */
+  isRequested?: boolean;
   lastLogin?: string;
   lastname: string;
   lastResetAttempt?: {

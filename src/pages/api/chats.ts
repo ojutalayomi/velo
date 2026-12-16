@@ -25,6 +25,7 @@ import {
 import { parseSince } from "@/lib/chatSync";
 import { buildMessageFilter, loadMissingLastMessages } from "@/lib/chatSyncServer";
 import { dmKeyFor } from "@/lib/dmKey";
+import { canStartDm } from "@/lib/privateAccounts";
 import { forViewer } from "@/lib/participantView";
 import { isAllowedProfilePicture } from "@/lib/signupRules";
 import { storedSender, withSenders } from "@/lib/messageSender";
@@ -603,6 +604,11 @@ export const chatRepository = {
             })
           : null;
         if (existingDm) return respondWithExisting(existingDm);
+
+        // A private account is not messaged by strangers (UI hides the button; this is the rule).
+        if (otherId && !(await canStartDm(db, payload._id, otherId))) {
+          return res.status(403).json({ error: "This account is private. Follow it to send a message." });
+        }
       }
 
       // ChatSettings Collection

@@ -2,7 +2,9 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { hasRequest } from "@/lib/followRequests";
 import { readablePostsFilter } from "@/lib/postAudience";
+import { isHiddenByPrivacy } from "@/lib/privateAccounts";
 import { PUBLIC_PROFILE_PROJECTION, toPublicProfile } from "@/lib/publicProfile";
 import { Payload } from "@/lib/types/type";
 
@@ -44,6 +46,21 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
             profile.isFollowing = true;
           }
         }
+      }
+
+      // A private account shows strangers only who it is: no bio, photos, links or birthday, and no
+      // posts (the post lists apply the same rule). `isRequested` lets the button say "Requested".
+      const viewerId = payload?._id;
+      const hidden = isHiddenByPrivacy({
+        isPrivate: !!user.isPrivate,
+        authorId: user._id.toString(),
+        viewerId,
+        follows: profile.isFollowing === true,
+      });
+      profile.canViewContent = !hidden;
+      if (hidden) {
+        for (const field of ["bio", "coverPhoto", "website", "location", "dob"]) delete profile[field];
+        profile.isRequested = viewerId ? await hasRequest(db, viewerId, user._id.toString()) : false;
       }
 
       // The number of posts the user has made: their own posts and quote posts, but not

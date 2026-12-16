@@ -390,7 +390,7 @@ export default function EditProfile() {
                     Private account
                   </Label>
                   <p id="private-hint" className="mt-0.5 text-xs text-gray-500">
-                    Only you can see your followers and following lists.
+                    Only people you approve can follow you and see your posts, followers and following lists. People who already follow you stay.
                   </p>
                 </div>
                 <button

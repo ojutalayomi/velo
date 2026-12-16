@@ -138,6 +138,16 @@ export default function ConnectionsClient({
         toast.error(body.message || "Could not update follow status");
         return;
       }
+      // A private account got a request, not a follow: the row stays "Follow" until it is approved.
+      const outcome = (await res.json().catch(() => ({}))) as { requested?: boolean };
+      if (outcome.requested) {
+        setRows((prev) =>
+          prev.map((row) =>
+            String(row._id) === String(target._id) ? { ...row, isFollowing: previousState } : row
+          )
+        );
+        toast.success("Follow request sent");
+      }
     } catch {
       // Revert optimistic update on error
       setRows((prev) =>

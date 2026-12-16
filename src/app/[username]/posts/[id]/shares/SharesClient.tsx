@@ -149,6 +149,18 @@ export default function SharesClient({
         toast.error(body.message || "Could not update follow status");
         return;
       }
+      // A private account got a request, not a follow: the row stays "Follow" until it is approved.
+      const outcome = (await res.json().catch(() => ({}))) as { requested?: boolean };
+      if (outcome.requested) {
+        setItems((prev) =>
+          prev.map((item) =>
+            !isPost(item) && String(item._id) === String(target._id)
+              ? { ...item, isFollowing: previousState }
+              : item
+          )
+        );
+        toast.success("Follow request sent");
+      }
     } catch {
       // Revert optimistic update on error
       setItems((prev) =>

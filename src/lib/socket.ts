@@ -36,6 +36,10 @@ export function getSocketInstance(userId: string) {
 export type ServerEvent =
   | "follow"
   | "unfollow"
+  | "followRequest"
+  | "followRequestCancelled"
+  | "followRequestAccepted"
+  | "followRequestRejected"
   | "status:create"
   | "status:delete"
   | "status:view"

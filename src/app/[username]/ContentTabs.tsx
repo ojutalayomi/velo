@@ -4,6 +4,7 @@ import {
   BookmarkPlus,
   Image,
   FileText,
+  LockKeyhole,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -70,6 +71,19 @@ export default function ContentSection({
         return posts.filter((post) => post.Type === type);
     }
   };
+
+  // A private account shows its posts only to the people it approved.
+  if (profileData.canViewContent === false) {
+    return (
+      <div className="mt-3 flex w-full flex-col items-center gap-2 border-t px-6 py-14 text-center dark:text-slate-200">
+        <LockKeyhole className="size-8 text-gray-500" aria-hidden />
+        <p className="text-base font-semibold">This account is private</p>
+        <p className="max-w-xs text-sm text-gray-600 dark:text-gray-400">
+          Follow this account to see their posts. They will need to approve your request.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-3 w-full">

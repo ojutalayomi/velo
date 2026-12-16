@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Cake,
   Check,
+  Clock,
   Link as LinkIcon,
   Loader2,
   MapPin,
@@ -69,17 +70,17 @@ function ProfileActions({
         </Button>
       ) : (
         <Button
-          onClick={() => onFollow(!profileData.isFollowing)}
+          onClick={() => onFollow(!(profileData.isFollowing || profileData.isRequested))}
           disabled={followBusy}
-          variant={profileData.isFollowing ? "outline" : "default"}
+          variant={profileData.isFollowing || profileData.isRequested ? "outline" : "default"}
           className={cn(
             height,
             "rounded-full px-4",
-            !profileData.isFollowing && "bg-brand text-white hover:bg-brand/90"
+            !(profileData.isFollowing || profileData.isRequested) && "bg-brand text-white hover:bg-brand/90"
           )}
         >
-          {followBusy ? <Loader2 className="animate-spin" /> : profileData.isFollowing ? <Check /> : <Plus />}
-          {followBusy ? "Loading..." : profileData.isFollowing ? "Following" : "Follow"}
+          {followBusy ? <Loader2 className="animate-spin" /> : profileData.isFollowing ? <Check /> : profileData.isRequested ? <Clock /> : <Plus />}
+          {followBusy ? "Loading..." : profileData.isFollowing ? "Following" : profileData.isRequested ? "Requested" : "Follow"}
         </Button>
       )}
     </div>

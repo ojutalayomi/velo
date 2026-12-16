@@ -9,6 +9,7 @@ import {
   type LucideIcon,
   MessageCircle,
   Settings,
+  UserCheck,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -72,6 +73,8 @@ const BADGES: Record<NotificationGroup["type"], { Icon: LucideIcon; className: s
   like: { Icon: Heart, className: "bg-red-500" },
   comment: { Icon: MessageCircle, className: "bg-sky-500" },
   follow: { Icon: UserPlus, className: "bg-emerald-500" },
+  follow_request: { Icon: UserPlus, className: "bg-amber-500" },
+  follow_accepted: { Icon: UserCheck, className: "bg-emerald-500" },
   mention: { Icon: AtSign, className: "bg-amber-500" },
 };
 const FALLBACK_BADGE = { Icon: Bell, className: "bg-zinc-500" };

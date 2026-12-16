@@ -24,5 +24,10 @@ export async function removeFollow(db: MongoDBClient, followerId: string, follow
 
 /** Ends the follow in both directions (used when one of them blocks the other). */
 export async function removeFollowsBetween(db: MongoDBClient, a: string, b: string): Promise<void> {
-  await Promise.all([removeFollow(db, a, b), removeFollow(db, b, a)]);
+  await Promise.all([
+    removeFollow(db, a, b),
+    removeFollow(db, b, a),
+    // A request across a block has nothing to ask for any more.
+    db.followRequests().deleteMany({ $or: [{ requesterId: a, targetId: b }, { requesterId: b, targetId: a }] }),
+  ]);
 }

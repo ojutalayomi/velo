@@ -18,7 +18,8 @@ jest.mock("@/lib/postAudience", () => ({
   },
 }));
 jest.mock("@/lib/hiddenAuthors", () => ({
-  getHiddenAuthorIds: async () => ["blocked1", "muted1"],
+  // Signed in: blocked and muted authors (and private accounts not followed). Signed out: private accounts.
+  getUnseeableAuthorIds: async (_db: unknown, viewerId?: string) => (viewerId ? ["blocked1", "muted1"] : ["private1"]),
   excludeAuthors: (ids: string[]) => (ids.length ? { UserId: { $nin: ids } } : {}),
 }));
 jest.mock("@/lib/postAuthors", () => ({ withAuthors: async (_db: unknown, rows: unknown[]) => rows }));
@@ -78,9 +79,9 @@ it("leaves out replies by people the signed-in viewer blocked or muted", async (
   expect(findFilter).toMatchObject({ hidden: { $ne: true }, UserId: { $nin: ["blocked1", "muted1"] } });
 });
 
-it("adds no author filter for an anonymous viewer", async () => {
+it("keeps private accounts' replies from an anonymous viewer, and nothing else", async () => {
   await call();
-  expect(findFilter).not.toHaveProperty("UserId");
+  expect(findFilter).toMatchObject({ UserId: { $nin: ["private1"] } });
 });
 
 it("answers 404 when the post itself was hidden, or cannot be read", async () => {

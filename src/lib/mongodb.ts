@@ -32,6 +32,13 @@ export interface FollowersSchema {
   follow?: true;
 }
 
+/** A follow waiting for the approval of a private account. Becomes a `Followers` row when accepted. */
+export interface FollowRequestSchema {
+  requesterId: string;
+  targetId: string;
+  time: string;
+}
+
 export interface TokensSchema {
   _id: ObjectId;
   userId: string;
@@ -136,6 +143,11 @@ export class MongoDBClient {
    */
   followers() {
     return this.db.collection<FollowersSchema>("Followers");
+  }
+
+  /** Follows waiting for a private account's approval. */
+  followRequests() {
+    return this.db.collection<FollowRequestSchema>("Follow_Requests");
   }
 
   /**

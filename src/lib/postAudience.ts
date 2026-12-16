@@ -1,4 +1,5 @@
 import type { MongoDBClient } from "@/lib/mongodb";
+import { canViewerSeeAuthor, getPrivateStrangerIds } from "@/lib/privateAccounts";
 import { canViewPost, readableFilter } from "@/lib/postVisibility";
 
 const ACTIVE = { $or: [{ follow: { $exists: false } }, { follow: true as const }] };
@@ -20,8 +21,11 @@ export async function getMutualIds(db: MongoDBClient, userId: string): Promise<s
 
 /** The clause that keeps a list of posts to those the viewer may read (published, and visible to them). */
 export async function readablePostsFilter(db: MongoDBClient, viewerId?: string, prefix = "") {
-  const mutualIds = viewerId ? await getMutualIds(db, viewerId) : [];
-  return readableFilter(viewerId, mutualIds, prefix);
+  const [mutualIds, privateStrangers] = await Promise.all([
+    viewerId ? getMutualIds(db, viewerId) : Promise.resolve([] as string[]),
+    getPrivateStrangerIds(db, viewerId),
+  ]);
+  return readableFilter(viewerId, mutualIds, prefix, privateStrangers);
 }
 
 /** Whether one post can be read by the viewer. Unpublished posts are only the author's. */
@@ -33,6 +37,8 @@ export async function canViewerReadPost(
   const own = !!viewerId && post.UserId === viewerId;
   if (post.scheduledFor && !own) return false;
   if (own) return true;
+  // A private account's posts (and replies) are for the people who follow it.
+  if (typeof post.UserId === "string" && !(await canViewerSeeAuthor(db, post.UserId, viewerId))) return false;
   const restricted = post.Visibility === "friends" || post.Visibility === "me";
   if (!restricted) return true;
   if (!viewerId || typeof post.UserId !== "string") return false;

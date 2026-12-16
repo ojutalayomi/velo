@@ -2,10 +2,12 @@ import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
+import { acceptAllRequests } from "@/lib/followRequests";
 import { MongoDBClient } from "@/lib/mongodb";
 import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
 import { isReservedUsername, USERNAME_REGEX, USERNAME_RULE_MESSAGE } from "@/lib/usernameRules";
 import { isAllowedCoverPhoto, isAllowedProfilePicture } from "@/lib/signupRules";
+import { emitViaSocketServer } from "@/lib/socket";
 import { Payload } from "@/lib/types/type";
 
 const USERNAME_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
@@ -145,6 +147,18 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         $set: { ...set, lastUpdate, noOfUpdates: (currentUser.noOfUpdates || 0) + 1 },
       }
     );
+
+    // Going public leaves nothing to approve: whoever was waiting now follows.
+    if (set.isPrivate === false && currentUser.isPrivate) {
+      const accepted = await acceptAllRequests(db, payload._id, new Date().toISOString());
+      for (const requesterId of accepted.slice(0, 100)) {
+        try {
+          await emitViaSocketServer(payload._id, "followRequestAccepted", { requesterId });
+        } catch (error) {
+          console.error("Could not tell a requester they were accepted:", error);
+        }
+      }
+    }
 
     const updatedUser = await users.findOne(
       { _id },

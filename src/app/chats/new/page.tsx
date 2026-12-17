@@ -22,6 +22,7 @@ import ChatRepository from "@/lib/class/ChatRepository";
 import ChatSystem from "@/lib/class/chatSystem";
 import { BUCKETNAME, S3UploadBody, s3ObjectUrl } from "@/lib/types/s3";
 import { Attachment, ChatType, MessageType, msgStatus } from "@/lib/types/type";
+import type { NewChatSettings } from "@/lib/types/type";
 import { UserData } from "@/lib/types/user";
 import { timeFormatter as timeFormatterUtils } from "@/lib/utils";
 import {
@@ -29,6 +30,7 @@ import {
   addMessage,
   setNewGroupMembers,
   addConversation,
+  addSetting,
 } from "@/redux/chatSlice";
 import { useAppDispatch } from "@/redux/hooks";
 import { showChat } from "@/redux/navigationSlice";
@@ -473,6 +475,12 @@ const ChatPage = () => {
 
       const chat = new Chat(result.chat, []);
       dispatch(addConversation(chat.getConvo(userdata._id)));
+      // The chat's settings page reads them from here; the other person gets theirs from the
+      // announcement, so without this the creator's settings page never finished loading.
+      const mine =
+        result.chat.participants?.find((p) => p.userId === userdata._id)?.chatSettings ??
+        (result.chatSettings as unknown as NewChatSettings | undefined);
+      if (mine) dispatch(addSetting({ [result.chat._id.toString()]: mine }));
       dispatch(addMessage(msgCopy));
       dispatch(
         updateConversation({

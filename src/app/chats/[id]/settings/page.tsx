@@ -9,7 +9,7 @@ import WallpaperPicker from "@/components/chat/WallpaperPicker";
 import { saveChatSettings } from "@/lib/chatSettingsApi";
 import { parseWallpaper, wallpaperStyle } from "@/lib/chatWallpaper";
 import { toast } from "@/lib/toast";
-import { patchChatSettings } from "@/redux/chatSlice";
+import { addSetting, patchChatSettings } from "@/redux/chatSlice";
 
 import {
   RowButton,
@@ -55,7 +55,9 @@ const ChatSettingsPage: React.FC = () => {
   const { settings, conversations, messages, loading: convoLoading } = useSelector<RootState, CHT>(
     (state) => state.chat
   );
+  const { userdata } = useSelector((state: RootState) => state.user);
   const [chat, setChat] = useState<ChatDataClient | "i">("i");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [chatSettings, setChatSettings] = useState<NewChatSettings | undefined>(undefined);
   const [wallpaperOpen, setWallpaperOpen] = useState(false);
   const dispatch = useDispatch();
@@ -69,14 +71,20 @@ const ChatSettingsPage: React.FC = () => {
 
   useEffect(() => {
     const fetchChat = async () => {
-      if (id) {
-        const fetchedChat = await chatSystem.getChatById(id);
-        setChat(fetchedChat as ChatDataClient);
-        const chatSettings = fetchedChat?.participants
-          ?.find((participant) => participant._id.toString() === id)
-          ?.chatSettings;
-        setChatSettings(chatSettings);
+      if (!id) return;
+      const fetchedChat = await chatSystem.getChatById(id).catch(() => undefined);
+      // Settings are per person: the row that is mine (a participant's own _id is not the chat's).
+      const mine = fetchedChat?.participants?.find(
+        (participant) => participant.userId === userdata._id
+      )?.chatSettings;
+      if (!fetchedChat || !mine) {
+        setLoadFailed(true);
+        return;
       }
+      setLoadFailed(false);
+      setChat(fetchedChat as ChatDataClient);
+      setChatSettings(mine);
+      dispatch(addSetting({ [id]: mine }));
     };
 
     if (!convoLoading) {
@@ -84,11 +92,11 @@ const ChatSettingsPage: React.FC = () => {
       if (chatSettings) {
         setChatSettings(chatSettings);
         setChat("i");
-      } else {
+      } else if (userdata._id) {
         fetchChat();
       }
     }
-  }, [id, convoLoading, settings]);
+  }, [id, convoLoading, settings, userdata._id, dispatch]);
 
   const handleSettingsChange = async (field: keyof ChatSettings, value: any) => {
     if (chatSettings && field === "isMuted") {
@@ -120,9 +128,15 @@ const ChatSettingsPage: React.FC = () => {
   if (!chat || !chatSettings) {
     return (
       <SettingsShell title="Chat settings" onBack={() => navigate()}>
-        <div className="flex justify-center py-20">
-          <Loader2 className="size-6 animate-spin text-gray-400" />
-        </div>
+        {loadFailed ? (
+          <p className="px-4 py-20 text-center text-sm text-gray-500 dark:text-gray-400">
+            Couldn&apos;t load this chat&apos;s settings. Check your connection and reopen this page.
+          </p>
+        ) : (
+          <div className="flex justify-center py-20">
+            <Loader2 className="size-6 animate-spin text-gray-400" />
+          </div>
+        )}
       </SettingsShell>
     );
   }

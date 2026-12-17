@@ -54,6 +54,7 @@ import { chatDraftKey, readDraft, useDraftSetter } from "@/hooks/useDraft";
 import { TypingBubble, typingLabel } from "../../TypingIndicator";
 import ChatTextarea from "../../ChatTextarea";
 import { canSendMessage } from "@/lib/chatPermissions";
+import { useOpenAtMessage } from "@/hooks/useOpenAtMessage";
 import { jumpToMessage } from "@/lib/chatJump";
 import MessageList, { MessageListHandle } from "../../MessageList";
 import MessageTab from "../../MessageTab";
@@ -121,6 +122,8 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   const draftKey = chatDraftKey(gid ?? "");
   const setNewMessage = useDraftSetter(draftKey);
   const convo = conversations?.find((c) => c.id === gid) as ConvoType;
+  // `?message=<id>` (a tap on a search result) opens the chat at that message.
+  useOpenAtMessage(gid);
   const messagesHasMore = useSelector((state: RootState) => state.chat.messagesHasMore);
   const loadingMoreMessages = useSelector((state: RootState) => state.chat.loadingMoreMessages);
   const olderLoadThrottleRef = useRef(0);

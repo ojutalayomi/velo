@@ -58,6 +58,7 @@ import { socketAuthHeaders } from "@/lib/socketToken";
 import { chatDraftKey, readDraft, useDraftSetter } from "@/hooks/useDraft";
 import { TypingBubble } from "../TypingIndicator";
 import ChatTextarea from "../ChatTextarea";
+import { useOpenAtMessage } from "@/hooks/useOpenAtMessage";
 import { jumpToMessage } from "@/lib/chatJump";
 import MessageList, { MessageListHandle } from "../MessageList";
 import { DELETED_MARKER } from "@/lib/messageDeletion";
@@ -127,6 +128,8 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   const [searchBarOpen, openSearchBar] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const searchParams = useSearchParams();
+  // `?message=<id>` (a tap on a search result) opens the chat at that message.
+  useOpenAtMessage(convo?.id);
   const friendId = convo?.participants?.find((id: string) => id !== userdata._id) as string;
 
   // The conversation already carries the name, picture and verified flag, so show those at once

@@ -68,7 +68,7 @@ interface Props {
 }
 
 /** Where a chat lives; its settings page sits under it (not available for "message yourself"). */
-const chatHref = (chat: ConvoType) =>
+export const chatHref = (chat: ConvoType) =>
   chat.type === "Group"
     ? `/chats/group/${chat.id}`
     : chat.type === "Personal"

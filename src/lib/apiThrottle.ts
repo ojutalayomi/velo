@@ -49,7 +49,7 @@ export function apiThrottleRules(pathname: string, userId: string | null, addres
   if (pathname.startsWith("/api/invites/")) {
     rules.push({ name: "api-invite", subject, limit: INVITE_LIMIT_PER_MINUTE, windowSeconds: 60 });
   }
-  if (pathname === "/api/search" || pathname.startsWith("/api/hashtag/")) {
+  if (pathname === "/api/search" || pathname === "/api/chats/search" || pathname.startsWith("/api/hashtag/")) {
     rules.push({ name: "api-search", subject, limit: SEARCH_LIMIT_PER_MINUTE, windowSeconds: 60 });
   }
   if (pathname === "/api/getuser") {

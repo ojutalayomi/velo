@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import SwiperCore from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -20,10 +20,12 @@ import {
   LockKeyholeOpen,
   LockKeyhole,
   MessageCirclePlus,
+  Search,
 } from "lucide-react";
 import StatusTray from "@/components/status/StatusTray";
 
 import ChatListPage from "./ChatListPage";
+import ChatSearchScreen from "./ChatSearchScreen";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import ChatPage from "./page";
 
@@ -43,10 +45,8 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
   const [ayo, setAyo] = useState<boolean>(true);
   const [swiper, updateSwiper] = useState<SwiperCore | null>(null);
   const [activeTab, setActiveTab] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<ConvoType[]>([]);
   const [createPage, openCreatePage] = useState(false);
-  const [searchFocus, setSearchFocus] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const filterConversations = (type: string) => {
     if (!conversations) return [];
@@ -64,19 +64,6 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
       (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
     );
   };
-
-  useEffect(() => {
-    const c = filterConversations(activeTab == "All" ? "all" : activeTab);
-    setSearchResults(
-      c.filter((conv) => {
-        if (!searchQuery) return [];
-        return (
-          conv.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          conv.lastMessage?.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-      })
-    );
-  }, [searchQuery, activeTab]);
 
   const tabs = ["All", "DM", "Group", "Archived"];
 
@@ -115,58 +102,17 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
             className="text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer transition-colors duration-300 ease-in-out"
           />
         </div>
-        {/* Search */}
-        <div className="dark:text-slate-200 flex gap-2 items-center justify-between w-full py-2 px-3 relative">
-          <div className="dark:shadow-slate-200 flex grow gap-3 items-center px-3 py-1 rounded-full shadow-bar dark:shadow-bar-dark">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="18"
-              height="18"
-              viewBox="0 0 18 18"
-              fill="none"
-            >
-              <path
-                className="dark:fill-slate-200"
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M8.68945 1C12.9293 1 16.3781 4.3727 16.3781 8.51907C16.3781 10.4753 15.6104 12.2595 14.3542 13.5986L16.8261 16.0109C17.0574 16.2371 17.0582 16.6031 16.8269 16.8294C16.7116 16.9436 16.5592 17 16.4076 17C16.2568 17 16.1052 16.9436 15.9892 16.8309L13.4874 14.3912C12.1714 15.4219 10.5028 16.0389 8.68945 16.0389C4.44955 16.0389 1 12.6655 1 8.51907C1 4.3727 4.44955 1 8.68945 1ZM8.68945 2.15821C5.10251 2.15821 2.18433 5.01125 2.18433 8.51907C2.18433 12.0269 5.10251 14.8807 8.68945 14.8807C12.2756 14.8807 15.1938 12.0269 15.1938 8.51907C15.1938 5.01125 12.2756 2.15821 8.68945 2.15821Z"
-                fill="#78828A"
-              ></path>
-            </svg>
-            <input
-              onFocus={() => setSearchFocus(true)}
-              onBlur={() => setSearchFocus(false)}
-              className="bg-transparent border-0 dark:text-slate-200 outline-0 w-full"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              type="text"
-              placeholder="Search..."
-            />
-          </div>
-          {searchQuery && (
-            <div
-              onClick={() => setSearchQuery("")}
-              className="text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer transition-colors duration-300 ease-in-out"
-            >
-              Clear
-            </div>
-          )}
-          <div
-            className={`absolute right-0 top-full max-h-[calc(100vh-100px)] w-full z-10 mt-2 p-2 ${searchFocus ? "block" : "hidden"}`}
+        {/* Search: opens a full-screen search over the list (chats by name, messages by text). */}
+        <div className="dark:text-slate-200 flex gap-2 items-center justify-between w-full py-2 px-3">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search chats and messages"
+            className="dark:shadow-slate-200 flex grow gap-3 items-center px-3 py-1 rounded-full shadow-bar dark:shadow-bar-dark text-left text-gray-500"
           >
-            <div className="bg-white dark:shadow-slate-200 dark:bg-zinc-950 overflow-y-auto border-2 rounded-lg">
-              {searchResults.length > 0 ? (
-                <ChatListPage className="p-2" filteredChats={() => searchResults} />
-              ) : (
-                <div className="flex-1 flex flex-col items-center justify-center h-full text-center py-2">
-                  <MessageSquare className="mx-auto h-12 w-12 text-gray-400" />
-                  <h3 className="dark:text-slate-200 mt-2 text-sm font-medium text-gray-900">
-                    No results found
-                  </h3>
-                </div>
-              )}
-            </div>
-          </div>
+            <Search className="size-[18px] shrink-0" />
+            <span>Search...</span>
+          </button>
         </div>
         {/* Statuses: yours (with the + to add one) and the people you follow */}
         <StatusTray />
@@ -299,6 +245,13 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
             )}
           </SwiperSlide>
         </Swiper>
+        {searchOpen && (
+          <ChatSearchScreen
+            conversations={conversations ?? []}
+            userId={userdata._id}
+            onClose={() => setSearchOpen(false)}
+          />
+        )}
         {/*  */}
         <div
           className={`${createPage ? "absolute z-1" : "hidden z-1"} bg-gray-100 dark:bg-zinc-950 overflow-auto h-full w-full top-0`}

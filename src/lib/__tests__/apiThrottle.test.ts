@@ -50,3 +50,11 @@ it("counts search and hashtag pages against a tighter limit", () => {
   }
   expect(apiThrottleRules("/api/searching", null, "1.2.3.4").map((r) => r.name)).toEqual(["api-address"]);
 });
+
+describe("chat message search", () => {
+  it("is counted like the other searches", () => {
+    const names = apiThrottleRules("/api/chats/search", "u1", "1.2.3.4").map((rule) => rule.name);
+    expect(names).toContain("api-search");
+    expect(apiThrottleRules("/api/chats", "u1", "1.2.3.4").map((rule) => rule.name)).not.toContain("api-search");
+  });
+});

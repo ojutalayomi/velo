@@ -98,7 +98,7 @@ const chatsCollection = {
   updateOne: jest.fn(),
   deleteOne: jest.fn(),
 };
-const messagesCollection = { deleteMany: jest.fn() };
+const messagesCollection = { deleteMany: jest.fn(), insertOne: jest.fn() };
 const invitesCollection = { deleteMany: jest.fn() };
 const usersCollection = { find: jest.fn(), findOne: jest.fn() };
 
@@ -157,6 +157,7 @@ beforeEach(() => {
   chatsCollection.updateOne.mockResolvedValue({ modifiedCount: 1 });
   chatsCollection.deleteOne.mockResolvedValue({ deletedCount: 1 });
   messagesCollection.deleteMany.mockResolvedValue({ deletedCount: 0 });
+  messagesCollection.insertOne.mockResolvedValue({ acknowledged: true });
   invitesCollection.deleteMany.mockResolvedValue({ deletedCount: 0 });
   setParticipants([adminRow, memberRow]);
   setUsers([newUserA, newUserB]);
@@ -404,6 +405,46 @@ describe("DELETE /api/chats/[id]/participants", () => {
     expect(body.removed).toEqual([memberId]);
     expect(body.adminIds).toEqual([adminId]);
     expect(chatsCollection.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("posts an announcement when an admin removes someone", async () => {
+    setUsers([memberId]);
+    usersCollection.find.mockReturnValue({
+      toArray: async () => [{ _id: new ObjectId(memberId), name: "Member One" }],
+    });
+    const res = makeRes();
+    await handler(leave([memberId]), res as never);
+
+    const notice = messagesCollection.insertOne.mock.calls[0][0];
+    expect(notice).toMatchObject({
+      chatId,
+      messageType: "Announcement",
+      content: "Admin removed Member One",
+    });
+    expect(emitMock).toHaveBeenCalledWith(adminId, "chat:announce", { messageId: notice._id.toString() });
+  });
+
+  it("posts a notice when someone leaves by themselves", async () => {
+    verifyTokenMock.mockResolvedValue({ _id: memberId });
+    usersCollection.findOne.mockResolvedValue({ _id: new ObjectId(memberId), name: "Member One" });
+    const res = makeRes();
+    await handler(leave([memberId]), res as never);
+
+    const notice = messagesCollection.insertOne.mock.calls[0][0];
+    expect(notice).toMatchObject({
+      chatId,
+      messageType: "Announcement",
+      content: "Member One left",
+      sender: { id: memberId },
+    });
+    expect(emitMock).toHaveBeenCalledWith(memberId, "chat:announce", { messageId: notice._id.toString() });
+  });
+
+  it("posts no notice when the last member leaves and the group is deleted", async () => {
+    setParticipants([adminRow]);
+    const res = makeRes();
+    await handler(leave([adminId]), res as never);
+    expect(messagesCollection.insertOne).not.toHaveBeenCalled();
   });
 
   it("refuses to remove another admin", async () => {

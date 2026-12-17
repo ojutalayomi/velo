@@ -213,7 +213,13 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
         online: false,
         isTypingList: [],
       };
+      // Added to a group that was already going: the announcement carries the group, not what was
+      // said in it, so pull the messages the way joining by invite does.
+      const alreadyHere = conversationsRef.current.some((convo) => convo.id === obj.id);
       dispatch(addConversation(obj));
+      if (obj.type === "Group" && !alreadyHere) {
+        void fetchChats(dispatch).catch(() => {});
+      }
       if (participant?.chatSettings) {
         dispatch(addSetting({ [data.chat._id.toString()]: participant.chatSettings }));
       }

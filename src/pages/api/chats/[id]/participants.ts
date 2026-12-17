@@ -4,6 +4,7 @@ import { NextApiRequest, NextApiResponse } from "next";
 import { verifyToken } from "@/lib/auth";
 import { deleteChatCompletely } from "@/lib/chatDeletion";
 import { deleteChatObjects } from "@/lib/chatFiles";
+import { joinNames, memberLeftText, memberRemovedText } from "@/lib/groupNotice";
 import {
   ensureChatParticipantIndexes,
   isChatMember,
@@ -19,6 +20,30 @@ import { ChatParticipant, MessageSchema, NewChatSettings } from "@/lib/types/typ
 const MAX_MEMBERS_PER_REQUEST = 50;
 
 type Chat = { _id: ObjectId; chatType: string; adminIds?: string[] };
+
+/** Saves a group notice (messageType Announcement) and asks the socket server to deliver it to the members. */
+const postNotice = async (db: MongoDBClient, chatId: string, callerId: string, content: string) => {
+  const announcement = {
+    _id: new ObjectId(),
+    chatId,
+    sender: storedSender({ id: callerId }),
+    receiverId: chatId,
+    content,
+    timestamp: new Date().toISOString(),
+    chatType: "Group",
+    messageType: "Announcement",
+    reactions: [],
+    attachments: [],
+    quotedMessageId: "",
+    status: "sent",
+  } as MessageSchema;
+  try {
+    await db.chatMessages().insertOne(announcement);
+    await emitViaSocketServer(callerId, "chat:announce", { messageId: announcement._id.toString() });
+  } catch (error) {
+    console.error("Failed to post the group notice:", error);
+  }
+};
 
 const addMembers = async (
   db: MongoDBClient,
@@ -99,30 +124,8 @@ const addMembers = async (
   if (added.length > 0) {
     const adder = await db.users().findOne({ _id: new ObjectId(callerId) });
     const names = added.map((participant) => userMap.get(participant.userId)?.name || "Someone");
-    const joined =
-      names.length > 2
-        ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-        : names.join(" and ");
-    const announcement: MessageSchema = {
-      _id: new ObjectId(),
-      chatId: id,
-      sender: storedSender({ id: callerId }),
-      receiverId: id,
-      content: `${adder?.name || "An admin"} added ${joined}`,
-      timestamp: new Date().toISOString(),
-      chatType: "Group",
-      messageType: "Announcement",
-      reactions: [],
-      attachments: [],
-      quotedMessageId: "",
-      status: "sent",
-    } as MessageSchema;
-    try {
-      await db.chatMessages().insertOne(announcement);
-      await emitViaSocketServer(callerId, "chat:announce", { messageId: announcement._id.toString() });
-    } catch (error) {
-      console.error("Failed to post the member-added notice:", error);
-    }
+    const joined = joinNames(names);
+    await postNotice(db, id, callerId, `${adder?.name || "An admin"} added ${joined}`);
     try {
       await emitViaSocketServer(callerId, "chat:participantsAdded", {
         chatId: id,
@@ -191,6 +194,33 @@ const removeMembers = async (
     if (nextAdminIds.join(",") !== adminIds.join(",")) {
       await db.chats().updateOne({ _id: chat._id }, { $set: { adminIds: nextAdminIds } });
     }
+  }
+
+  // Everyone left in the group sees who was taken out.
+  if (!chatDeleted && others.length > 0) {
+    const [admin, removedUsers] = await Promise.all([
+      db.users().findOne({ _id: new ObjectId(callerId) }),
+      db
+        .users()
+        .find({ _id: { $in: others.map((userId) => new ObjectId(userId)) } })
+        .toArray(),
+    ]);
+    await postNotice(
+      db,
+      id,
+      callerId,
+      memberRemovedText(
+        admin?.name,
+        removedUsers.map((user) => user.name || "Someone")
+      )
+    );
+  }
+
+  // Leaving is announced as the person who left: they are no longer in the group, and the socket
+  // server delivers a notice from someone who just left.
+  if (!chatDeleted && targets.includes(callerId)) {
+    const leaver = await db.users().findOne({ _id: new ObjectId(callerId) });
+    await postNotice(db, id, callerId, memberLeftText(leaver?.name));
   }
 
   try {

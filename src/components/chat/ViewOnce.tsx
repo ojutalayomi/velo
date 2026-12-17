@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { AudioPlayer } from "@/components/audio/AudioPlayer";
-import ThemeColor from "@/components/ThemeColor";
 import {
   FullscreenSheet,
   FullscreenSheetContent,
@@ -183,7 +182,6 @@ export function ViewOnceViewer({
         aria-describedby={undefined}
         initialFocus={false}
       >
-        <ThemeColor color="#000000" />
         <FullscreenSheetTitle className="sr-only">View once {viewOnceKind(messageType)}</FullscreenSheetTitle>
         <FullscreenSheetDescription className="sr-only">
           This can only be opened once. It disappears when you close it.

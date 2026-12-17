@@ -12,8 +12,6 @@ import React, {
 import { useHotkeys } from "react-hotkeys-hook";
 import { useSelector } from "react-redux";
 
-import { useThemeColor } from "@/hooks/useThemeColor";
-
 import {
   applyTheme,
   isTheme,
@@ -67,8 +65,6 @@ const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as Theme);
   const systemDark = useSyncExternalStore(subscribeSystemTheme, systemPrefersDark, () => false);
   const resolvedTheme = resolveTheme(theme, systemDark);
-  // The status bar follows the theme: the page is white in light mode and black in dark mode.
-  useThemeColor(resolvedTheme === "dark" ? "#000000" : "#ffffff");
 
   // Reads the device itself rather than the values above: while hydrating those are the server's
   // guesses, and applying them would undo the class the inline script in the layout already set.

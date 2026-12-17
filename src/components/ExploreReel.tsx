@@ -7,7 +7,6 @@ import { toast } from "@/lib/toast";
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
-import { useThemeColor } from "@/hooks/useThemeColor";
 import { getExplorePostsCache, setExplorePostsCache } from "@/lib/explorePostsCache";
 import { submitFollowUpdate } from "@/lib/followApi";
 import { fetchExplorePosts, getPost } from "@/lib/getStatus";
@@ -364,8 +363,6 @@ export default function ExploreReel() {
   const { userdata } = useUser();
   // Swiping down on the first reel is a scroll of ours, not "pull to refresh".
   useBlockPullToRefresh();
-  // Pure black behind the reels, so the status bar blends in.
-  useThemeColor("#000000", 1);
   const start = searchParams?.get("start") ?? null;
 
   const [posts, setPosts] = useState<ClientPostSchema[]>([]);

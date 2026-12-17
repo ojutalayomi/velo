@@ -23,7 +23,6 @@ import { toast } from "@/lib/toast";
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import { VoiceRecorderBar } from "@/components/chat/VoiceRecorderBar";
-import ThemeColor from "@/components/ThemeColor";
 import { MAX_VOICE_SECONDS, useVoiceRecorder } from "@/hooks/useVoiceRecorder";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -418,7 +417,6 @@ export const StatusViewer = ({
           transition: dragging ? "none" : "transform 150ms ease-out, opacity 150ms ease-out",
         }}
       >
-        <ThemeColor color="#000000" />
         <FullscreenSheetTitle className="sr-only">
           {isOwner ? "Your status" : `Status from ${group.user.name}`}
         </FullscreenSheetTitle>

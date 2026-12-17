@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CachedMedia } from "@/components/chat/CachedMedia";
 import { DocCard } from "@/components/DocCard";
-import ThemeColor from "@/components/ThemeColor";
 import { Carousel, CarouselApi, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import {
   FullscreenSheet,
@@ -84,7 +83,6 @@ export function MediaViewer({ files, open, index, onOpenChange }: MediaViewerPro
   return (
     <FullscreenSheet open={open} onOpenChange={onOpenChange}>
       <FullscreenSheetContent className="bg-black">
-        <ThemeColor color="#000000" />
         <FullscreenSheetDescription className="sr-only">
           {hasMany ? `File ${current + 1} of ${count}` : "File preview"}
         </FullscreenSheetDescription>

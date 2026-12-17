@@ -231,6 +231,9 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+    /* Where the system lets the page draw under the status bar (viewport-fit=cover), this strip is
+       the page's own background, so the bar blends in with no colour to switch. 0 elsewhere. */
+    padding-top: env(safe-area-inset-top);
   }
   /* Keep browser autofill from painting fields pale blue in dark mode. */
   input:-webkit-autofill,

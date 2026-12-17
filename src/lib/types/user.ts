@@ -42,6 +42,8 @@ export interface User {
   isPrivate?: boolean;
   /** Profile of a private account: the viewer follows it (or owns it), so its posts are visible. */
   canViewContent?: boolean;
+  /** Private account only: the viewer may start a DM (they follow it, or it follows them). */
+  canMessage?: boolean;
   /** The viewer asked to follow this private account and is waiting for approval. */
   isRequested?: boolean;
   lastLogin?: string;

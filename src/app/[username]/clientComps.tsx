@@ -49,20 +49,24 @@ export default function Profile({
   }, [postCards]);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
+  const findDm = useCallback(
+    (otherId: string) =>
+      conversations.find(
+        (convo) =>
+          convo.type === "DM" && convo.participants.length === 2 && convo.participants.includes(otherId)
+      ),
+    [conversations]
+  );
+
   const openMessage = useCallback(() => {
     const otherId = String(profileData._id);
-    const existingConvo = conversations.find(
-      (convo) =>
-        convo.type === "DM" &&
-        convo.participants.length === 2 &&
-        convo.participants.includes(otherId)
-    );
+    const existingConvo = findDm(otherId);
     if (existingConvo) {
       router.push(`/chats/${existingConvo.id}`);
     } else {
       router.push(`/chats/new?otherId=${otherId}`);
     }
-  }, [conversations, profileData._id, router]);
+  }, [findDm, profileData._id, router]);
 
   const viewedProfileKey = `${pd._id}:${pd.username ?? ""}`;
 
@@ -90,6 +94,7 @@ export default function Profile({
           isFollowing: fresh.isFollowing === true,
           isRequested: fresh.isRequested === true,
           canViewContent: fresh.canViewContent,
+          canMessage: fresh.canMessage,
         }));
         setPostTotal((fresh as { postCount?: number }).postCount);
       }
@@ -374,7 +379,14 @@ export default function Profile({
       <ProfileHeader
         profileData={profileData}
         isOwnProfile={isOwnProfile}
-        canMessage={!isOwnProfile && (!profileData.isPrivate || profileData.isFollowing === true)}
+        canMessage={
+          !isOwnProfile &&
+          // A private account is messaged by the people the server lets in, or in a chat that exists.
+          (!profileData.isPrivate ||
+            profileData.isFollowing === true ||
+            profileData.canMessage === true ||
+            !!findDm(String(profileData._id)))
+        }
         postCount={postCount}
         followBusy={isLoading}
         onBack={() => navigate()}

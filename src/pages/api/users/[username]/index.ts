@@ -4,7 +4,7 @@ import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
 import { hasRequest } from "@/lib/followRequests";
 import { readablePostsFilter } from "@/lib/postAudience";
-import { isHiddenByPrivacy, PRIVATE_HIDDEN_FIELDS } from "@/lib/privateAccounts";
+import { canStartDm, isHiddenByPrivacy, PRIVATE_HIDDEN_FIELDS } from "@/lib/privateAccounts";
 import { PUBLIC_PROFILE_PROJECTION, toPublicProfile } from "@/lib/publicProfile";
 import { Payload } from "@/lib/types/type";
 
@@ -58,6 +58,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         follows: profile.isFollowing === true,
       });
       profile.canViewContent = !hidden;
+      // Whether this viewer may start a DM, by the same rule the server applies when one is made
+      // (so the Message button never disagrees with it). An existing chat is checked by the page.
+      if (viewerId && viewerId !== user._id.toString() && user.isPrivate) {
+        profile.canMessage = await canStartDm(db, viewerId, user._id.toString());
+      }
       if (hidden) {
         for (const field of PRIVATE_HIDDEN_FIELDS) delete profile[field];
         profile.isRequested = viewerId ? await hasRequest(db, viewerId, user._id.toString()) : false;

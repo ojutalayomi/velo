@@ -23,6 +23,10 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "maskable",
       },
     ],
+    // An explicit id gives the installed app its own identity. Without one it was derived from
+    // start_url, and Android kept serving the build it had made while the colours were white.
+    // Changing this value makes Android treat the app as a new install (the old one stays until removed).
+    id: "/oyagist",
     start_url: "/home",
     display: "standalone",
     theme_color: "#000000",

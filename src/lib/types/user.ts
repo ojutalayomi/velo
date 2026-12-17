@@ -67,6 +67,8 @@ export interface User {
   role?: UserRole;
   suspended?: boolean;
   theme?: Theme;
+  /** Phone bottom bar style and labels (see lib/bottomBarStore.ts). */
+  bottomBar?: { style: "classic" | "pill" | "floating" | "indicator"; labels: boolean };
   time: string;
   userId: string;
   username: string;

@@ -50,3 +50,17 @@ it("lets an account keep the picture it already has, such as Google's", async ()
 it("lets a picture be removed", async () => {
   expect((await run({ displayPicture: "" })).status).toHaveBeenCalledWith(200);
 });
+
+it("saves a valid bottom bar choice with only the two known fields", async () => {
+  const res = await run({ bottomBar: { style: "pill", labels: true, extra: "x" } });
+  expect(res.status).toHaveBeenCalledWith(200);
+  const set = (updateOne.mock.calls[0] as unknown as [unknown, { $set: Record<string, unknown> }])[1].$set;
+  expect(set.bottomBar).toEqual({ style: "pill", labels: true });
+});
+
+it("refuses a bottom bar that is not a known style", async () => {
+  expect((await run({ bottomBar: { style: "wild", labels: true } })).status).toHaveBeenCalledWith(400);
+  expect((await run({ bottomBar: { style: "pill" } })).status).toHaveBeenCalledWith(400);
+  expect((await run({ bottomBar: "pill" })).status).toHaveBeenCalledWith(400);
+  expect(updateOne).not.toHaveBeenCalled();
+});

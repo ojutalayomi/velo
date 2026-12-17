@@ -1,14 +1,17 @@
 "use client";
-import { Bell, Clapperboard, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserCheck, UserRound } from "lucide-react";
+import { Bell, Clapperboard, PanelBottom, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useUser } from "@/app/providers/UserProvider";
+import BottomBarPicker from "@/components/settings/BottomBarPicker";
 import { SettingsGroup, SettingsHeader, SettingsRow, Switch } from "@/components/settings/SettingsUI";
 import { handleThemeChange1 } from "@/components/ThemeToggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { BOTTOM_BAR_STYLES } from "@/lib/bottomBarStore";
+import { useBottomBarPrefs } from "@/hooks/useBottomBarPrefs";
 import {
   DEFAULT_VIDEO_AUTOPLAY,
   getVideoAutoplay,
@@ -28,6 +31,8 @@ const SettingsPage = () => {
   const { resolvedTheme, setTheme } = useTheme();
   const [isOpen, setOpen] = useState<boolean>(false);
   const [isDark, setIsDark] = useState(false);
+  const [barOpen, setBarOpen] = useState(false);
+  const { prefs: barPrefs } = useBottomBarPrefs();
   const signedIn = !loading && Boolean(userdata.username);
   const loginPath = pathname ? `/accounts/login?backto=${pathname}` : "/accounts/login";
 
@@ -122,6 +127,14 @@ const SettingsPage = () => {
             trailing={<AutoplaySelect />}
           />
           <SettingsRow
+            icon={<PanelBottom size={20} />}
+            label="Bottom bar"
+            description={`${BOTTOM_BAR_STYLES.find((o) => o.value === barPrefs.style)?.label ?? "Classic"}${
+              barPrefs.labels && barPrefs.style !== "pill" ? ", with labels" : ""
+            }. The navigation bar on phones.`}
+            onClick={() => setBarOpen(true)}
+          />
+          <SettingsRow
             icon={<HelpCircle size={20} />}
             label="Help and support"
             description="Get help or contact us"
@@ -147,6 +160,7 @@ const SettingsPage = () => {
           )}
         </SettingsGroup>
       </main>
+      <BottomBarPicker open={barOpen} onOpenChange={setBarOpen} />
     </div>
   );
 };

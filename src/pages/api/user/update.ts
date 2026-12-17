@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
+import { isBottomBarPrefs } from "@/lib/bottomBarStore";
 import { acceptAllRequests } from "@/lib/followRequests";
 import { MongoDBClient } from "@/lib/mongodb";
 import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
@@ -47,6 +48,7 @@ const validators: Record<string, Validator> = {
   isPrivate: (v) => (typeof v === "boolean" ? null : "isPrivate must be a boolean"),
   theme: (v) =>
     v === "light" || v === "dark" || v === "system" ? null : "Invalid theme",
+  bottomBar: (v) => (isBottomBarPrefs(v) ? null : "Invalid bottom bar"),
   username: (v) =>
     !isString(v) || !USERNAME_REGEX.test(v)
       ? USERNAME_RULE_MESSAGE
@@ -79,7 +81,13 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       if (body[key] === undefined) continue;
       const error = validators[key](body[key]);
       if (error) return res.status(400).json({ message: error });
-      set[key] = isString(body[key]) ? (body[key] as string).trim() : body[key];
+      // Rebuilt from the two known fields so nothing extra is stored.
+      set[key] =
+        key === "bottomBar"
+          ? { style: body[key].style, labels: body[key].labels }
+          : isString(body[key])
+            ? (body[key] as string).trim()
+            : body[key];
     }
 
     // Keep firstname/lastname in sync with name (first word / the rest).

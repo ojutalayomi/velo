@@ -44,6 +44,7 @@ export async function GET(request: NextRequest) {
           dob: 1,
           isPrivate: 1,
           theme: 1,
+          bottomBar: 1,
           usernameChangedAt: 1,
           isEmailConfirmed: 1,
         },

@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import ThemeColor from "@/components/ThemeColor";
 import {
   endReasonLabel,
   formatDuration,
@@ -367,6 +368,7 @@ export default function CallOverlay() {
       aria-label={`${call.peer.name} ${kindLabel}`}
       className="fixed inset-0 z-100 flex flex-col bg-zinc-950 text-white"
     >
+      <ThemeColor color="#09090b" />
       {remoteAudio}
       {showRemoteVideo && (
         <StreamElement

@@ -46,12 +46,19 @@ export const metadata: Metadata = {
   },
 };
 
+// The page's real background: `bg-background` in globals.css is hsl(0 0% 100%). A single colour, with
+// no media query, so the tag can be changed from script (hooks/useThemeColor) and is not reset by
+// navigation. Dark mode switches it to black from ThemeProvider. No other layout may export one.
+const APP_BACKGROUND = "#ffffff";
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1.0,
+  viewportFit: "cover",
+  themeColor: APP_BACKGROUND,
 };
 
-const themeInitScript = `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";}}catch(e){}})();`;
+const themeInitScript = `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){var r=document.documentElement;r.classList.add("dark");r.style.colorScheme="dark";var s=function(){var m=document.querySelector('meta[name="theme-color"]:not([media])');if(m){m.setAttribute("content","#000000");return true}return false};if(!s()){var o=new MutationObserver(function(){if(s())o.disconnect()});o.observe(r,{childList:true,subtree:true});document.addEventListener("DOMContentLoaded",function(){o.disconnect()})}}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -60,7 +67,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Runs before first paint so dark users never see a light flash. Mirrors ThemeProvider's rules. */}
+        {/* Runs before first paint so dark users never see a light flash, in the page or the status bar. Mirrors ThemeProvider's rules. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <meta name="apple-mobile-web-app-title" content={siteName} />
         <meta

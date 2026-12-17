@@ -25,8 +25,9 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     start_url: "/home",
     display: "standalone",
-    theme_color: "#000000",
-    background_color: "#000000",
+    // The page's background (`bg-background` in globals.css), the same as the viewport's themeColor.
+    theme_color: "#ffffff",
+    background_color: "#ffffff",
     shortcuts: [
       {
         name: "Open Home",

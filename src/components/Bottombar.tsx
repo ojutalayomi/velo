@@ -175,7 +175,7 @@ const Root: React.FC<BottombarProps> = ({
           "fixed z-50 transition-transform duration-200 tablets:hidden",
           floating
             ? "inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] rounded-full border bg-white/80 shadow-lg backdrop-blur-xl dark:border-zinc-800 dark:bg-zinc-950/80"
-            : "inset-x-0 -bottom-1 border-t bg-white/95 pb-1 dark:bg-zinc-950/95",
+            : "inset-x-0 -bottom-1 border-t bg-white/95 pb-[max(0.25rem,env(safe-area-inset-bottom))] dark:bg-zinc-950/95",
           hideBar && (floating ? "translate-y-[200%]" : "translate-y-full"),
           (routes.includes(activeRoute) || pathname?.includes("/accounts")) && "hidden"
         )}

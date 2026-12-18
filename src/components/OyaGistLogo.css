@@ -1,0 +1,16 @@
+.oyagist-logo{display:inline-block;color:#2A1715;line-height:0;border-radius:8px}
+.oyagist-logo svg{display:block;width:100%;height:auto}
+.oyagist-logo:focus-visible{outline:3px solid #FE6156;outline-offset:6px}
+.oyagist-eye{transform-origin:256px 240px}
+.oyagist-dot{transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
+@media (hover:hover){
+.oyagist-logo:hover .oyagist-eye{animation:oyagist-blink .6s ease-in-out}
+.oyagist-logo:hover .oyagist-dot{transform:translateX(34px);transition-delay:.45s}
+}
+.oyagist-logo:focus-visible .oyagist-eye{animation:oyagist-blink .6s ease-in-out}
+.oyagist-logo:focus-visible .oyagist-dot{transform:translateX(34px);transition-delay:.45s}
+@keyframes oyagist-blink{0%,45%,100%{transform:scaleY(1)}22%,70%{transform:scaleY(.06)}}
+@media (prefers-reduced-motion:reduce){
+.oyagist-logo .oyagist-eye{animation:none!important}
+.oyagist-logo .oyagist-dot{transform:none!important;transition:none}
+}

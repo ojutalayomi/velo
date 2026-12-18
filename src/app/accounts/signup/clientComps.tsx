@@ -91,6 +91,7 @@ const Comps: React.FC = () => {
 
   return (
     <Wrapper
+      backHref="/accounts/login"
       auth="Sign up"
       header={
         <div className="flex flex-col gap-2">

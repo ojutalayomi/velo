@@ -44,6 +44,7 @@ const ResetPassword: React.FC = () => {
 
   return (
     <Wrapper
+      backHref="/accounts/login?step=login"
       header={
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-bold tracking-tight">

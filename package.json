@@ -46,7 +46,9 @@
     "sim:trends:live": "npx --yes tsx --env-file=.env.local src/scripts/sim-trends-live.ts",
     "migration": "node ./playground/play.js",
     "check:message-list": "node qa/message-list/check.mjs",
-    "check:mini-player": "node qa/mini-player/check.mjs"
+    "check:mini-player": "node qa/mini-player/check.mjs",
+    "check:accounts": "node qa/accounts/check.mjs",
+    "gen:splash": "node src/scripts/generate-ios-splash.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.758.0",

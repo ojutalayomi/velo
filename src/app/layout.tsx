@@ -4,7 +4,10 @@ import React from "react";
 
 import "@/styles/style.css";
 import "./globals.css";
+import { SplashIntro } from "@/components/SplashIntro";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { iosStartupImages } from "@/lib/iosSplash";
+import { splashInitScript } from "@/lib/splashIntro";
 
 import ClientComponents from "./clientComps";
 import Providers from "./providers";
@@ -61,18 +64,23 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* Runs before first paint so dark users never see a light flash. Mirrors ThemeProvider's rules. */}
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript + splashInitScript }} />
         <meta name="apple-mobile-web-app-title" content={siteName} />
         <meta
           name="viewport"
           content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
         />
         <meta name="mobile-web-app-capable" content="yes" />
+        {/* iOS launch pictures for the home-screen app (black, like the logo intro that follows). */}
+        {iosStartupImages().map((image) => (
+          <link key={image.media} rel="apple-touch-startup-image" href={image.href} media={image.media} />
+        ))}
       </head>
       <body
         className={`selection:bg-tomatom-300 dark:bg-black ${myCustomFont.className}`}
         suppressHydrationWarning
       >
+        <SplashIntro />
         <Providers>
           <TooltipProvider delay={200}>
             <SpeedInsights />

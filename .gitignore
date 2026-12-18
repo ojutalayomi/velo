@@ -63,3 +63,4 @@ certificates
 **/public/workbox-*.js
 **/public/sw.js
 **/public/worker-*.js
+public/oyagist-animated.zip

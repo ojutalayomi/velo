@@ -245,3 +245,23 @@ body {
     transition: background-color 9999s ease-out 0s;
   }
 }
+
+/* Account screens on a phone: the form sheet rises into place. */
+@keyframes auth-sheet-in {
+  from {
+    transform: translateY(1.5rem);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* The logo intro: shown only when the inline script in the root layout marked this session as new. */
+#splash-intro {
+  display: none;
+}
+html[data-splash] #splash-intro {
+  display: flex;
+}

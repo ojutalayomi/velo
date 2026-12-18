@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="56 54 400 400" role="img" aria-label="Loading">
+<style>
+.ogl-eye,.ogl-mid,.ogl-dot{transform-origin:256px 240px}
+.ogl-eye{animation:ogl-blink 3.2s ease-in-out infinite}
+.ogl-left{animation:ogl-left 3.2s cubic-bezier(.5,0,.2,1) infinite}
+.ogl-right{animation:ogl-right 3.2s cubic-bezier(.5,0,.2,1) infinite}
+.ogl-mid{animation:ogl-mid 3.2s cubic-bezier(.5,0,.2,1) infinite}
+.ogl-d0{animation:ogl-d0 3.2s cubic-bezier(.5,0,.2,1) infinite}
+.ogl-d2{animation:ogl-d2 3.2s cubic-bezier(.5,0,.2,1) infinite}
+.ogl-dot{animation:ogl-dot 3.2s cubic-bezier(.5,0,.2,1) infinite}
+.ogl-b0{animation:ogl-b0 3.2s ease-in-out infinite}
+.ogl-b1{animation:ogl-b1 3.2s ease-in-out infinite}
+.ogl-b2{animation:ogl-b2 3.2s ease-in-out infinite}
+@keyframes ogl-blink{0%,91%,99%,100%{transform:scaleY(1)}95%{transform:scaleY(.06)}}
+@keyframes ogl-left{0%,8%{transform:translateX(0)}20%,78%{transform:translateX(-46px)}90%,100%{transform:translateX(0)}}
+@keyframes ogl-right{0%,8%{transform:translateX(0)}20%,78%{transform:translateX(46px)}90%,100%{transform:translateX(0)}}
+@keyframes ogl-mid{0%,8%{transform:scaleX(0)}20%,78%{transform:scaleX(1)}90%,100%{transform:scaleX(0)}}
+@keyframes ogl-d0{0%,8%{transform:translateX(0)}20%,78%{transform:translateX(-66px)}90%,100%{transform:translateX(0)}}
+@keyframes ogl-d2{0%,8%{transform:translateX(0)}20%,78%{transform:translateX(66px)}90%,100%{transform:translateX(0)}}
+@keyframes ogl-dot{0%,8%{transform:scale(1)}20%,78%{transform:scale(.83)}90%,100%{transform:scale(1)}}
+@keyframes ogl-b0{0%,24%,36%,60%,100%{transform:translateY(0)}30%,54%{transform:translateY(-24px)}}
+@keyframes ogl-b1{0%,28%,40%,64%,100%{transform:translateY(0)}34%,58%{transform:translateY(-24px)}}
+@keyframes ogl-b2{0%,32%,44%,68%,100%{transform:translateY(0)}38%,62%{transform:translateY(-24px)}}
+@keyframes ogl-fade{0%,60%,100%{opacity:1}30%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){
+.ogl-eye,.ogl-left,.ogl-right,.ogl-mid,.ogl-d0,.ogl-d2,.ogl-b0,.ogl-b1,.ogl-b2{animation:none}
+.ogl-left{transform:translateX(-46px)}.ogl-right{transform:translateX(46px)}
+.ogl-d0{transform:translateX(-66px)}.ogl-d2{transform:translateX(66px)}
+.ogl-dot{transform:scale(.83);animation:ogl-fade 2.4s ease-in-out infinite}
+.ogl-d1 .ogl-dot{animation-delay:.3s}.ogl-d2 .ogl-dot{animation-delay:.6s}
+}
+</style>
+<defs>
+<linearGradient id="ogl-fill" gradientUnits="userSpaceOnUse" x1="148.5" y1="102.4" x2="363.1" y2="377.1">
+<stop offset="0" stop-color="#FF7A66"></stop><stop offset="0.65" stop-color="#FE6156"></stop><stop offset="1" stop-color="#EB5142"></stop>
+</linearGradient>
+<mask id="ogl-eye" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+<rect width="512" height="512" fill="#fff"></rect>
+<g class="ogl-eye">
+<circle class="ogl-left" cx="256" cy="240" r="84" fill="#000"></circle>
+<circle class="ogl-right" cx="256" cy="240" r="84" fill="#000"></circle>
+<rect class="ogl-mid" x="210" y="156" width="92" height="168" fill="#000"></rect>
+<g class="ogl-d0"><g class="ogl-b0"><circle class="ogl-dot" cx="256" cy="240" r="30" fill="#fff"></circle></g></g>
+<g class="ogl-d1"><g class="ogl-b1"><circle class="ogl-dot" cx="256" cy="240" r="30" fill="#fff"></circle></g></g>
+<g class="ogl-d2"><g class="ogl-b2"><circle class="ogl-dot" cx="256" cy="240" r="30" fill="#fff"></circle></g></g>
+</g>
+</mask>
+</defs>
+<g mask="url(#ogl-eye)"><path d="M116 346A176 176 0 1 1 188 402L84 446Z" fill="url(#ogl-fill)"></path></g>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="OyaGist">
+<style>
+.lg-bubble{transform-origin:84px 446px;animation:lg-pop .7s cubic-bezier(.34,1.5,.64,1) both}
+.lg-sway{transform-origin:84px 446px;animation:lg-sway 6s ease-in-out 1.5s infinite}
+.lg-ring{transform-origin:256px 240px;animation:lg-pop .55s cubic-bezier(.34,1.5,.64,1) .4s both}
+.lg-blink{transform-origin:256px 240px;animation:lg-blink 6s ease-in-out 1.5s infinite}
+.lg-dot{transform-origin:256px 240px;animation:lg-pop .5s cubic-bezier(.34,1.7,.64,1) .75s both}
+.lg-look{animation:lg-look 6s cubic-bezier(.65,0,.35,1) 1.5s infinite}
+@keyframes lg-pop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes lg-sway{0%,18%,72%,100%{transform:rotate(0)}30%,42%{transform:rotate(-2.5deg)}52%,64%{transform:rotate(2deg)}}
+@keyframes lg-blink{0%,4%,12%,78%,86%,94%,100%{transform:scaleY(1)}8%,82%,90%{transform:scaleY(.06)}}
+@keyframes lg-look{0%,18%,74%,100%{transform:translate(0,0)}26%,42%{transform:translate(-32px,-8px)}50%,66%{transform:translate(32px,-8px)}}
+@media (prefers-reduced-motion:reduce){.lg-bubble,.lg-sway,.lg-ring,.lg-blink,.lg-dot,.lg-look{animation:none}}
+</style>
+<defs>
+<linearGradient id="lg-fill" gradientUnits="userSpaceOnUse" x1="148.5" y1="102.4" x2="363.1" y2="377.1">
+<stop offset="0" stop-color="#FF7A66"></stop><stop offset="0.65" stop-color="#FE6156"></stop><stop offset="1" stop-color="#EB5142"></stop>
+</linearGradient>
+<mask id="lg-eye" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+<rect width="512" height="512" fill="#fff"></rect>
+<g class="lg-ring"><g class="lg-blink">
+<circle cx="256" cy="240" r="84" fill="#000"></circle>
+<g class="lg-look"><circle class="lg-dot" cx="256" cy="240" r="30" fill="#fff"></circle></g>
+</g></g>
+</mask>
+</defs>
+<g class="lg-bubble"><g class="lg-sway"><g mask="url(#lg-eye)">
+<path d="M116 346A176 176 0 1 1 188 402L84 446Z" fill="url(#lg-fill)"></path>
+</g></g></g>
+</svg>

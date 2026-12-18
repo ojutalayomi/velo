@@ -11,6 +11,7 @@ import { setSuccess } from "@/redux/signupSlice";
 import { setUserData } from "@/redux/userSlice";
 
 import Wrapper from "./AccountComponentWrapper";
+import { MobileWelcome } from "./accounts/MobileWelcome";
 import SignInComponent from "./SignInController";
 import { PasskeyButton } from "./passkey";
 import { Button } from "./ui/button";
@@ -31,6 +32,10 @@ const Login: React.FC = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const backTo = searchParams?.get("backto");
+  // On a phone the visitor first meets the welcome screen; "Log in" there adds ?step=login.
+  const showForm = searchParams?.get("step") === "login";
+  const keepBackTo = backTo ? `&backto=${encodeURIComponent(backTo)}` : "";
+  const welcomeHref = backTo ? `/accounts/login?backto=${encodeURIComponent(backTo)}` : "/accounts/login";
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [isEye, setIsEye] = useState(true);
   const [loading, setLoading] = useState<boolean>(false);
@@ -108,14 +113,25 @@ const Login: React.FC = () => {
   };
 
   return (
+    <>
+    {!showForm && (
+      <div className="contents sm:hidden">
+        <MobileWelcome
+          loginHref={`/accounts/login?step=login${keepBackTo}`}
+          signupHref={backTo ? `/accounts/signup?backto=${encodeURIComponent(backTo)}` : "/accounts/signup"}
+        />
+      </div>
+    )}
     <Wrapper
+      className={showForm ? undefined : "max-sm:hidden"}
+      backHref={welcomeHref}
       auth="Sign in"
       header={
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-bold tracking-tight">Welcome back</h1>
           <p className="text-sm text-muted-foreground">
             Don&apos;t have an account?{" "}
-            <Link className="font-medium text-brand transition-colors hover:underline" href="/accounts/signup">
+            <Link className="font-medium text-brand transition-colors hover:underline" href={backTo ? `/accounts/signup?backto=${encodeURIComponent(backTo)}` : "/accounts/signup"}>
               Sign up
             </Link>
           </p>
@@ -207,6 +223,7 @@ const Login: React.FC = () => {
         </form>
       }
     />
+    </>
   );
 };
 

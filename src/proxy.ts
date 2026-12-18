@@ -2,6 +2,7 @@ import { jwtVerify } from "jose";
 import { NextRequest, NextResponse } from "next/server";
 
 import { apiThrottleRules, isThrottledApiPath } from "@/lib/apiThrottle";
+import { prefersWelcome } from "@/lib/accountLinks";
 import { clientAddress } from "@/lib/authThrottle";
 import { getRedis } from "@/lib/redis";
 import { clearedSessionCookieOptions } from "@/lib/sessionCookie";
@@ -105,7 +106,11 @@ export default async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
     if (await hasValidSession(request)) return NextResponse.next();
-    const loginUrl = new URL("/accounts/login", request.url);
+    // Phones meet the welcome screen first; everyone else goes straight to the form.
+    const loginUrl = new URL(
+      prefersWelcome(request.headers.get("user-agent")) ? "/accounts" : "/accounts/login",
+      request.url
+    );
     loginUrl.searchParams.set("backto", pathname + search);
     const redirect = NextResponse.redirect(loginUrl);
     // A cookie that is present but no longer good (expired, signed out elsewhere) would only be

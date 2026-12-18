@@ -80,6 +80,14 @@ describe("a protected page", () => {
     expect(res.headers.get("set-cookie")).toMatch(/velo_12=;.*Max-Age=0/i);
   });
 
+  it("sends a phone to the welcome screen at /accounts, keeping where it was going", async () => {
+    const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
+    const res = await proxy(request("/chats?x=1", undefined, { "user-agent": phone }));
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/accounts");
+    expect(location.searchParams.get("backto")).toBe("/chats?x=1");
+  });
+
   it("does the same for another user's session row, an unsigned token and an expired one", async () => {
     tokens.rows[0].userId = "someone-else";
     for (const bad of [token, "forged", await sign("-1s")]) {

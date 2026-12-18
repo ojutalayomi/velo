@@ -175,6 +175,48 @@ describe("UserProvider offline", () => {
   });
 });
 
+describe("UserProvider signed out", () => {
+  const signedOut = () => fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({ message: "login" }) });
+
+  it("tells a signed-out visitor to log in", async () => {
+    window.history.pushState({}, "", "/home");
+    signedOut();
+    mount();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("User needs to log in", expect.anything()));
+  });
+
+  it("stays quiet on the account screens, where the page is the way to sign in", async () => {
+    (toast.error as jest.Mock).mockClear();
+    window.history.pushState({}, "", "/accounts/login?backto=%2Fhome");
+    signedOut();
+    mount();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => void (await Promise.resolve()));
+    expect(toast.error).not.toHaveBeenCalled();
+    window.history.pushState({}, "", "/");
+  });
+});
+
+describe("UserProvider rate limited", () => {
+  const limited = () => fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({}) });
+
+  it("says the data is loading, except on the account screens", async () => {
+    (toast.error as jest.Mock).mockClear();
+    window.history.pushState({}, "", "/home");
+    limited();
+    mount();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("User Data Is Loading", expect.anything()));
+
+    (toast.error as jest.Mock).mockClear();
+    window.history.pushState({}, "", "/accounts");
+    mount();
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(1));
+    await act(async () => void (await Promise.resolve()));
+    expect(toast.error).not.toHaveBeenCalled();
+    window.history.pushState({}, "", "/");
+  });
+});
+
 describe("UserProvider suspended account", () => {
   const suspendedResponse = { ok: false, json: async () => ({ error: "Account suspended", code: "suspended" }) };
 

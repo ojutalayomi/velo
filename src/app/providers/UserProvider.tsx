@@ -14,6 +14,7 @@ import { useSelector } from "react-redux";
 import { toast } from "@/lib/toast";
 
 import SuspendedScreen from "@/components/SuspendedScreen";
+import { isAccountsPath } from "@/lib/accountLinks";
 import { clearChatCache } from "@/lib/chatCache";
 import { networkMonitor, NetworkStatus } from "@/lib/network";
 import { SUSPENDED_EVENT } from "@/lib/suspendedEvent";
@@ -144,9 +145,12 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         case "rate_limited":
           // Block further fetches while we wait, then allow them again.
           fetchedRef.current = true;
-          toast.error("User Data Is Loading", {
-            description: "Please wait, your data is being fetched",
-          });
+          // Nobody on the account screens is waiting for their data.
+          if (!isAccountsPath(window.location.pathname)) {
+            toast.error("User Data Is Loading", {
+              description: "Please wait, your data is being fetched",
+            });
+          }
           await delay(RATE_LIMIT_WAIT_MS);
           fetchedRef.current = false;
           retryAfterRateLimit = true;
@@ -163,6 +167,8 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
         case "login_required":
           fetchedRef.current = true;
+          // Someone on /accounts is already looking at the way to sign in.
+          if (isAccountsPath(window.location.pathname)) break;
           toast.error("User needs to log in", {
             description:
               "We were not able to fetch your data. Please log in or create an account with us.",

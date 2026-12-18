@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import type { Metadata, Viewport } from "next";
 import "@/styles/accounts.css";
 import Image from "next/image";
@@ -44,16 +45,16 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
 
         {/* Logo */}
         <Link href="/home" className="relative z-10 flex w-fit items-center gap-2">
-          <Image
-            src="/logo.png"
-            className="size-10 drop-shadow-md"
-            height={100}
-            width={70}
-            alt="OyaGist logo"
+          <img
+            src="/oyagist-animated/oyagist-logo-name-dark.svg"
+            className="h-12 drop-shadow-xl hidden dark:block"
+            alt="OyaGist dark logo"
           />
-          <span className="text-3xl font-bold tracking-tight text-foreground">
-            Oya<span className="text-brand">Gist</span>
-          </span>
+          <img
+            src="/oyagist-animated/oyagist-logo-name-light.svg"
+            className="h-12 drop-shadow-xl dark:hidden"
+            alt="OyaGist light logo"
+          />
         </Link>
 
         {/* Hero copy */}

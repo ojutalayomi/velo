@@ -45,3 +45,13 @@ describe("toMessageHit", () => {
     expect(hit.sender).toEqual({ id: "u1", name: "Ada", username: "ada", displayPicture: "p" });
   });
 });
+
+import { scopeToChat } from "../chatSearch";
+
+describe("scopeToChat", () => {
+  it("keeps every chat without a chat id, and only a chat the person is in with one", () => {
+    expect(scopeToChat(["a", "b"], undefined)).toEqual(["a", "b"]);
+    expect(scopeToChat(["a", "b"], "b")).toEqual(["b"]);
+    expect(scopeToChat(["a", "b"], "z")).toEqual([]);
+  });
+});

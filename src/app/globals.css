@@ -30,6 +30,9 @@
 @utility text-balance {
   text-wrap: balance;
 }
+html:root {
+  --highlight-color: var(--brand);
+}
 
 @layer utilities {
   :root {

@@ -58,6 +58,7 @@ import { socketAuthHeaders } from "@/lib/socketToken";
 import { chatDraftKey, readDraft, useDraftSetter } from "@/hooks/useDraft";
 import { TypingBubble } from "../TypingIndicator";
 import ChatTextarea from "../ChatTextarea";
+import InChatSearchResults from "@/components/chat/InChatSearchResults";
 import { useOpenAtMessage } from "@/hooks/useOpenAtMessage";
 import { jumpToMessage } from "@/lib/chatJump";
 import MessageList, { MessageListHandle } from "../MessageList";
@@ -601,16 +602,6 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
     void dispatch(fetchMoreChatMessages() as never);
   };
 
-  // Skips deleted-message placeholders, which would otherwise match words like "deleted".
-  const searchResults = useMemo(() => {
-    const needle = searchQuery.trim().toLowerCase();
-    if (!needle) return [];
-    return Messages.filter(
-      (message) =>
-        !message.content.endsWith(DELETED_MARKER) && message.content.toLowerCase().includes(needle)
-    );
-  }, [searchQuery, Messages]);
-
   return (
     <div
       className={`tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 border-l z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
@@ -730,29 +721,19 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
               className={`absolute right-0 top-[80%] z-50 max-h-[calc(100vh-100px)] w-full overflow-y-auto p-2 ${searchFocus ? "block" : "hidden"}`}
             >
               <div className="overflow-y-auto rounded-lg border-2 bg-white p-2 dark:bg-zinc-950 dark:shadow-slate-200">
-                {searchResults.length > 0 ? (
-                  searchResults.map((result) => (
-                    <MessageTab
-                      key={result._id}
-                      message={result}
-                      setQuote={setQuote}
-                      onClick={() => {
-                        setSearchQuery("");
-                        setSearchFocus(false);
-                        openSearchBar(false);
-                        router.replace(`/chats/${result.chatId}`, { scroll: false });
-                        jumpToMessage(String(result._id));
-                      }}
-                    />
-                  ))
-                ) : (
-                  <div className="flex h-full flex-1 flex-col items-center justify-center py-2 text-center">
-                    <MessageSquare className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-slate-200">
-                      No messages found
-                    </h3>
-                  </div>
-                )}
+                <InChatSearchResults
+                  chatId={pid}
+                  query={searchQuery}
+                  messages={Messages}
+                  userId={userdata._id}
+                  onPick={(hit) => {
+                    setSearchQuery("");
+                    setSearchFocus(false);
+                    openSearchBar(false);
+                    // Opens at the message, loading the ones around it if they aren't here yet.
+                    router.replace(`/chats/${pid}?message=${encodeURIComponent(hit._id)}`, { scroll: false });
+                  }}
+                />
               </div>
             </div>
           </div>

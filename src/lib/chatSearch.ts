@@ -52,6 +52,11 @@ export function buildMessageSearchFilter(
   } as Filter<MessageSchema>;
 }
 
+/** Searching inside one chat: only that chat, and only if the person is in it. */
+export function scopeToChat(memberChatIds: string[], chatId: string | undefined): string[] {
+  return chatId ? memberChatIds.filter((id) => id === chatId) : memberChatIds;
+}
+
 export type MessageHit = {
   _id: string;
   chatId: string;

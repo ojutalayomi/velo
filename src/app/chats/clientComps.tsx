@@ -1,10 +1,10 @@
 "use client";
-import React, { useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import SwiperCore from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import "@/app/fontAwesomeLibrary";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useUser } from "@/app/providers/UserProvider";
 import { useSelector } from "react-redux";
 import { ConvoType } from "@/redux/chatSlice";
@@ -46,7 +46,34 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
   const [swiper, updateSwiper] = useState<SwiperCore | null>(null);
   const [activeTab, setActiveTab] = useState("All");
   const [createPage, openCreatePage] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
+  // The search screen is part of the address (`/chats?search=true&q=...`), so Back closes it and a
+  // refresh keeps it open. Only on the list itself: a chat's own search also uses `search=true`.
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchOpen = pathname === "/chats" && searchParams?.get("search") === "true";
+  const searchText = searchParams?.get("q") ?? "";
+  const openedSearchHere = useRef(false);
+
+  const openSearch = () => {
+    openedSearchHere.current = true;
+    router.push("/chats?search=true");
+  };
+  const closeSearch = useCallback(() => {
+    // Went there by tapping the box: step back. Arrived on it (refresh, a shared address): there is
+    // no earlier entry of ours to go back to.
+    if (openedSearchHere.current) {
+      openedSearchHere.current = false;
+      router.back();
+    } else {
+      router.replace("/chats");
+    }
+  }, [router]);
+  const rememberSearchText = useCallback((text: string) => {
+    const next = new URLSearchParams({ search: "true" });
+    if (text) next.set("q", text);
+    // The text is kept in the address without adding a history entry for every keystroke.
+    window.history.replaceState(window.history.state, "", `/chats?${next.toString()}`);
+  }, []);
 
   const filterConversations = (type: string) => {
     if (!conversations) return [];
@@ -106,7 +133,7 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
         <div className="dark:text-slate-200 flex gap-2 items-center justify-between w-full py-2 px-3">
           <button
             type="button"
-            onClick={() => setSearchOpen(true)}
+            onClick={openSearch}
             aria-label="Search chats and messages"
             className="dark:shadow-slate-200 flex grow gap-3 items-center px-3 py-1 rounded-full shadow-bar dark:shadow-bar-dark text-left text-gray-500"
           >
@@ -249,7 +276,9 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
           <ChatSearchScreen
             conversations={conversations ?? []}
             userId={userdata._id}
-            onClose={() => setSearchOpen(false)}
+            initialQuery={searchText}
+            onQueryChange={rememberSearchText}
+            onClose={closeSearch}
           />
         )}
         {/*  */}

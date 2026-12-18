@@ -6,7 +6,7 @@ import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
 import { getMarkdownPreference } from "@/hooks/useMarkdownPreference";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { ChevronDown, EllipsisVertical, Loader2, MessageSquare } from "lucide-react";
+import { ChevronDown, EllipsisVertical, Loader2 } from "lucide-react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
 import React, { Fragment, JSX, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
@@ -45,19 +45,16 @@ import {
 import { useAppDispatch } from "@/redux/hooks";
 import { showChat } from "@/redux/navigationSlice";
 import { RootState } from "@/redux/store";
-import { DELETED_MARKER } from "@/lib/messageDeletion";
 import { clearSelectedMessages } from "@/redux/utilsSlice";
 
-import { resolveSender } from "@/lib/senderProfile";
 import { convoPreviewUpdate } from "@/lib/chatPreview";
 import { chatDraftKey, readDraft, useDraftSetter } from "@/hooks/useDraft";
 import { TypingBubble, typingLabel } from "../../TypingIndicator";
 import ChatTextarea from "../../ChatTextarea";
 import { canSendMessage } from "@/lib/chatPermissions";
+import InChatSearchResults from "@/components/chat/InChatSearchResults";
 import { useOpenAtMessage } from "@/hooks/useOpenAtMessage";
-import { jumpToMessage } from "@/lib/chatJump";
 import MessageList, { MessageListHandle } from "../../MessageList";
-import MessageTab from "../../MessageTab";
 import { MultiSelect } from "../../MultiSelect";
 
 type Message = {
@@ -206,17 +203,6 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
     () => (messages?.filter((msg) => msg.chatId === gid) ?? []) as MessageAttributes[],
     [messages, gid]
   );
-
-  // Search matches message text or sender name, and skips deleted-message placeholders.
-  const searchResults = useMemo(() => {
-    const needle = searchQuery.trim().toLowerCase();
-    if (!needle) return [];
-    return Messages.filter((msg) => {
-      if (msg.content.endsWith(DELETED_MARKER)) return false;
-      const sender = resolveSender(msg.sender, convo?.profiles)?.name ?? "";
-      return msg.content.toLowerCase().includes(needle) || sender.toLowerCase().includes(needle);
-    });
-  }, [searchQuery, Messages, convo?.profiles]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -600,29 +586,19 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
               className={`absolute right-0 top-[80%] z-50 max-h-[calc(100vh-100px)] w-full overflow-y-auto p-2 ${searchFocus ? "block" : "hidden"}`}
             >
               <div className="overflow-y-auto rounded-lg border-2 bg-white p-2 dark:bg-zinc-950 dark:shadow-slate-200">
-                {searchResults.length > 0 ? (
-                  searchResults.map((result) => (
-                    <MessageTab
-                      key={result._id}
-                      message={result}
-                      setQuote={setQuote}
-                      onClick={() => {
-                        setSearchQuery("");
-                        setSearchFocus(false);
-                        openSearchBar(false);
-                        router.replace(`/chats/group/${gid}`, { scroll: false });
-                        jumpToMessage(String(result._id));
-                      }}
-                    />
-                  ))
-                ) : (
-                  <div className="flex h-full flex-1 flex-col items-center justify-center py-2 text-center">
-                    <MessageSquare className="mx-auto h-12 w-12 text-gray-400" />
-                    <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-slate-200">
-                      No messages found
-                    </h3>
-                  </div>
-                )}
+                <InChatSearchResults
+                  chatId={gid}
+                  query={searchQuery}
+                  messages={Messages}
+                  userId={userdata._id}
+                  onPick={(hit) => {
+                    setSearchQuery("");
+                    setSearchFocus(false);
+                    openSearchBar(false);
+                    // Opens at the message, loading the ones around it if they aren't here yet.
+                    router.replace(`/chats/group/${gid}?message=${encodeURIComponent(hit._id)}`, { scroll: false });
+                  }}
+                />
               </div>
             </div>
           </div>

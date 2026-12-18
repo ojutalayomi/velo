@@ -181,6 +181,7 @@ const ChatTextarea = ({
   const [expanded, setExpanded] = useState<boolean>(false);
   const { files: attachments, clearFiles, setFiles } = useGlobalFileStorage();
   const [txtButton, setTxtButton] = useState(false);
+  const [alignItems, setAlignItems] = useState<'items-center' | 'items-end'>();
 
   const [locationOpen, setLocationOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -310,14 +311,14 @@ const ChatTextarea = ({
   // Memoize className to prevent re-renders
   const textAreaClassName = useMemo(
     () =>
-      `max-h-[160px] ${expanded ? "min-h-[80vh]!" : "min-h-5!"} flex-1 resize-none rounded-2xl border-none bg-gray-100 px-4 py-2 text-sm text-black! focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-white dark:bg-zinc-800 dark:text-slate-200! dark:caret-white! dark:focus:ring-offset-zinc-900`,
+      `max-h-[160px] ${expanded ? "min-h-[80vh]!" : "min-h-5!"} flex-1 resize-none rounded-2xl border-none bg-gray-100 pl-4 pr-8 py-2 text-sm text-black! focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-white dark:bg-zinc-800 dark:text-slate-200! dark:caret-white! dark:focus:ring-offset-zinc-900`,
     [expanded]
   );
 
   // Memoize emoji picker trigger className
   const emojiPickerTriggerClassName = useMemo(
     () =>
-      `absolute inset-y-0 right-0 flex ${txtButton ? "items-end" : "items-center"} p-3 hover:text-brand/80 rounded-full z-10`,
+      `absolute inset-y-0 right-0 flex ${txtButton ? "items-end" : "items-center"} p-2 hover:text-brand/80 rounded-full z-10`,
     [txtButton]
   );
 
@@ -341,6 +342,13 @@ const ChatTextarea = ({
 
   const urls = extractUrls(newMessage);
   const firstUrl = urls[0];
+  
+  useEffect(() => {
+    if (newMessage.length === 0) return;
+    const ta = textAreaRef.current;
+    if (ta?.style.height == "20px") return setAlignItems('items-center');
+    setAlignItems('items-end')
+  }, [newMessage])
 
   return (
     <div className="relative w-full">
@@ -425,7 +433,7 @@ const ChatTextarea = ({
             <X size={12} />
           </button>
         )}
-        <div className={cn("flex items-end justify-between gap-2", (voice.recording || voice.processing) && "hidden")}>
+        <div className={cn(`flex ${alignItems} justify-between gap-2`, (voice.recording || voice.processing) && "hidden")}>
           <Pop
             input={inputRef}
             setFileAccepts={setFileAccepts}
@@ -493,7 +501,7 @@ const ChatTextarea = ({
             <TextAreaBox
               value={newMessage}
               onChange={setNewMessage}
-              highlightColor="#var(--brand)"
+              highlightColor="var(--brand)"
               id="txt"
               placeholder="Type a message..."
               minHeight={20}
@@ -511,7 +519,7 @@ const ChatTextarea = ({
                 <Button
                   variant="secondary"
                   onClick={handleExpandToggle}
-                  className="absolute right-0 top-0 z-30 mr-1 rounded-full bg-transparent p-3 transition-colors hover:text-brand/90"
+                  className="absolute right-0 top-0 z-30 rounded-full bg-transparent p-2.5 transition-colors hover:text-brand/90"
                 >
                   {expanded ? (
                     <Shrink size={20} className="text-brand" />
@@ -544,7 +552,7 @@ const ChatTextarea = ({
             <Button
               aria-label="Record a voice note"
               onClick={() => void startVoiceNote()}
-              className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-zinc-800"
+              className="h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-zinc-800"
             >
               <Mic size={30} className="text-brand" />
             </Button>
@@ -552,7 +560,7 @@ const ChatTextarea = ({
             <Button
               disabled={newMessage.length === 0 && attachments.length === 0}
               onClick={handleSendClick}
-              className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-zinc-800"
+              className="h-auto cursor-pointer rounded-full bg-transparent p-2! px-1 text-white transition-colors dark:hover:bg-zinc-800"
             >
               <Send size={30} className="text-brand" />
             </Button>
@@ -633,7 +641,7 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
     },
   ];
   const trigger = (
-    <Button className="mb-1.5 h-auto cursor-pointer rounded-full bg-transparent p-2 text-white transition-colors dark:hover:bg-zinc-800">
+    <Button className="h-auto cursor-pointer rounded-full bg-transparent p-2 text-white transition-colors dark:hover:bg-zinc-800">
       <Plus size={20} className="text-brand" />
     </Button>
   );
@@ -916,7 +924,7 @@ const UploadDialog = ({
               <TextAreaBox
                 value={newMessage}
                 onChange={setNewMessage}
-                highlightColor="#var(--brand)"
+                highlightColor="var(--brand)"
                 placeholder="Add a caption..."
                 minHeight={20}
                 maxHeight={120}
@@ -935,7 +943,7 @@ const UploadDialog = ({
                 textareaClassName="caret-white! placeholder:text-slate-400!"
               />
               <EmojiPicker
-                triggerClassName="absolute inset-y-0 right-0 flex items-center p-3 hover:text-brand/80 rounded-full"
+                triggerClassName="absolute inset-y-0 right-0 flex p-3 hover:text-brand/80 rounded-full"
                 onChange={(emoji) => setNewMessage((prev) => prev + emoji)}
               >
                 <Smile size={20} className="flex-1 text-brand" />
@@ -946,7 +954,7 @@ const UploadDialog = ({
               aria-label="Send"
               disabled={!canSend}
               onClick={send}
-              className="mb-0.5 size-11 shrink-0 rounded-full bg-brand p-0 text-white hover:bg-brand/90"
+              className="mb-0.5 rounded-full bg-brand p-2 block h-auto text-white hover:bg-brand/90"
             >
               <Send size={20} />
             </Button>

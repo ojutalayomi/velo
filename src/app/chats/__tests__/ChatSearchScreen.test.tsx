@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configureStore } from "@reduxjs/toolkit";
 import React from "react";
+import { Provider } from "react-redux";
 
 import ChatSearchScreen from "@/app/chats/ChatSearchScreen";
 import { resetChatLockStore, setChatLockEnabled, setChatLockUser } from "@/lib/chatLockStore";
-import type { ConvoType } from "@/lib/types/type";
+import type { ConvoType, MessageAttributes } from "@/lib/types/type";
+import chatReducer, { setMessages } from "@/redux/chatSlice";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -45,8 +48,14 @@ let fetchMock: jest.Mock;
 const respond = (results: unknown[], extra: Record<string, unknown> = {}) =>
   fetchMock.mockResolvedValue({ ok: true, json: async () => ({ results, hasMore: false, nextSkip: 20, ...extra }) });
 
-const renderScreen = (onClose = jest.fn()) => {
-  render(<ChatSearchScreen conversations={conversations} userId="me" onClose={onClose} />);
+const renderScreen = (onClose = jest.fn(), loaded: unknown[] = []) => {
+  const store = configureStore({ reducer: { chat: chatReducer }, middleware: (m) => m({ serializableCheck: false, immutableCheck: false }) });
+  store.dispatch(setMessages(loaded as MessageAttributes[]));
+  render(
+    <Provider store={store}>
+      <ChatSearchScreen conversations={conversations} userId="me" onClose={onClose} />
+    </Provider>
+  );
   return onClose;
 };
 const type = (text: string) => fireEvent.change(screen.getByRole("searchbox"), { target: { value: text } });
@@ -94,7 +103,7 @@ describe("ChatSearchScreen", () => {
     type("lighthouse");
     fireEvent.click(await screen.findByRole("button", { name: /Weekend Plans/ }));
     expect(push).toHaveBeenCalledWith("/chats/group/g1?message=m1");
-    expect(onClose).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem("velo:chat-recent-searches:me") ?? "[]")).toEqual(["lighthouse"]);
   });
 
@@ -136,5 +145,20 @@ describe("ChatSearchScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close search" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers from the messages already on the device before (and without) the server", async () => {
+    fetchMock.mockRejectedValue(new Error("offline"));
+    renderScreen(jest.fn(), [hit({}) as unknown]);
+    type("lighthouse");
+    expect(screen.getByRole("button", { name: /Weekend Plans/ })).toBeTruthy();
+    expect(await screen.findByText(/Couldn't search older messages/)).toBeTruthy();
+  });
+
+  it("shows a message found both locally and on the server once", async () => {
+    respond([hit({}), hit({ _id: "m9", content: "an older lighthouse note", timestamp: "2025-01-01T00:00:00Z" })]);
+    renderScreen(jest.fn(), [hit({})]);
+    type("lighthouse");
+    await waitFor(() => expect(document.querySelectorAll('section[aria-label="Messages"] li').length).toBe(2));
   });
 });

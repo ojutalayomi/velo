@@ -59,6 +59,16 @@ describe("GET /api/chats/search", () => {
     expect(body.results[0]).toMatchObject({ _id: "m1", chatId: "c1", content: "hello there" });
   });
 
+  it("can be limited to one chat, and finds nothing in a chat the caller is not in", async () => {
+    docs = [];
+    await run({ q: "hello", chatId: "c2" });
+    expect(find.mock.calls[0][0].chatId).toEqual({ $in: ["c2"] });
+    find.mockClear();
+    const res = await run({ q: "hello", chatId: "someone-elses" });
+    expect(res.json.mock.calls[0][0].results).toEqual([]);
+    expect(find).not.toHaveBeenCalled();
+  });
+
   it("returns nothing, without querying messages, when the caller is in no chat", async () => {
     memberships = [];
     const res = await run({ q: "hello" });

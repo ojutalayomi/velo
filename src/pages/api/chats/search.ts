@@ -4,6 +4,7 @@ import { verifyToken } from "@/lib/auth";
 import { getBlockedUserIds } from "@/lib/blocks";
 import {
   buildMessageSearchFilter,
+  scopeToChat,
   SEARCH_MAX_SKIP,
   SEARCH_MAX_TIME_MS,
   SEARCH_PAGE_SIZE,
@@ -14,9 +15,10 @@ import { MongoDBClient } from "@/lib/mongodb";
 import { normalizeSearchQuery } from "@/lib/searchText";
 
 /**
- * GET /api/chats/search?q=<text>&skip=<n>
+ * GET /api/chats/search?q=<text>&skip=<n>[&chatId=<id>]
  * Messages matching the text, newest first, across the chats the caller belongs to (and has not
- * deleted). The chat list itself is searched in the browser; this finds what was said.
+ * deleted), or in just one of them with `chatId`. The browser searches what it has loaded; this
+ * finds what it hasn't.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
@@ -39,7 +41,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       .chatParticipants()
       .find({ userId, deleted: { $ne: true } }, { projection: { chatId: 1 } })
       .toArray();
-    const chatIds = memberships.map((m) => m.chatId);
+    const rawChatId = Array.isArray(req.query.chatId) ? req.query.chatId[0] : req.query.chatId;
+    const chatIds = scopeToChat(
+      memberships.map((m) => m.chatId),
+      rawChatId || undefined
+    );
     if (chatIds.length === 0) return res.status(200).json({ results: [], hasMore: false, nextSkip: skip });
 
     const blocked = await getBlockedUserIds(userId);

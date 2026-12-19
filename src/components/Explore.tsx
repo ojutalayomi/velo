@@ -2,7 +2,7 @@
 import { Play, Layers, RefreshCw, ArrowLeft, Heart, MessageCircle, Flame, TrendingUp, Users, BadgeCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { usePosts } from "@/app/providers/PostsProvider";
 import { useUser } from "@/app/providers/UserProvider";
@@ -71,17 +71,56 @@ function Stats({ post }: { post: ClientPostSchema }) {
   );
 }
 
+/** How far past the screen a video tile stays loaded. Further away than this, it is let go. */
+const VIDEO_MARGIN = "600px 0px";
+
+/**
+ * A video preview is only a real <video> while its tile is near the screen. A grid holds dozens of
+ * them, and a browser struggles to keep that many decoders alive: scrolling then flashes black,
+ * stutters or drops previews. Far away, the tile is just its grey background.
+ */
+export function LazyVideo({ src }: { src: string }) {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => setNear(!!entry?.isIntersecting), {
+      rootMargin: VIDEO_MARGIN,
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+
+  return (
+    <div ref={setNode} className="absolute inset-0">
+      {near && (
+        <video
+          // #t=0.001 makes browsers that skip preloading (Safari) still paint the first frame.
+          src={src.includes("#") ? src : `${src}#t=0.001`}
+          className="absolute inset-0 h-full w-full object-cover"
+          muted
+          playsInline
+          preload="metadata"
+          disablePictureInPicture
+          tabIndex={-1}
+        />
+      )}
+    </div>
+  );
+}
+
 function Media({ src }: { src: string }) {
   return isImageUrl(src) ? (
-    <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
-  ) : (
-    <video
+    <img
       src={src}
+      alt=""
       className="absolute inset-0 h-full w-full object-cover"
-      muted
-      playsInline
-      preload="metadata"
+      loading="lazy"
+      decoding="async"
     />
+  ) : (
+    <LazyVideo src={src} />
   );
 }
 
@@ -213,12 +252,17 @@ const Explore = () => {
   const [hotPosts, setHotPosts] = useState<ClientPostSchema[]>(() => hotCache?.posts ?? []);
   const [people, setPeople] = useState<ExplorePerson[]>(() => peopleCache?.people ?? []);
   const [followingBusy, setFollowingBusy] = useState("");
+  // A rail that has not answered yet keeps its space, so it doesn't push the grid down when it arrives.
+  const [hotPending, setHotPending] = useState(() => !hotCache);
+  const [peoplePending, setPeoplePending] = useState(() => !peopleCache);
 
   const trendsState = useSyncExternalStore(subscribeTrends, getTrendsState, getServerTrendsState);
   const trends = trendsState.snapshot?.data.slice(0, 12) ?? [];
 
   const containerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const gridTopRef = useRef<number | null>(null);
   const lastExplorePaginationRef = useRef<PaginationMeta | null>(null);
   /** Bumped on every filter change/reload so late responses from a stale feed are dropped. */
   const feedGenRef = useRef(0);
@@ -276,7 +320,8 @@ const Explore = () => {
         hotCache = { posts: data, at: Date.now() };
         setHotPosts(data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setHotPending(false));
   }, []);
 
   const loadPeople = useCallback((force = false) => {
@@ -286,7 +331,8 @@ const Explore = () => {
         peopleCache = { people: data, at: Date.now() };
         setPeople(data);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setPeoplePending(false));
   }, []);
 
   const hardReloadExplore = useCallback(() => {
@@ -389,6 +435,19 @@ const Explore = () => {
     );
   }, [filter, posts, success]);
 
+  // When something above the grid changes height (a rail arrives or goes) while the reader is already
+  // scrolled down, move the scroll by the same amount so what they are looking at stays where it was.
+  // Browsers that don't do this themselves (Safari, in particular) otherwise make the page jump.
+  useLayoutEffect(() => {
+    const root = containerRef.current;
+    const grid = gridRef.current;
+    if (!root || !grid) return;
+    const top = grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+    const before = gridTopRef.current;
+    gridTopRef.current = top;
+    if (before !== null && top !== before && root.scrollTop > 0) root.scrollTop += top - before;
+  }, [trends.length, hotPosts.length, people.length, hotPending, peoplePending, filter]);
+
   // infinite scroll sentinel
   useEffect(() => {
     const root = containerRef.current;
@@ -465,6 +524,17 @@ const Explore = () => {
           </section>
         )}
 
+        {filter === "all" && hotPending && hotPosts.length === 0 && (
+          <section className="mb-4" aria-hidden>
+            <div className="mb-2 h-5" />
+            <div className="flex gap-2 overflow-hidden px-1 pb-1">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className="aspect-3/4 w-36 shrink-0 rounded-2xl tablets:w-44" />
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Hot posts rail */}
         {filter === "all" && hotPosts.length >= 4 && (
           <section className="mb-4">
@@ -478,6 +548,17 @@ const Explore = () => {
                   post={post}
                   onClick={(id) => router.push(`/explore/reel?start=${id}`)}
                 />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {filter === "all" && peoplePending && people.length === 0 && (
+          <section className="mb-4" aria-hidden>
+            <div className="mb-2 h-6" />
+            <div className="flex gap-2 overflow-hidden px-1 pb-1">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className="h-[173px] w-32 shrink-0 rounded-2xl tablets:w-36" />
               ))}
             </div>
           </section>
@@ -526,7 +607,7 @@ const Explore = () => {
         </div>
 
         {/* Mosaic grid */}
-        <div className="grid grid-flow-dense grid-cols-3 tablets:grid-cols-4 tablets1:grid-cols-5 gap-1">
+        <div ref={gridRef} className="grid grid-flow-dense grid-cols-3 tablets:grid-cols-4 tablets1:grid-cols-5 gap-1">
           {loading ? (
             <GridSkeletons count={18} />
           ) : error ? (

@@ -45,7 +45,7 @@ interface BottombarProps {
 
 const PILL_WEIGHT = 2.3;
 
-const Root: React.FC<BottombarProps> = ({
+const Bottombar: React.FC<BottombarProps> = ({
   setLoad,
   activeRoute,
   isMoreShown,
@@ -150,14 +150,6 @@ const Root: React.FC<BottombarProps> = ({
     router.push("/" + route);
     setActiveRoute(route);
     setMoreStatus(false);
-  };
-
-  const handlePopUp = () => {
-    setPopUp(!isPopUp);
-  };
-
-  const handleClickMore = (command: string) => {
-    command === "close" ? setMoreStatus(false) : setMoreStatus(true);
   };
 
   return (
@@ -407,4 +399,4 @@ const Root: React.FC<BottombarProps> = ({
   );
 };
 
-export default Root;
+export default Bottombar;

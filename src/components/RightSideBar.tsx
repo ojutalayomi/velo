@@ -1,71 +1,44 @@
 "use client";
-import { ObjectId } from "bson";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import React from "react";
 
 import { useUser } from "@/app/providers/UserProvider";
 import { ExploreSearchPanel } from "@/components/ExploreSearchPanel";
 import { Footer } from "@/components/Footer";
 import TrendingTopics from "@/components/TrendingTopics";
-import ImageContent, { UserProfileLazyLoader } from "@/components/imageContent";
-import { Button } from "@/components/ui/button";
-import { axiosApi } from "@/lib/api";
-import { SocialMediaUser } from "@/lib/class/User";
-import { loadFeed, saveFeed } from "@/lib/feedCache";
+import ImageContent from "@/components/imageContent";
+import SidebarPeople from "@/components/SidebarPeople";
+import { useHashtagVoices } from "@/hooks/useHashtagVoices";
+import { useSidebarPeople } from "@/hooks/useSidebarPeople";
+import { sidebarContextFor } from "@/lib/sidebarContext";
 import { cn } from "@/lib/utils";
-import { RootState } from "@/redux/store";
-
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 
 const RightSideBar = ({ className, ...props }: { className?: string; props?: HTMLDivElement }) => {
   const { userdata } = useUser();
   const pathname = usePathname();
-  const [loading, setLoading] = useState(true);
-  const [suggestions, setSuggestions] = useState<SocialMediaUser[]>([]);
-  const { onlineUsers } = useSelector((state: RootState) => state.utils);
+  const context = sidebarContextFor(pathname);
+  const excluded = context.kind === "profile" || context.kind === "post" ? context.username : undefined;
+  const suggestions = useSidebarPeople(userdata._id, excluded);
+  const voices = useHashtagVoices(context.kind === "hashtag" ? context.tag : "", userdata._id);
 
-  useEffect(() => {
-    // Only fetch if userdata._id exists to avoid running the effect twice (once with undefined, once with real id)
-    if (!userdata._id) return;
-
-    setTimeout(() => {
-      setLoading(true);
-    }, 100);
-    axiosApi("/api")
-      .get("/explore/people?limit=5")
-      .then((suggestionsRes) => {
-        const root = suggestionsRes.data as { data?: SocialMediaUser[] };
-        const rows = root?.data ?? [];
-        void saveFeed("suggestions", userdata._id, rows, { skip: 0, limit: rows.length, hasMore: false });
-        setSuggestions(
-          rows.filter(
-            (d: SocialMediaUser) =>
-              d.isFollowing === false && d._id.toString() !== userdata._id.toString()
-          )
-        );
-      })
-      .catch(async (error) => {
-        console.error("Error fetching suggestions:", error);
-        // Offline: show the people suggested the last time this device was online.
-        const saved = await loadFeed<SocialMediaUser>("suggestions", userdata._id);
-        if (saved) {
-          setSuggestions(
-            saved.data.filter(
-              (d) => d.isFollowing === false && d._id.toString() !== userdata._id.toString()
-            )
-          );
-        }
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [userdata._id]);
-
-  function handleFollow(_id: ObjectId): void {
-    console.log(_id);
-  }
+  // Someone already listed under the hashtag is not suggested again below it.
+  const listed = new Set(context.kind === "hashtag" ? voices.people.map((person) => person._id) : []);
+  const suggestedPeople = suggestions.people.filter((person) => !listed.has(person._id));
+  const showOwnCard = context.kind !== "discover";
+  const peopleBlock =
+    context.kind === "profile" || context.kind === "post" ? (
+      <SidebarPeople title="More people to follow" people={suggestedPeople} loading={suggestions.loading} />
+    ) : (
+      <SidebarPeople title="Suggested for you" people={suggestedPeople} loading={suggestions.loading} />
+    );
+  const trendsBlock = (
+    <div className="relative z-0 mx-4">
+      <TrendingTopics
+        exclude={context.kind === "hashtag" ? context.tag : undefined}
+        title={context.kind === "hashtag" ? "Other trends" : "Trending"}
+      />
+    </div>
+  );
 
   return (
     <div
@@ -81,70 +54,37 @@ const RightSideBar = ({ className, ...props }: { className?: string; props?: HTM
       </div>
       <div className="mx-auto max-h-full max-w-md space-y-4 overflow-auto">
 
-        {/* User Profile */}
-        <div className="relative z-0 mx-4">
-          <ImageContent userdata={userdata} />
-        </div>
-
-        {/* Suggestions Section */}
-        <div className="relative z-0 mx-4 max-h-[70%] overflow-auto rounded-xl bg-white p-4 shadow-xs dark:bg-zinc-800">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Suggested for you</h2>
-            <a href="#" className="text-sm text-brand transition-colors hover:text-brand/80">
-              See All
-            </a>
+        {showOwnCard && (
+          <div className="relative z-0 mx-4">
+            <ImageContent userdata={userdata} />
           </div>
+        )}
 
-          <div className="space-y-4">
-            {loading ? (
-              <RenderLoadingPlaceholder />
-            ) : (
-              suggestions.map((suggestion, index) => (
-                <Link
-                  key={suggestion._id.toString()}
-                  href={`/${suggestion.username}`}
-                  className="group flex items-center justify-between gap-3"
-                >
-                  <div className="relative">
-                    <Avatar className="shadow-xl">
-                      <AvatarImage
-                        src={suggestion.displayPicture}
-                        className="rounded-full object-cover"
-                      />
-                      <AvatarFallback className="outline-solid">{suggestion.username?.slice(0, 2)}</AvatarFallback>
-                    </Avatar>
-                    {onlineUsers.includes(suggestion?._id.toString()) && (
-                      <div className="absolute -bottom-1 -right-1 size-3 rounded-full border-2 border-white bg-green-500 dark:border-zinc-800" />
-                    )}
-                  </div>
-                  <div className="flex-1 overflow-auto">
-                    <div>
-                      <p className="truncate text-sm font-medium">{suggestion.username}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {index === 3 ? "New to OyaGist" : "Suggested for you"}
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    variant={"link"}
-                    className="text-sm font-medium text-brand transition-colors hover:text-brand/80"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      handleFollow(suggestion._id);
-                    }}
-                  >
-                    Follow
-                  </Button>
-                </Link>
-              ))
-            )}
-          </div>
-        </div>
+        {context.kind === "hashtag" && (
+          <SidebarPeople
+            title={`Posting about #${context.tag}`}
+            people={voices.people}
+            loading={voices.loading}
+            emptyText="No one new to follow in this topic yet."
+          />
+        )}
 
-        {/* Trends Section */}
-        <div className="relative z-0 mx-4">
-          <TrendingTopics />
-        </div>
+        {context.kind === "discover" ? (
+          <>
+            {trendsBlock}
+            {peopleBlock}
+          </>
+        ) : context.kind === "hashtag" ? (
+          <>
+            {trendsBlock}
+            {peopleBlock}
+          </>
+        ) : (
+          <>
+            {peopleBlock}
+            {trendsBlock}
+          </>
+        )}
 
         {/* Footer */}
         <Footer />
@@ -154,13 +94,3 @@ const RightSideBar = ({ className, ...props }: { className?: string; props?: HTM
 };
 
 export default RightSideBar;
-
-function RenderLoadingPlaceholder() {
-  return (
-    <div className="flex cursor-progress flex-col space-y-3">
-      {[...Array(6)].map((_, i) => (
-        <UserProfileLazyLoader key={i++} />
-      ))}
-    </div>
-  );
-}

@@ -14,7 +14,16 @@ import {
 
 const formatCount = (n: number) => n.toLocaleString("en-US");
 
-export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sidebar" | "page" }) {
+export default function TrendingTopics({
+  variant = "sidebar",
+  exclude,
+  title = "Trending",
+}: {
+  variant?: "sidebar" | "page";
+  /** A trend to leave out, e.g. the hashtag whose page is open. */
+  exclude?: string;
+  title?: string;
+}) {
   const { snapshot, loading, error } = useSyncExternalStore(
     subscribeTrends,
     getTrendsState,
@@ -23,7 +32,8 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
   const headingId = useId();
   const isPage = variant === "page";
   const limit = isPage ? TREND_MAX_LIMIT : TREND_SIDEBAR_LIMIT;
-  const trends = snapshot?.data.slice(0, limit) ?? [];
+  const skip = exclude?.toLowerCase();
+  const trends = (snapshot?.data ?? []).filter((t) => t.tag.toLowerCase() !== skip).slice(0, limit);
   const maxPosts = Math.max(1, ...trends.map((t) => t.postCount));
 
   useEffect(() => {
@@ -199,7 +209,7 @@ export default function TrendingTopics({ variant = "sidebar" }: { variant?: "sid
     >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 id={headingId} className="text-lg font-semibold">
-          Trending
+          {title}
         </h2>
         <Link href="/trending" className="text-sm text-brand transition-colors hover:text-brand/80">
           See All

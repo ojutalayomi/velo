@@ -10,6 +10,7 @@ import {
   Compass,
   Bookmark,
   TrendingUp,
+  MessageCirclePlus,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -152,15 +153,17 @@ const Bottombar: React.FC<BottombarProps> = ({
     setMoreStatus(false);
   };
 
+  const isChatPage = pathname === '/chats';
+
   return (
     <>
       {/* Floating compose button, like X */}
       <button
-        aria-label="Compose post"
-        onClick={() => handleClick("compose/post")}
-        className={`fixed bottom-20 right-4 z-50 flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg tablets:hidden ${hideBar ? "translate-y-16" : ""} transition-transform duration-200 ${(routes.includes(activeRoute) || pathname?.includes("/accounts") || pathname?.includes("/compose") || pathname?.includes("/chats")) && "hidden"}`}
+        aria-label={isChatPage ? "Start a new chat" : "Compose post"}
+        onClick={() => handleClick(isChatPage ? "chats/compose" : "compose/post")}
+        className={`fixed bottom-20 right-4 z-50 flex size-14 items-center justify-center rounded-full bg-brand text-white shadow-lg tablets:hidden ${hideBar ? "translate-y-16" : ""} transition-transform duration-200 ${(routes.includes(activeRoute) || pathname?.includes("/accounts") || pathname?.includes("/compose") || pathname?.includes("/chats/")) && "hidden"}`}
       >
-        <SquarePen size={24} />
+        {isChatPage ? <MessageCirclePlus size={24} /> : <SquarePen size={24} />}
       </button>
       <div
         className={cn(

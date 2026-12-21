@@ -10,6 +10,7 @@ import { createThrottleDb } from "./helpers/throttleDb";
 
 const deleteMany = jest.fn();
 const closeUserSockets = jest.fn();
+const sendNotice = jest.fn();
 let users: ReturnType<typeof createFakeUsers>;
 let throttleDb: ReturnType<typeof createThrottleDb>;
 
@@ -21,6 +22,10 @@ jest.mock("@/lib/mongodb", () => ({
   },
 }));
 
+jest.mock("@/lib/securityNotice", () => ({
+  sendSecurityNotice: (...a: unknown[]) => sendNotice(...a),
+  requestInfo: () => ({ userAgent: "jest", origin: {} }),
+}));
 jest.mock("@/lib/socket", () => ({ closeUserSockets: (...a: unknown[]) => closeUserSockets(...a) }));
 
 const NEW = "N3w!Passw0rd#2026";
@@ -41,6 +46,7 @@ beforeEach(() => {
   delete process.env.VERCEL;
   secret = newSecret();
   deleteMany.mockReset().mockResolvedValue({ deletedCount: 2 });
+  sendNotice.mockReset().mockResolvedValue(undefined);
   closeUserSockets.mockReset().mockResolvedValue(true);
   throttleDb = createThrottleDb();
   users = createFakeUsers([
@@ -56,6 +62,7 @@ afterEach(() => hash.mockRestore());
 it("sets the new password, confirms the address and spends the link", async () => {
   const out = await call({ token: secret, password: NEW });
   expect(out.status).toBe(200);
+  expect(sendNotice).toHaveBeenCalledWith("id1", "password_changed", expect.anything());
   expect(users.docs[0]).toMatchObject({ password: "new-hash", isEmailConfirmed: true });
   for (const gone of ["resetToken", "resetTokenExpiry", "confirmationToken", "signupNonceHash"]) {
     expect(users.docs[0][gone]).toBeUndefined();

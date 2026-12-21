@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { hashSecret, looksLikeSecret } from "@/lib/accountTokens";
 import { clientAddress, consumeThrottles, resetSubmitThrottleRules } from "@/lib/authThrottle";
 import { MongoDBClient } from "@/lib/mongodb";
+import { requestInfo, sendSecurityNotice } from "@/lib/securityNotice";
 import { revokeUserSessions } from "@/lib/sessions";
 import { isValidPassword, PASSWORD_RULE_MESSAGE } from "@/lib/passwordPolicy";
 
@@ -59,6 +60,8 @@ export async function POST(request: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: INVALID_LINK }, { status: 400 });
     }
+
+    await sendSecurityNotice(String(user._id), "password_changed", requestInfo(request.headers));
 
     // Whoever held the old password, or a stolen session, is signed out everywhere. If this fails
     // the new password still stands, but the person must hear that the sessions are not closed.

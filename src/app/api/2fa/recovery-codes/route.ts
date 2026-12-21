@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { requestInfo, sendSecurityNotice } from "@/lib/securityNotice";
 import { regenerateRecoveryCodes, verifySecondFactor } from "@/lib/twoFactor";
 import { noStore, readBody, requireUser, throttleCodeAttempt } from "@/lib/twoFactorRoute";
 
@@ -16,6 +17,7 @@ export async function POST(request: NextRequest) {
     }
     const recoveryCodes = await regenerateRecoveryCodes(auth.userId);
     if (!recoveryCodes) return NextResponse.json({ message: "Two-factor sign-in is not on" }, { status: 409 });
+    await sendSecurityNotice(auth.userId, "recovery_codes_regenerated", requestInfo(request.headers));
     return NextResponse.json({ data: { recoveryCodes } }, { headers: noStore });
   } catch (error) {
     console.error("2FA recovery codes error:", error);

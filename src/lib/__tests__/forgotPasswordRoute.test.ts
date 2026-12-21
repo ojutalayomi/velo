@@ -13,6 +13,8 @@ let users: ReturnType<typeof createFakeUsers>;
 let throttleDb: ReturnType<typeof createThrottleDb>;
 
 jest.mock("next/headers", () => ({ headers: async () => new Headers({ host: "evil.example" }) }));
+const applyDue = jest.fn();
+jest.mock("@/lib/emailChange", () => ({ applyDueEmailChanges: (...a: unknown[]) => applyDue(...a) }));
 jest.mock("@/lib/email", () => ({ passwordResetEmail: (...a: unknown[]) => passwordResetEmail(...a) }));
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
@@ -39,6 +41,7 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_BASE_URL = "https://velo.test";
   delete process.env.VERCEL;
   passwordResetEmail.mockReset();
+  applyDue.mockReset().mockResolvedValue(undefined);
   throttleDb = createThrottleDb();
   users = createFakeUsers([confirmed, { _id: "id2", email: "pending@example.com", firstname: "P", lastname: "P", isEmailConfirmed: false }]);
 });
@@ -53,6 +56,11 @@ it("emails a link for a confirmed account, and stores only the hash of its secre
   expect(users.docs[0].resetToken).toBe(hashSecret(secret));
   expect(JSON.stringify(users.docs[0])).not.toContain(secret);
   expect(users.docs[0].resetTokenExpiry as number).toBeGreaterThan(Date.now());
+});
+
+it("applies an email change whose hold is over before looking the address up", async () => {
+  await call({ email: "ada@example.com" });
+  expect(applyDue).toHaveBeenCalledWith({ email: "ada@example.com" });
 });
 
 it("builds the link from the configured address, never from the Host header", async () => {

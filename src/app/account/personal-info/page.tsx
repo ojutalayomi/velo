@@ -1,11 +1,12 @@
 "use client";
-import { Loader2, Lock, UserPen } from "lucide-react";
+import { Loader2, UserPen } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 
 import { useUser } from "@/app/providers/UserProvider";
 import { LocationPicker } from "@/components/LocationPicker";
+import { EmailChangeSetting } from "@/components/settings/EmailChangeSetting";
 import { SettingsGroup, SettingsHeader, SettingsRow } from "@/components/settings/SettingsUI";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,16 +111,7 @@ const PersonalInfoPage = () => {
             </p>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
-            <div className="relative">
-              <Input id="email" value={userdata?.email || ""} readOnly disabled className="pr-9" />
-              <Lock className="absolute right-3 top-2.5 size-4 text-gray-400" />
-            </div>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Your email can&apos;t be changed here.
-            </p>
-          </div>
+          <EmailChangeSetting email={userdata?.email || ""} />
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-1.5">

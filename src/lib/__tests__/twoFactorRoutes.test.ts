@@ -10,6 +10,7 @@ import { createThrottleDb } from "./helpers/throttleDb";
 
 const setSession = jest.fn();
 const sendAlert = jest.fn();
+const sendNotice = jest.fn();
 const verifySecondFactor = jest.fn();
 const confirmSetup = jest.fn();
 const disableTwoFactor = jest.fn();
@@ -24,6 +25,10 @@ jest.mock("next/headers", () => ({
   headers: async () => new Headers({ "user-agent": "jest-agent", "x-forwarded-for": "5.5.5.5" }),
 }));
 jest.mock("@/lib/auth", () => ({ setCookie: jest.fn(), getSessionUserId: async () => sessionUser }));
+jest.mock("@/lib/securityNotice", () => ({
+  sendSecurityNotice: (...a: unknown[]) => sendNotice(...a),
+  requestInfo: () => ({ userAgent: "jest", origin: {} }),
+}));
 jest.mock("@/lib/signInAlert", () => ({ sendSignInAlert: (...a: unknown[]) => sendAlert(...a) }));
 jest.mock("@/lib/twoFactor", () => ({
   verifySecondFactor: (...a: unknown[]) => verifySecondFactor(...a),
@@ -67,7 +72,7 @@ beforeEach(() => {
   process.env.JWT_SECRET = "test-secret";
   process.env.VERCEL = "1";
   throttleDb = createThrottleDb();
-  [setSession, sendAlert, verifySecondFactor, confirmSetup, disableTwoFactor, updateOne].forEach((m) => m.mockReset());
+  [setSession, sendAlert, sendNotice, verifySecondFactor, confirmSetup, disableTwoFactor, updateOne].forEach((m) => m.mockReset());
   sessionUser = U;
   userDoc = { _id: U, username: "ada", email: "ada@example.com" };
 });
@@ -134,12 +139,14 @@ describe("POST /api/2fa/disable", () => {
     verifySecondFactor.mockResolvedValue({ ok: false });
     expect((await disable(post("/api/2fa/disable", { code: "000000" }))).status).toBe(400);
     expect(disableTwoFactor).not.toHaveBeenCalled();
+    expect(sendNotice).not.toHaveBeenCalled();
   });
 
   it("turns it off on a right code", async () => {
     verifySecondFactor.mockResolvedValue({ ok: true, method: "totp", recoveryLeft: 3 });
     expect((await disable(post("/api/2fa/disable", { code: "123456" }))).status).toBe(200);
     expect(disableTwoFactor).toHaveBeenCalledWith(U);
+    expect(sendNotice).toHaveBeenCalledWith(U, "two_factor_disabled", expect.anything());
   });
 });
 
@@ -150,10 +157,12 @@ describe("POST /api/2fa/enable", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: { recoveryCodes: ["aaaaa-bbbbb"] } });
     expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(sendNotice).toHaveBeenCalledWith(U, "two_factor_enabled", expect.anything());
   });
 
   it("says so on a wrong code", async () => {
     confirmSetup.mockResolvedValue(null);
     expect((await enable(post("/api/2fa/enable", { code: "000000" }))).status).toBe(400);
+    expect(sendNotice).not.toHaveBeenCalled();
   });
 });

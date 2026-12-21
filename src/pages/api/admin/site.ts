@@ -5,7 +5,10 @@ import { MongoDBClient } from "@/lib/mongodb";
 import { cleanReadOnlyMessage, SITE_SETTINGS_ID } from "@/lib/readOnly";
 import { clearReadOnlyCache } from "@/lib/readOnlyState";
 
-/** The site-wide switches. GET reads them; PATCH `{ readOnly, message? }` turns read-only mode on or off. */
+/**
+ * The site-wide switches. GET reads them; PATCH `{ readOnly, message? }` turns read-only mode on or off,
+ * PATCH `{ allowEmailChange }` lets people change their email address or stops them.
+ */
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
@@ -17,12 +20,27 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     if (req.method === "GET") {
       const doc = await settings.findOne({ _id: SITE_SETTINGS_ID as never });
       return res.status(200).json({
-        data: { readOnly: doc?.readOnly === true, message: doc?.readOnlyMessage ?? "", since: doc?.readOnlySince ?? null },
+        data: {
+          readOnly: doc?.readOnly === true,
+          message: doc?.readOnlyMessage ?? "",
+          since: doc?.readOnlySince ?? null,
+          allowEmailChange: doc?.allowEmailChange !== false,
+        },
       });
     }
 
     if (req.method === "PATCH") {
-      const { readOnly, message } = req.body || {};
+      const { readOnly, message, allowEmailChange } = req.body || {};
+      // Whether people may change their email address. Its own switch: it does not touch read-only mode.
+      if (readOnly === undefined && typeof allowEmailChange === "boolean") {
+        await settings.updateOne({ _id: SITE_SETTINGS_ID as never }, { $set: { allowEmailChange } }, { upsert: true });
+        await logAdminAction({
+          adminId: admin._id,
+          action: allowEmailChange ? "site_email_change_on" : "site_email_change_off",
+          targetId: SITE_SETTINGS_ID,
+        });
+        return res.status(200).json({ data: { allowEmailChange } });
+      }
       if (typeof readOnly !== "boolean") return res.status(400).json({ message: "Invalid request" });
       const text = cleanReadOnlyMessage(message);
       await settings.updateOne(

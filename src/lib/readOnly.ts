@@ -32,6 +32,7 @@ const EXEMPT_PREFIXES = [
   "/api/2fa",
   "/api/socket-token",
   "/api/forgot-password",
+  "/api/account/email/cancel",
   "/api/reset-password",
   "/api/admin",
   "/api/site-status",

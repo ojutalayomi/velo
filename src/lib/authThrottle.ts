@@ -117,8 +117,19 @@ export function oauthThrottleRules(address: string): ThrottleRule[] {
  * consent. Both are signed and single-purpose, so guessing is not the worry; each call costs
  * database reads, and the second one can start a session.
  */
-export function emailLinkThrottleRules(step: "confirm-link" | "provider-consent", address: string): ThrottleRule[] {
+export function emailLinkThrottleRules(step: "confirm-link" | "provider-consent" | "email-change-link", address: string): ThrottleRule[] {
   return whenKnown(address, [{ name: `${step}-address`, subject: address, limit: 30, windowSeconds: 10 * 60 }]);
+}
+
+/**
+ * Asking to change the address needs the password (and a code), so every try counts: a few per
+ * account whatever the address, a bounded number per address.
+ */
+export function emailChangeThrottleRules(userId: string, address: string): ThrottleRule[] {
+  return [
+    ...whenKnown(address, [{ name: "email-change-address", subject: address, limit: 30, windowSeconds: 60 * 60 }]),
+    { name: "email-change-account", subject: userId, limit: 8, windowSeconds: 60 * 60 },
+  ];
 }
 
 /**

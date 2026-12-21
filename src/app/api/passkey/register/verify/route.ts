@@ -4,6 +4,7 @@ import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 
 import { getSessionUserId } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { requestInfo, sendSecurityNotice } from "@/lib/securityNotice";
 import {
   getDeviceName,
   registrationToPasskeyCredential,
@@ -81,6 +82,8 @@ export async function POST(request: NextRequest) {
         $unset: { passkeyChallenge: "" },
       }
     );
+
+    await sendSecurityNotice(userId, "passkey_added", requestInfo(request.headers));
 
     return NextResponse.json({
       verified: true,

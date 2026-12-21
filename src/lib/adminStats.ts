@@ -67,3 +67,15 @@ export async function getSiteReadOnly(): Promise<{ on: boolean; message: string 
     return { on: false, message: "" };
   }
 }
+
+/** Whether people may change their email address (on unless an admin switched it off). */
+export async function getAllowEmailChange(): Promise<boolean> {
+  try {
+    const db = await new MongoDBClient().init();
+    const doc = await (await db.getDb()).collection("Site_Settings").findOne({ _id: SITE_SETTINGS_ID as never });
+    return doc?.allowEmailChange !== false;
+  } catch (error) {
+    console.error("Could not read the email change setting:", error);
+    return true;
+  }
+}

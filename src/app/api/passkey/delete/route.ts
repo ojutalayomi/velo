@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 
 import { getSessionUserId } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { requestInfo, sendSecurityNotice } from "@/lib/securityNotice";
 
 /**
  * Delete a passkey
@@ -36,6 +37,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ message: "Passkey not found" }, { status: 404 });
     }
 
+    await sendSecurityNotice(userId, "passkey_removed", requestInfo(request.headers));
     return NextResponse.json({ message: "Passkey deleted successfully" });
   } catch (error) {
     console.error("Error deleting passkey:", error);

@@ -11,6 +11,7 @@ import { sendSignInAlert } from "@/lib/signInAlert";
 import { isTwoFactorEnabled } from "@/lib/twoFactor";
 import { signLoginChallenge } from "@/lib/twoFactorChallenge";
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
+import { applyDueEmailChanges } from "@/lib/emailChange";
 import { MongoDBClient } from "@/lib/mongodb";
 import { AccountSuspendedError, SUSPENDED_MESSAGE } from "@/lib/suspension";
 import { timeFormatter } from "@/templates/PostProps";
@@ -47,6 +48,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     }
 
     const collection = db.users();
+    // An email change whose 24 hours are over takes effect before the address is looked up.
+    if (identifier.includes("@")) await applyDueEmailChanges({ email: identifier });
     const user = new SocialMediaUser(
       // Usernames cannot contain "@", so the two kinds of identifier never overlap.
       (identifier.includes("@")

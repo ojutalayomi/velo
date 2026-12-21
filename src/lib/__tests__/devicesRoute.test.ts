@@ -22,6 +22,8 @@ jest.mock("mongodb", () => ({
   },
 }));
 jest.mock("@/lib/auth", () => ({ verifyToken: async () => (sessionUser ? { _id: sessionUser } : null) }));
+const sendSecurityNotice = jest.fn();
+jest.mock("@/lib/securityNotice", () => ({ sendSecurityNotice: (...a: unknown[]) => sendSecurityNotice(...a) }));
 jest.mock("@/lib/socket", () => ({ closeUserSockets: (...a: unknown[]) => closeUserSockets(...a) }));
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
@@ -39,7 +41,7 @@ const CURRENT = "current-token";
 
 function call(method: string, body?: unknown) {
   const res = { status: jest.fn().mockReturnThis(), json: jest.fn(), setHeader: jest.fn() };
-  const req = { method, body, cookies: { velo_12: CURRENT } };
+  const req = { method, body, cookies: { velo_12: CURRENT }, headers: { "user-agent": "jest" } };
   return handle(req as never, res as never).then(() => res);
 }
 
@@ -123,6 +125,7 @@ describe("DELETE one device", () => {
 describe("DELETE all other devices", () => {
   it("ends every other session of this user, keeps this one, and leaves other users alone", async () => {
     const res = await call("DELETE", { all: true });
+    expect(sendSecurityNotice).toHaveBeenCalledWith(expect.any(String), "sessions_ended", expect.anything());
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ended: 2 }));
     expect(tokens.rows.map((r) => r.tokenHash).sort()).toEqual([hashSecret(CURRENT), hashSecret("someone-elses")].sort());

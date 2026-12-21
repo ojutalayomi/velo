@@ -29,11 +29,33 @@ beforeEach(() => {
   jest.spyOn(console, "error").mockImplementation(() => {});
 });
 
+describe("admin site email changes", () => {
+  it("reports them as allowed unless switched off", async () => {
+    findOne.mockResolvedValue({ allowEmailChange: false });
+    const res = await call("GET");
+    expect(res.json).toHaveBeenCalledWith({ data: expect.objectContaining({ allowEmailChange: false }) });
+  });
+
+  it("turns them off, logs it, and leaves read-only mode alone", async () => {
+    const res = await call("PATCH", { allowEmailChange: false });
+    expect(updateOne.mock.calls[0][1]).toEqual({ $set: { allowEmailChange: false } });
+    expect(updateOne.mock.calls[0][2]).toEqual({ upsert: true });
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ action: "site_email_change_off" }));
+    expect(clearCache).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it("turns them back on", async () => {
+    await call("PATCH", { allowEmailChange: true });
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ action: "site_email_change_on" }));
+  });
+});
+
 describe("admin site read-only", () => {
   it("reads the switch", async () => {
     findOne.mockResolvedValue({ readOnly: true, readOnlyMessage: "Back at 5" });
     const res = await call("GET");
-    expect(res.json).toHaveBeenCalledWith({ data: { readOnly: true, message: "Back at 5", since: null } });
+    expect(res.json).toHaveBeenCalledWith({ data: { readOnly: true, message: "Back at 5", since: null, allowEmailChange: true } });
   });
 
   it("turns it on with a message, clears the cache and logs it", async () => {

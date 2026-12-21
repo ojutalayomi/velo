@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { requestInfo, sendSecurityNotice } from "@/lib/securityNotice";
 import { disableTwoFactor, verifySecondFactor } from "@/lib/twoFactor";
 import { readBody, requireUser, throttleCodeAttempt } from "@/lib/twoFactorRoute";
 
@@ -15,6 +16,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "That code isn't right." }, { status: 400 });
     }
     await disableTwoFactor(auth.userId);
+    await sendSecurityNotice(auth.userId, "two_factor_disabled", requestInfo(request.headers));
     return NextResponse.json({ data: { enabled: false } });
   } catch (error) {
     console.error("2FA disable error:", error);

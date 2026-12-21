@@ -5,6 +5,7 @@ import validator from "validator";
 import { hashSecret, newSecret, RESET_TTL_MS } from "@/lib/accountTokens";
 import { clientAddress, consumeThrottles, resetRequestThrottleRules } from "@/lib/authThrottle";
 import { passwordResetEmail } from "@/lib/email";
+import { applyDueEmailChanges } from "@/lib/emailChange";
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { siteUrl } from "@/lib/siteUrl";
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
     // After the response is sent, so an address with no account is not quicker to answer.
     after(async () => {
       try {
+        await applyDueEmailChanges({ email });
         const user = await db.users().findOne({ email }, { collation: EMAIL_COLLATION });
         // Only an address that has been confirmed: nobody can use a link to take over an unconfirmed sign-up.
         if (!user || !user.isEmailConfirmed) return;

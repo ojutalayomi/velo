@@ -10,6 +10,8 @@ const sendEmail = jest.fn(); // the sign-in alert
 const isTwoFactorEnabled = jest.fn();
 let throttleDocs: Map<string, { count: number }>;
 
+const applyDue = jest.fn();
+jest.mock("@/lib/emailChange", () => ({ applyDueEmailChanges: (...a: unknown[]) => applyDue(...a) }));
 jest.mock("@/lib/signInAlert", () => ({ sendSignInAlert: (...a: unknown[]) => sendEmail(...a) }));
 jest.mock("@/lib/twoFactor", () => ({ isTwoFactorEnabled: (...a: unknown[]) => isTwoFactorEnabled(...a) }));
 jest.mock("@/lib/twoFactorChallenge", () => ({ signLoginChallenge: async (id: string) => `challenge-for-${id}` }));
@@ -98,11 +100,20 @@ beforeEach(() => {
   process.env.JWT_SECRET = "test-secret";
   delete process.env.VERCEL;
   throttleDocs = new Map();
-  [findOne, updateOne, setSession, sendEmail].forEach((m) => m.mockReset());
+  [findOne, updateOne, setSession, sendEmail, applyDue].forEach((m) => m.mockReset());
+  applyDue.mockResolvedValue(undefined);
   sendEmail.mockResolvedValue(undefined);
   isTwoFactorEnabled.mockReset();
   isTwoFactorEnabled.mockResolvedValue(false);
   findOne.mockResolvedValue(account());
+});
+
+it("applies an email change whose hold is over before looking up an email, but not for a username", async () => {
+  await login("Ada@Example.com", PASSWORD);
+  expect(applyDue).toHaveBeenCalledWith({ email: "Ada@Example.com" });
+  applyDue.mockClear();
+  await login("ada", PASSWORD);
+  expect(applyDue).not.toHaveBeenCalled();
 });
 
 it("signs in with the right password", async () => {

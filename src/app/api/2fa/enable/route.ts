@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { requestInfo, sendSecurityNotice } from "@/lib/securityNotice";
 import { confirmSetup } from "@/lib/twoFactor";
 import { noStore, readBody, requireUser, throttleCodeAttempt } from "@/lib/twoFactorRoute";
 
@@ -15,6 +16,7 @@ export async function POST(request: NextRequest) {
     if (!done) {
       return NextResponse.json({ message: "That code isn't right. Check the app and try again." }, { status: 400 });
     }
+    await sendSecurityNotice(auth.userId, "two_factor_enabled", requestInfo(request.headers));
     return NextResponse.json({ data: { recoveryCodes: done.recoveryCodes } }, { headers: noStore });
   } catch (error) {
     console.error("2FA enable error:", error);

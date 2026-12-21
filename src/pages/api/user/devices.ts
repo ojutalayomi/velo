@@ -3,6 +3,8 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { sendSecurityNotice } from "@/lib/securityNotice";
+import { originFromNodeHeaders } from "@/lib/sessionOrigin";
 import { closeUserSockets } from "@/lib/socket";
 import { forgetSessionRow, isRowOf, revokeUserSessions, rowKey } from "@/lib/sessions";
 import type { Payload } from "@/lib/types/type";
@@ -49,6 +51,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     // "Sign out of every other device": the one making the request stays signed in.
     if (all === true) {
       const ended = await revokeUserSessions(payload._id, { exceptToken: cookie });
+      await sendSecurityNotice(payload._id, "sessions_ended", {
+        userAgent: String(req.headers["user-agent"] || ""),
+        origin: originFromNodeHeaders(req.headers, req.socket?.remoteAddress),
+      });
       return res.status(200).json({ message: "Signed out of other devices", ended });
     }
 

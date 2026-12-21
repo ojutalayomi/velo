@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import Wrapper from "./AccountComponentWrapper";
 import { Button } from "./ui/button";
@@ -19,6 +19,28 @@ const ResetPassword: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Ask the server whether the link is still good before showing the form. Only a clear "no" blocks:
+  // if the check itself fails (offline, rate limit) the form shows and the submit decides.
+  const [link, setLink] = useState<"checking" | "valid" | "invalid">("checking");
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    fetch("/api/reset-password/check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        setLink(response.ok && data.valid === false ? "invalid" : "valid");
+      })
+      .catch((err) => {
+        if (err?.name !== "AbortError") setLink("valid");
+      });
+    return () => controller.abort();
+  }, [token]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,6 +97,22 @@ const ResetPassword: React.FC = () => {
               Request a new one
             </Link>
           </p>
+        ) : link === "checking" ? (
+          <div className="flex justify-center py-6" role="status" aria-label="Checking your link">
+            <div className="loader show"></div>
+          </div>
+        ) : link === "invalid" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-destructive" role="alert">
+              This link has expired or was already used.
+            </p>
+            <Button
+              render={<Link href="/accounts/forgot-password" />}
+              className="h-10 w-full bg-brand font-semibold text-white hover:bg-brand/90"
+            >
+              Request a new link
+            </Button>
+          </div>
         ) : (
           <form className="space-y-3" onSubmit={handleSubmit}>
             <div className="flex flex-col gap-1.5">

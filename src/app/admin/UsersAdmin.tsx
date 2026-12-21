@@ -17,10 +17,11 @@ interface AdminUserRow {
   displayPicture?: string;
   verified?: boolean;
   suspended?: boolean;
+  readOnly?: boolean;
   role?: string;
 }
 
-type Action = "verify" | "unverify" | "suspend" | "unsuspend";
+type Action = "verify" | "unverify" | "suspend" | "unsuspend" | "readonly" | "unreadonly";
 
 export default function UsersAdmin() {
   const [q, setQ] = useState("");
@@ -108,6 +109,7 @@ export default function UsersAdmin() {
                   )}
                   {u.verified && <Badge tone="brand">verified</Badge>}
                   {u.suspended && <Badge tone="red">suspended</Badge>}
+                  {u.readOnly && <Badge tone="amber">read-only</Badge>}
                 </p>
                 <p className="truncate text-sm text-gray-500 dark:text-gray-400">
                   @{u.username} · {u.email}
@@ -120,6 +122,15 @@ export default function UsersAdmin() {
               >
                 {u.verified ? "Unverify" : "Verify"}
               </Button>
+              {u.role !== "admin" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => act(u._id, u.readOnly ? "unreadonly" : "readonly")}
+                >
+                  {u.readOnly ? "Allow posting" : "Make read-only"}
+                </Button>
+              )}
               {u.role !== "admin" && (
                 <Button
                   size="sm"

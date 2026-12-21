@@ -66,6 +66,8 @@ export interface User {
   /** Set only directly in the database. Never writable from the client. */
   role?: UserRole;
   suspended?: boolean;
+  /** Set by an admin: the account can read but not post, send or change anything. */
+  readOnly?: boolean;
   theme?: Theme;
   /** Phone bottom bar style and labels (see lib/bottomBarStore.ts). */
   bottomBar?: { style: "classic" | "pill" | "floating" | "indicator"; labels: boolean };

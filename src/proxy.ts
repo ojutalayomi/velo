@@ -7,6 +7,8 @@ import { clientAddress } from "@/lib/authThrottle";
 import { getRedis } from "@/lib/redis";
 import { clearedSessionCookieOptions } from "@/lib/sessionCookie";
 import { consumeRedisThrottles } from "@/lib/redisThrottle";
+import { isBlockedWhenReadOnly, readOnlyReason } from "@/lib/readOnly";
+import { getReadOnlyState } from "@/lib/readOnlyState";
 import { isSessionActive } from "@/lib/sessions";
 
 /** A slow Redis must not slow every API call: past this the request goes through uncounted. */
@@ -119,6 +121,12 @@ export default async function proxy(request: NextRequest) {
       redirect.cookies.set("velo_12", "", clearedSessionCookieOptions());
     }
     return redirect;
+  }
+
+  // Read-only mode (whole site or this account): writes stop here, reads go on.
+  if (pathname.startsWith("/api/") && isBlockedWhenReadOnly(request.method, pathname)) {
+    const message = readOnlyReason(await getReadOnlyState(await signedInUserId(request)));
+    if (message) return NextResponse.json({ message, code: "read_only" }, { status: 403 });
   }
 
   if (isThrottledApiPath(pathname)) {

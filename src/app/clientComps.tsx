@@ -16,6 +16,7 @@ import "@ojutalayomi/react-textarea-enhanced/dist/index.css";
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
+import ReadOnlyBanner from "@/components/ReadOnlyBanner";
 import Bottombar from "@/components/Bottombar";
 import NewChatMenu from "@/components/ComposeChat";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -320,6 +321,9 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       );
       if (!convo) return;
       dispatch(updateConversation({ id: convo.id, updates: { timestamp: lastActive } }));
+    });
+    socket.on("readOnly", (data: { message?: string }) => {
+      toast.error(data?.message || "Read-only mode is on");
     });
     socket.on(
       "chatError",
@@ -750,6 +754,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
             ) : null}
             {/* <pre data-testid="client-component">{JSON.stringify(user, null, 2)}</pre>; */}
             <div id="detail" className="bg-gray-50 dark:bg-zinc-950">
+              {!hideChrome && <ReadOnlyBanner />}
               {!hideChrome && <AnnouncementBanner />}
               {children}
               {showProfilePicture && <UserPhoto />}

@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { describeAction, timeAgo } from "@/lib/adminFormat";
-import { getAdminOverview } from "@/lib/adminStats";
+import { getAdminOverview, getSiteReadOnly } from "@/lib/adminStats";
+
+import ReadOnlyToggle from "./ReadOnlyToggle";
 
 export const metadata: Metadata = {
   title: "Admin · Overview",
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
 const fmt = (n: number) => n.toLocaleString("en");
 
 export default async function AdminOverviewPage() {
-  const o = await getAdminOverview();
+  const [o, site] = await Promise.all([getAdminOverview(), getSiteReadOnly()]);
 
   const cards = [
     {
@@ -55,6 +57,8 @@ export default async function AdminOverviewPage() {
         <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">What needs attention right now.</p>
       </header>
+
+      <ReadOnlyToggle initialOn={site.on} initialMessage={site.message} />
 
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {cards.map(({ href, label, value, icon: Icon, hint, attention }) => (

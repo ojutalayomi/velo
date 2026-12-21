@@ -31,6 +31,7 @@ jest.mock("@/lib/socket", () => ({
   emitViaSocketServer: (...a: unknown[]) => emit(...a),
   closeUserSockets: (...a: unknown[]) => closeSockets(...a),
 }));
+jest.mock("@/lib/readOnlyState", () => ({ clearReadOnlyCache: (...a: unknown[]) => clearCache(...a) }));
 jest.mock("@/lib/suspension", () => ({ clearSuspensionCache: (...a: unknown[]) => clearCache(...a) }));
 
 const target = "64b7f0c2a1b2c3d4e5f60718";
@@ -75,5 +76,24 @@ describe("admin suspend", () => {
   it("verify doesn't affect sessions", async () => {
     await call("verify");
     expect(deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("admin read-only (account)", () => {
+  it("sets the flag and clears the cache", async () => {
+    const res = await call("readonly");
+    expect(updateOne.mock.calls[0][1]).toEqual({ $set: { readOnly: true } });
+    expect(clearCache).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+  it("lifts it", async () => {
+    await call("unreadonly");
+    expect(updateOne.mock.calls[0][1]).toEqual({ $set: { readOnly: false } });
+  });
+  it("will not make an admin read-only", async () => {
+    findOne.mockResolvedValue({ _id: target, role: "admin", username: "root" });
+    const res = await call("readonly");
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(updateOne).not.toHaveBeenCalled();
   });
 });

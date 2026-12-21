@@ -1,5 +1,6 @@
 import { isAnnouncementLive } from "@/lib/adminFormat";
 import { MongoDBClient } from "@/lib/mongodb";
+import { SITE_SETTINGS_ID } from "@/lib/readOnly";
 
 export interface AuditEntry {
   adminId: string;
@@ -53,4 +54,16 @@ export async function getAdminOverview(): Promise<AdminOverview> {
       time: String(r.time ?? ""),
     })),
   };
+}
+
+/** The site-wide read-only switch as the admin sees it. */
+export async function getSiteReadOnly(): Promise<{ on: boolean; message: string }> {
+  try {
+    const db = await new MongoDBClient().init();
+    const doc = await (await db.getDb()).collection("Site_Settings").findOne({ _id: SITE_SETTINGS_ID as never });
+    return { on: doc?.readOnly === true, message: typeof doc?.readOnlyMessage === "string" ? doc.readOnlyMessage : "" };
+  } catch (error) {
+    console.error("Could not read the site settings:", error);
+    return { on: false, message: "" };
+  }
 }

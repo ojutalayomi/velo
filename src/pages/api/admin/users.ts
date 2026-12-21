@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { MongoDBClient } from "@/lib/mongodb";
+import { clearReadOnlyCache } from "@/lib/readOnlyState";
 import { revokeUserSessions } from "@/lib/sessions";
 import { emitViaSocketServer } from "@/lib/socket";
 import { clearSuspensionCache } from "@/lib/suspension";
@@ -13,6 +14,8 @@ const ACTIONS = {
   unverify: { verified: false },
   suspend: { suspended: true },
   unsuspend: { suspended: false },
+  readonly: { readOnly: true },
+  unreadonly: { readOnly: false },
 } as const;
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -40,7 +43,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
           .find(filter, {
             projection: {
               username: 1, name: 1, email: 1, displayPicture: 1,
-              verified: 1, suspended: 1, role: 1, time: 1,
+              verified: 1, suspended: 1, readOnly: 1, role: 1, time: 1,
             },
           })
           .sort({ _id: -1 })
@@ -63,10 +66,14 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       if ((action === "suspend") && (id === admin._id || target.role === "admin")) {
         return res.status(400).json({ message: "Admins cannot be suspended" });
       }
+      if (action === "readonly" && (id === admin._id || target.role === "admin")) {
+        return res.status(400).json({ message: "Admins cannot be made read-only" });
+      }
 
       const set = ACTIONS[action as keyof typeof ACTIONS];
       await users.updateOne({ _id: target._id }, { $set: set });
 
+      if (action === "readonly" || action === "unreadonly") clearReadOnlyCache();
       if (action === "suspend" || action === "unsuspend") {
         clearSuspensionCache(id);
       }

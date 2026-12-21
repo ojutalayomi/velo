@@ -2,13 +2,7 @@ import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { ObjectId } from "mongodb";
 import { NextRequest, NextResponse } from "next/server";
 
-import {
-  ADMIN_STEPUP_COOKIE,
-  ADMIN_STEPUP_TTL_SECONDS,
-  getAdminUser,
-  logAdminAction,
-  signAdminStepUp,
-} from "@/lib/admin";
+import { getAdminUser, logAdminAction, setAdminStepUpCookie } from "@/lib/admin";
 import { SocialMediaUser } from "@/lib/class/User";
 import { MongoDBClient } from "@/lib/mongodb";
 import { verifyPasskeyAuthentication } from "@/lib/webauthn";
@@ -90,13 +84,7 @@ export async function POST(request: NextRequest) {
     await logAdminAction({ adminId: admin._id, action: "admin_stepup", targetId: admin._id });
 
     const res = NextResponse.json({ verified: true });
-    res.cookies.set(ADMIN_STEPUP_COOKIE, await signAdminStepUp(admin._id), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      maxAge: ADMIN_STEPUP_TTL_SECONDS,
-    });
+    await setAdminStepUpCookie(res, admin._id);
     return res;
   } catch (error) {
     console.error("Admin step-up verify error:", error);

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { getAdminUser, hasAdminStepUp } from "@/lib/admin";
+import { isTwoFactorEnabled } from "@/lib/twoFactor";
 
 import AdminNav from "./AdminNav";
 import StepUp from "./StepUp";
@@ -18,11 +19,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const admin = await getAdminUser();
   if (!admin) notFound();
 
-  // Admins must also have passed a recent passkey check.
+  // Admins must also have passed a recent passkey or authenticator-code check.
   if (!(await hasAdminStepUp(admin._id))) {
     return (
       <div className="h-screen max-h-screen w-full flex-1 overflow-auto bg-slate-50 dark:bg-black">
-        <StepUp />
+        <StepUp otpAvailable={await isTwoFactorEnabled(admin._id).catch(() => false)} />
       </div>
     );
   }

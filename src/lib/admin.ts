@@ -35,6 +35,20 @@ async function isStepUpValid(token: string | undefined, adminId: string) {
   }
 }
 
+/** Starts the short-lived admin access on a response: the same cookie whether the proof was a passkey or a code. */
+export async function setAdminStepUpCookie(
+  res: { cookies: { set: (name: string, value: string, options: Record<string, unknown>) => unknown } },
+  adminId: string
+) {
+  res.cookies.set(ADMIN_STEPUP_COOKIE, await signAdminStepUp(adminId), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: ADMIN_STEPUP_TTL_SECONDS,
+  });
+}
+
 /** For server components: has this admin passed the passkey check recently? */
 export async function hasAdminStepUp(adminId: string) {
   const store = await cookies();
@@ -77,7 +91,7 @@ export async function requireAdmin(
     return null;
   }
   if (!(await isStepUpValid(req.cookies[ADMIN_STEPUP_COOKIE], admin._id))) {
-    res.status(403).json({ message: "Passkey verification required", code: "step_up_required" });
+    res.status(403).json({ message: "Verification required", code: "step_up_required" });
     return null;
   }
   if (rateLimited(admin._id)) {

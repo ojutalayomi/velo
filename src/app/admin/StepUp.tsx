@@ -6,11 +6,34 @@ import { useState } from "react";
 import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
-export default function StepUp() {
+export default function StepUp({ otpAvailable = false }: { otpAvailable?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [useCode, setUseCode] = useState(false);
+  const [code, setCode] = useState("");
+
+  const verifyCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || !code.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/stepup/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || "Verification failed");
+      toast.success("Verified");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Verification failed");
+      setBusy(false);
+    }
+  };
 
   const verify = async () => {
     setBusy(true);
@@ -43,12 +66,46 @@ export default function StepUp() {
       </div>
       <h1 className="text-xl font-bold tracking-tight">Verify it&apos;s you</h1>
       <p className="text-sm text-gray-500 dark:text-gray-400">
-        Confirm with your passkey to open the admin area. Access lasts 15 minutes.
+        {useCode
+          ? "Enter the 6-digit code from your authenticator app (or a recovery code). Access lasts 15 minutes."
+          : "Confirm with your passkey to open the admin area. Access lasts 15 minutes."}
       </p>
       {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <Button onClick={verify} disabled={busy} className="w-full">
-        {busy ? "Waiting for passkey..." : "Verify with passkey"}
-      </Button>
+      {useCode ? (
+        <form onSubmit={verifyCode} className="flex w-full flex-col gap-3" noValidate>
+          <Input
+            aria-label="Authentication code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoFocus
+            autoComplete="one-time-code"
+            inputMode="text"
+            maxLength={16}
+            placeholder="123456"
+            className="h-11 text-center font-mono text-lg tracking-widest"
+          />
+          <Button type="submit" disabled={busy || !code.trim()} className="w-full">
+            {busy ? "Checking..." : "Verify code"}
+          </Button>
+        </form>
+      ) : (
+        <Button onClick={verify} disabled={busy} className="w-full">
+          {busy ? "Waiting for passkey..." : "Verify with passkey"}
+        </Button>
+      )}
+      {otpAvailable && (
+        <button
+          type="button"
+          className="text-sm font-medium text-brand hover:underline"
+          onClick={() => {
+            setUseCode((v) => !v);
+            setError("");
+            setCode("");
+          }}
+        >
+          {useCode ? "Use a passkey instead" : "Use an authentication code instead"}
+        </button>
+      )}
     </div>
   );
 }

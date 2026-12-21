@@ -1,9 +1,8 @@
 "use client";
-import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 
-import { Button } from "@/components/ui/button";
+import { AdminEmpty, AdminList, AdminLoading, AdminRow, Pager } from "../ui";
 
 interface Entry {
   adminId: string;
@@ -47,41 +46,26 @@ export default function AuditLog() {
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div>
+    <div className="space-y-4">
       {loading ? (
-        <Loader2 className="mx-auto my-8 size-6 animate-spin" />
+        <AdminLoading />
       ) : rows.length === 0 ? (
-        <p className="py-8 text-center text-gray-500">No admin actions yet.</p>
+        <AdminEmpty>No admin actions yet.</AdminEmpty>
       ) : (
-        <ul className="divide-y rounded-md border text-sm">
+        <AdminList>
           {rows.map((r, i) => (
-            <li key={i} className="flex flex-wrap items-center justify-between gap-2 p-3">
+            <AdminRow key={i} className="justify-between">
               <span>
-                <b>{r.action}</b> · {r.details?.title ? `“${r.details.title}”` : `@${r.details?.username || r.targetId}`}
+                <b className="font-semibold">{r.action}</b> · {r.details?.title ? `“${r.details.title}”` : `@${r.details?.username || r.targetId}`}
               </span>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-500 dark:text-gray-400">
                 admin {r.adminId.slice(-6)} · {new Date(r.time).toLocaleString()}
               </span>
-            </li>
+            </AdminRow>
           ))}
-        </ul>
+        </AdminList>
       )}
-      <div className="mt-4 flex items-center justify-between text-sm">
-        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
-        </Button>
-        <span>
-          Page {page} of {pages}
-        </span>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={page >= pages}
-          onClick={() => setPage(page + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      <Pager page={page} pages={pages} onPage={setPage} />
     </div>
   );
 }

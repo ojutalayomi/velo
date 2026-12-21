@@ -1,11 +1,12 @@
 "use client";
-import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
 import { REPORT_REASONS, ReportStatus } from "@/lib/reports";
+
+import { AdminEmpty, AdminList, AdminLoading, AdminRow, Pager, Segmented } from "../ui";
 
 interface Row {
   _id: string;
@@ -79,46 +80,40 @@ export default function ReportsQueue() {
   const label = (v: string) => REPORT_REASONS.find((r) => r.value === v)?.label ?? v;
 
   return (
-    <div>
-      <div className="mb-4 flex gap-2">
-        {STATUSES.map((s) => (
-          <Button
-            key={s}
-            size="sm"
-            variant={s === status ? "default" : "outline"}
-            onClick={() => {
-              setStatus(s);
-              setPage(1);
-            }}
-          >
-            {s[0].toUpperCase() + s.slice(1)}
-          </Button>
-        ))}
-      </div>
+    <div className="space-y-4">
+      <Segmented
+        label="Report status"
+        value={status}
+        options={STATUSES.map((s) => ({ value: s, label: s[0].toUpperCase() + s.slice(1) }))}
+        onChange={(s) => {
+          setStatus(s);
+          setPage(1);
+        }}
+      />
 
       {loading ? (
-        <Loader2 className="mx-auto my-8 size-6 animate-spin" />
+        <AdminLoading />
       ) : rows.length === 0 ? (
-        <p className="py-8 text-center text-gray-500">No {status} reports.</p>
+        <AdminEmpty>No {status} reports.</AdminEmpty>
       ) : (
-        <ul className="divide-y rounded-md border text-sm">
+        <AdminList>
           {rows.map((r) => (
-            <li key={r._id} className="flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
+            <AdminRow key={r._id}>
+              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <p className="font-medium">
                   {label(r.reason)} · {r.type}
                   {r.targetUsername && (
                     <>
                       {" "}
                       on{" "}
-                      <Link className="underline" href={`/${r.targetUsername}`} target="_blank">
+                      <Link className="text-brand underline-offset-2 hover:underline" href={`/${r.targetUsername}`} target="_blank">
                         @{r.targetUsername}
                       </Link>
                     </>
                   )}
                 </p>
-                {r.details && <p className="text-gray-500">&ldquo;{r.details}&rdquo;</p>}
-                <p className="text-xs text-gray-500">
+                {r.details && <p className="text-gray-600 dark:text-gray-300">&ldquo;{r.details}&rdquo;</p>}
+                <p className="text-xs text-gray-500 dark:text-gray-400">
                   {new Date(r.time).toLocaleString()} · reporter {r.reporterId.slice(-6)}
                   {r.type === "post" && ` · post ${r.targetId.slice(0, 12)}`}
                   {r.type === "group" && ` · group ${r.targetId.slice(-6)}`}
@@ -139,27 +134,12 @@ export default function ReportsQueue() {
                   </Button>
                 </>
               )}
-            </li>
+            </AdminRow>
           ))}
-        </ul>
+        </AdminList>
       )}
 
-      <div className="mt-4 flex items-center justify-between text-sm">
-        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
-        </Button>
-        <span>
-          Page {page} of {pages}
-        </span>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={page >= pages}
-          onClick={() => setPage(page + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      <Pager page={page} pages={pages} onPage={setPage} />
     </div>
   );
 }

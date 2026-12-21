@@ -21,14 +21,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Admins must also have passed a recent passkey check.
   if (!(await hasAdminStepUp(admin._id))) {
     return (
-      <div className="h-screen max-h-screen w-full flex-1 overflow-auto">
+      <div className="h-screen max-h-screen w-full flex-1 overflow-auto bg-slate-50 dark:bg-black">
         <StepUp />
       </div>
     );
   }
 
   return (
-    <div className="h-screen max-h-screen w-full flex-1 overflow-auto">
+    <div className="h-screen max-h-screen w-full flex-1 overflow-auto bg-slate-50 dark:bg-black">
       <AdminNav />
       {children}
     </div>

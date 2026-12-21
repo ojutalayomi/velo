@@ -277,7 +277,7 @@ ${
             <!-- Footer -->
             <tr>
               <td class="px" align="center" style="padding:24px 8px 0 8px; font-family:${FONT}; font-size:13px; line-height:20px; color:#6b6f8d;">
-                <span class="muted" style="color:#6b6f8d;">Coded by</span>
+                <span class="muted" style="color:#6b6f8d;">Developed by</span>
                 <a class="footer-link" href="https://x.com/ojutalayomi" style="color:#242742; text-decoration:underline;">Ayomide Ojutalayo</a>.
               </td>
             </tr>

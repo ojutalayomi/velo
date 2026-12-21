@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import UsersAdmin from "../UsersAdmin";
+import { AdminPage } from "../ui";
 
 export const metadata: Metadata = {
   title: "Admin · Users",
@@ -7,11 +8,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function AdminPage() {
+export default function UsersPage() {
   return (
-    <div className="mx-auto max-w-4xl p-4">
-      <h1 className="mb-4 text-2xl font-bold">Admin · Users</h1>
+    <AdminPage title="Users" description="Search people, verify accounts, suspend when needed.">
       <UsersAdmin />
-    </div>
+    </AdminPage>
   );
 }

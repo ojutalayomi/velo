@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import AnnouncementsAdmin from "./AnnouncementsAdmin";
+import { AdminPage } from "../ui";
 
 export const metadata: Metadata = {
   title: "Admin · Announcements",
@@ -9,9 +10,8 @@ export const metadata: Metadata = {
 
 export default function AnnouncementsPage() {
   return (
-    <div className="mx-auto max-w-4xl p-4">
-      <h1 className="mb-4 text-2xl font-bold">Admin · Announcements</h1>
+    <AdminPage title="Announcements" description="Banners shown to everyone.">
       <AnnouncementsAdmin />
-    </div>
+    </AdminPage>
   );
 }

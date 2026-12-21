@@ -1,11 +1,13 @@
 "use client";
-import { Loader2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+import { AdminEmpty, AdminList, AdminLoading, AdminRow, Badge, Pager } from "./ui";
 
 interface AdminUserRow {
   _id: string;
@@ -74,11 +76,12 @@ export default function UsersAdmin() {
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div>
-      <div className="relative mb-4">
+    <div className="space-y-4">
+      <div className="relative">
         <Search className="absolute left-3 top-2.5 size-5 text-gray-500" />
         <Input
-          className="pl-10"
+          aria-label="Search users"
+          className="h-11 rounded-full pl-10"
           placeholder="Search by username, name or email"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -86,29 +89,27 @@ export default function UsersAdmin() {
       </div>
 
       {loading ? (
-        <Loader2 className="mx-auto my-8 size-6 animate-spin" />
+        <AdminLoading />
       ) : rows.length === 0 ? (
-        <p className="py-8 text-center text-gray-500">No users found.</p>
+        <AdminEmpty>No users found.</AdminEmpty>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <AdminList>
           {rows.map((u) => (
-            <li key={u._id} className="flex flex-wrap items-center gap-3 p-3">
+            <AdminRow key={u._id}>
               <Avatar className="size-10">
                 <AvatarImage src={u.displayPicture} />
                 <AvatarFallback>{u.username?.[0]?.toUpperCase()}</AvatarFallback>
               </Avatar>
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[12rem] flex-1">
                 <p className="truncate font-medium">
                   {u.name || u.username}
                   {u.role === "admin" && (
-                    <span className="ml-2 rounded bg-gray-200 px-1.5 text-xs dark:bg-zinc-700">
-                      admin
-                    </span>
+                    <Badge>admin</Badge>
                   )}
-                  {u.verified && <span className="ml-2 text-xs text-brand">verified</span>}
-                  {u.suspended && <span className="ml-2 text-xs text-red-500">suspended</span>}
+                  {u.verified && <Badge tone="brand">verified</Badge>}
+                  {u.suspended && <Badge tone="red">suspended</Badge>}
                 </p>
-                <p className="truncate text-sm text-gray-500">
+                <p className="truncate text-sm text-gray-500 dark:text-gray-400">
                   @{u.username} · {u.email}
                 </p>
               </div>
@@ -128,27 +129,12 @@ export default function UsersAdmin() {
                   {u.suspended ? "Unsuspend" : "Suspend"}
                 </Button>
               )}
-            </li>
+            </AdminRow>
           ))}
-        </ul>
+        </AdminList>
       )}
 
-      <div className="mt-4 flex items-center justify-between text-sm">
-        <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
-        </Button>
-        <span>
-          Page {page} of {pages}
-        </span>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={page >= pages}
-          onClick={() => setPage(page + 1)}
-        >
-          Next
-        </Button>
-      </div>
+      <Pager page={page} pages={pages} onPage={setPage} />
     </div>
   );
 }

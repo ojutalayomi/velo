@@ -23,12 +23,10 @@ import {
   Drawer,
   DrawerTitle,
   DrawerContent,
-  DrawerFooter,
   DrawerTrigger,
   DrawerHeader,
   DrawerDescription,
 } from "@/components/ui/drawer";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useBottomBarAccountSync, useBottomBarPrefs } from "@/hooks/useBottomBarPrefs";
 import { activeTabIndex } from "@/lib/bottomBarStore";
 import { cn } from "@/lib/utils";

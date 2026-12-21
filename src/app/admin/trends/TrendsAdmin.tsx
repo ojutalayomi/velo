@@ -1,11 +1,12 @@
 "use client";
-import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/lib/toast";
 import { trendLabel, type TrendKind } from "@/lib/trends";
+
+import { AdminEmpty, AdminList, AdminLoading, AdminRow, Badge, adminForm, adminMuted } from "../ui";
 
 interface AdminTrend {
   tag: string;
@@ -111,8 +112,8 @@ export default function TrendsAdmin() {
     void hide(term, reason.trim() || undefined);
   };
 
-  if (loading) return <Loader2 className="mx-auto my-8 size-6 animate-spin" />;
-  if (!view) return <p className="py-8 text-center text-gray-500">Could not load trends.</p>;
+  if (loading) return <AdminLoading />;
+  if (!view) return <AdminEmpty>Could not load trends.</AdminEmpty>;
 
   const { inference } = view;
   const termOf = (key: string) => view.hidden.find((row) => row.key === key)?.term ?? key;
@@ -122,7 +123,7 @@ export default function TrendsAdmin() {
       {!inference.enabled && (
         <p
           role="note"
-          className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
         >
           Topics written in plain text are off for now. To tell what is new from what people always
           say, they need at least {inference.minDays} days and {inference.minPosts} public posts of
@@ -131,7 +132,7 @@ export default function TrendsAdmin() {
         </p>
       )}
 
-      <form onSubmit={submit} className="space-y-3 rounded-md border p-4">
+      <form onSubmit={submit} className={adminForm}>
         <label htmlFor="hide-term" className="block text-sm font-medium">
           Hide a word, phrase or hashtag
         </label>
@@ -143,7 +144,7 @@ export default function TrendsAdmin() {
           onChange={(e) => setTerm(e.target.value)}
           required
         />
-        <label htmlFor="hide-reason" className="block text-sm text-gray-500">
+        <label htmlFor="hide-reason" className={`block text-sm ${adminMuted}`}>
           Reason (optional, kept in the audit log)
         </label>
         <Input
@@ -152,7 +153,7 @@ export default function TrendsAdmin() {
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
-        <p className="text-sm text-gray-500">
+        <p className={`text-sm ${adminMuted}`}>
           It leaves Trending for everyone within a few minutes. Hiding a word also hides phrases and
           hashtags that contain it as a separate word (like #fuel_price). Posts are not touched, and
           you can hide something before it trends.
@@ -163,28 +164,24 @@ export default function TrendsAdmin() {
       </form>
 
       <section aria-labelledby="trending-now">
-        <h2 id="trending-now" className="mb-2 text-lg font-semibold">
+        <h2 id="trending-now" className="mb-2 px-1 text-lg font-semibold">
           Trending now
         </h2>
         {view.trending.length === 0 ? (
-          <p className="py-6 text-center text-gray-500">Nothing is trending right now.</p>
+          <AdminEmpty>Nothing is trending right now.</AdminEmpty>
         ) : (
-          <ul className="divide-y rounded-md border">
+          <AdminList>
             {view.trending.map((trend) => (
-              <li key={trend.key} className="flex flex-wrap items-center gap-3 p-3">
-                <div className={`min-w-0 flex-1 ${trend.hiddenKey ? "opacity-60" : ""}`}>
+              <AdminRow key={trend.key}>
+                <div className={`min-w-0 basis-full sm:flex-1 sm:basis-0 ${trend.hiddenKey ? "opacity-60" : ""}`}>
                   <p className="truncate font-medium">
                     {trendLabel(trend)}
-                    <span className="ml-2 text-xs font-normal text-gray-500">
-                      {trend.kind === "topic" ? "topic" : "hashtag"}
-                    </span>
+                    <Badge>{trend.kind === "topic" ? "topic" : "hashtag"}</Badge>
                     {trend.hiddenKey && (
-                      <span className="ml-2 text-xs font-normal text-amber-700 dark:text-amber-300">
-                        hidden
-                      </span>
+                      <Badge tone="amber">hidden</Badge>
                     )}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
                     {trend.postCount} {trend.postCount === 1 ? "post" : "posts"} ·{" "}
                     {trend.authorCount} people
                   </p>
@@ -196,25 +193,25 @@ export default function TrendsAdmin() {
                   onHide={hide}
                   onShow={show}
                 />
-              </li>
+              </AdminRow>
             ))}
-          </ul>
+          </AdminList>
         )}
       </section>
 
       <section aria-labelledby="hidden-terms">
-        <h2 id="hidden-terms" className="mb-2 text-lg font-semibold">
+        <h2 id="hidden-terms" className="mb-2 px-1 text-lg font-semibold">
           Hidden
         </h2>
         {view.hidden.length === 0 ? (
-          <p className="py-6 text-center text-gray-500">Nothing is hidden.</p>
+          <AdminEmpty>Nothing is hidden.</AdminEmpty>
         ) : (
-          <ul className="divide-y rounded-md border">
+          <AdminList>
             {view.hidden.map((row) => (
-              <li key={row.key} className="flex flex-wrap items-center gap-3 p-3">
-                <div className="min-w-0 flex-1">
+              <AdminRow key={row.key}>
+                <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                   <p className="truncate font-medium">{row.term}</p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
                     {new Date(row.hiddenAt).toLocaleString()} · admin {row.hiddenBy.slice(-6)}
                     {row.reason && ` · ${row.reason}`}
                   </p>
@@ -228,9 +225,9 @@ export default function TrendsAdmin() {
                 >
                   Show again
                 </Button>
-              </li>
+              </AdminRow>
             ))}
-          </ul>
+          </AdminList>
         )}
       </section>
     </div>

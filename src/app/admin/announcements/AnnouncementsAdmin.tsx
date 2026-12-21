@@ -1,10 +1,11 @@
 "use client";
-import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+import { AdminEmpty, AdminList, AdminLoading, AdminRow, Badge, adminField, adminForm, adminMuted } from "../ui";
 
 interface Row {
   _id: string;
@@ -135,8 +136,8 @@ export default function AnnouncementsAdmin() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={publish} className="space-y-3 rounded-md border p-4">
-        <p className="text-sm text-gray-500">
+      <form onSubmit={publish} className={adminForm}>
+        <p className={`text-sm ${adminMuted}`}>
           {editingId
             ? "Editing an announcement. Live viewers see the corrected text immediately."
             : "Users see the newest live announcement as a dismissible banner."}
@@ -149,7 +150,7 @@ export default function AnnouncementsAdmin() {
           required
         />
         <textarea
-          className="min-h-24 w-full rounded-md border bg-transparent p-2 text-sm"
+          className={`${adminField} min-h-24`}
           placeholder="Message"
           maxLength={500}
           value={message}
@@ -161,7 +162,7 @@ export default function AnnouncementsAdmin() {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
         />
-        <label className="block text-sm text-gray-500">
+        <label className={`block text-sm ${adminMuted}`}>
           Expires (optional)
           <Input
             type="datetime-local"
@@ -180,22 +181,22 @@ export default function AnnouncementsAdmin() {
       </form>
 
       {loading ? (
-        <Loader2 className="mx-auto my-8 size-6 animate-spin" />
+        <AdminLoading />
       ) : rows.length === 0 ? (
-        <p className="py-8 text-center text-gray-500">No announcements yet.</p>
+        <AdminEmpty>No announcements yet.</AdminEmpty>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <AdminList>
           {rows.map((r) => (
-            <li key={r._id} className="flex flex-wrap items-center gap-3 p-3">
-              <div className="min-w-0 flex-1">
+            <AdminRow key={r._id}>
+              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <p className="truncate font-medium">
                   {r.title}
-                  <span className={`ml-2 text-xs ${isLive(r) ? "text-brand" : "text-gray-500"}`}>
+                  <Badge tone={isLive(r) ? "green" : r.active ? "amber" : "gray"}>
                     {isLive(r) ? "live" : r.active ? "expired" : "retired"}
-                  </span>
+                  </Badge>
                 </p>
-                <p className="line-clamp-2 text-sm text-gray-500">{r.message}</p>
-                <p className="text-xs text-gray-400">
+                <p className="line-clamp-2 text-sm text-gray-500 dark:text-gray-400">{r.message}</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500">
                   {new Date(r.createdAt).toLocaleString()}
                   {r.expiresAt && ` · expires ${new Date(r.expiresAt).toLocaleString()}`}
                 </p>
@@ -215,9 +216,9 @@ export default function AnnouncementsAdmin() {
                   Delete
                 </Button>
               )}
-            </li>
+            </AdminRow>
           ))}
-        </ul>
+        </AdminList>
       )}
     </div>
   );

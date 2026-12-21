@@ -25,6 +25,7 @@ import { useSocket } from "@/app/providers/SocketProvider";
 import AddGroupMembersDialog from "@/components/AddGroupMembersDialog";
 import DeleteChatDialog from "@/components/DeleteChatDialog";
 import {
+  SettingsHero,
   SettingsRow,
   SettingsSection,
   SettingsShell,
@@ -241,9 +242,9 @@ const ChatSettingsPage: React.FC = () => {
 
   return (
     <SettingsShell title="Group settings" onBack={() => navigate()}>
-      <section className="rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-xs dark:border-neutral-800 dark:bg-zinc-950">
-        <div className="relative mx-auto mb-3 size-fit">
-          <Avatar className="size-24 border-2 border-white shadow-md dark:border-neutral-900">
+      <SettingsHero
+        avatar={
+          <Avatar className="size-24">
             <AvatarFallback className="text-xl">
               {convo.name?.slice(0, 2).toUpperCase() || ""}
             </AvatarFallback>
@@ -255,16 +256,15 @@ const ChatSettingsPage: React.FC = () => {
               alt="Display Picture"
             />
           </Avatar>
-          {convo.verified && (
-            <div className="absolute bottom-0 right-0">
-              <Statuser className="size-5" />
-            </div>
-          )}
-        </div>
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white">{convo.name}</h2>
-        <p className="mx-auto mt-1 max-w-sm whitespace-pre-line wrap-break-word text-sm text-gray-500 dark:text-gray-400">
-          {convo.description || <span className="italic">No description</span>}
-        </p>
+        }
+        badge={convo.verified ? <Statuser className="size-5" /> : undefined}
+        name={convo.name}
+        subtitle={
+          <span className="mx-auto max-w-sm whitespace-pre-line wrap-break-word">
+            {convo.description || <span className="italic">No description</span>}
+          </span>
+        }
+      >
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">
             <Users className="size-3.5" />
@@ -284,14 +284,14 @@ const ChatSettingsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setEditOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-4 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-neutral-600 dark:text-gray-200 dark:hover:bg-zinc-700"
+              className="inline-flex items-center gap-1.5 rounded-full border border-black/10 px-4 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-black/5 dark:border-white/15 dark:text-gray-200 dark:hover:bg-white/10"
             >
               <Pencil size={14} />
               Edit group
             </button>
           </div>
         )}
-      </section>
+      </SettingsHero>
 
       <ChatLockSetting chatId={gid} />
 

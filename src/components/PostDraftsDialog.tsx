@@ -93,9 +93,9 @@ export function DraftsTrigger({ count, onClick }: { count: number; onClick: () =
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xl font-bold text-brand hover:bg-brand/10"
+      className="flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-brand hover:bg-brand/10"
     >
-      <FilePenLine size={18} />
+      <FilePenLine size={16} />
       Drafts
       {count > 0 && (
         <span className="rounded-full bg-brand px-1.5 text-xs font-semibold text-white">{count}</span>

@@ -18,20 +18,20 @@ export const SettingsShell: React.FC<{
   onBack: () => void;
   children?: React.ReactNode;
 }> = ({ title, onBack, children }) => (
-  <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden bg-gray-50 tablets1:w-1/2 dark:bg-zinc-950">
-    <header className="flex shrink-0 items-center gap-2 border-b bg-white/80 px-3 py-2.5 backdrop-blur-sm dark:border-neutral-800 dark:bg-zinc-950/80">
+  <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden bg-slate-50 tablets1:w-1/2 dark:bg-black">
+    <header className="flex shrink-0 items-center gap-1 border-b border-black/5 bg-white/85 px-2 py-2 backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/85">
       <button
         type="button"
         onClick={onBack}
         aria-label="Go back"
-        className="rounded-full p-2 text-gray-600 transition-colors hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-zinc-800"
+        className="flex size-10 items-center justify-center rounded-full text-gray-700 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-brand dark:text-gray-200 dark:hover:bg-white/10"
       >
         <ArrowLeft className="size-5" />
       </button>
-      <h1 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h1>
+      <h1 className="text-base font-semibold tracking-tight text-gray-900 dark:text-white">{title}</h1>
     </header>
-    <div className="flex-1 overflow-y-auto">
-      <main className="mx-auto w-full max-w-xl space-y-6 p-4 pb-12">{children}</main>
+    <div className="flex-1 overflow-y-auto overscroll-contain">
+      <main className="mx-auto w-full max-w-xl space-y-7 px-4 pb-16 pt-5">{children}</main>
     </div>
   </div>
 );
@@ -43,14 +43,14 @@ export const SettingsSection: React.FC<{
 }> = ({ title, action, children }) => (
   <section>
     {(title || action) && (
-      <div className="mb-2 flex items-center justify-between px-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+      <div className="mb-2 flex items-center justify-between px-3">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:text-gray-400">
           {title}
         </h2>
         {action}
       </div>
     )}
-    <div className="divide-y overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xs dark:divide-neutral-700 dark:border-neutral-800 dark:bg-zinc-950">
+    <div className="divide-y divide-black/5 overflow-hidden rounded-3xl bg-white shadow-xs ring-1 ring-black/5 dark:divide-white/10 dark:bg-zinc-900 dark:ring-white/10">
       {children}
     </div>
   </section>
@@ -80,32 +80,40 @@ export const SettingsRow: React.FC<{
   const body = (
     <>
       <div className="flex min-w-0 items-center gap-3.5">
-        <div className={cn("shrink-0 rounded-xl p-2.5", TONES[destructive ? "red" : tone])}>
-          <Icon size={18} />
+        <div
+          className={cn(
+            "flex size-10 shrink-0 items-center justify-center rounded-2xl",
+            TONES[destructive ? "red" : tone]
+          )}
+        >
+          <Icon size={19} />
         </div>
         <div className="min-w-0">
           <h3
             className={cn(
-              "font-medium",
-              destructive ? "text-red-600" : "text-gray-900 dark:text-white"
+              "text-[15px] font-medium leading-tight",
+              destructive ? "text-red-600 dark:text-red-400" : "text-gray-900 dark:text-white"
             )}
           >
             {title}
           </h3>
           {description && (
-            <p className="truncate text-sm text-gray-500 dark:text-gray-400">{description}</p>
+            <p className="mt-0.5 truncate text-[13px] text-gray-500 dark:text-gray-400">{description}</p>
           )}
         </div>
       </div>
       {children}
     </>
   );
-  const base = "flex w-full items-center justify-between gap-4 p-4 text-left";
+  const base = "flex min-h-[68px] w-full items-center justify-between gap-4 px-4 py-3 text-left";
   return onClick ? (
     <button
       type="button"
       onClick={onClick}
-      className={cn(base, "transition-colors hover:bg-gray-50 dark:hover:bg-zinc-900")}
+      className={cn(
+        base,
+        "transition-colors hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand dark:hover:bg-white/5"
+      )}
     >
       {body}
     </button>
@@ -123,10 +131,36 @@ export const RowButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> 
     type="button"
     {...props}
     className={cn(
-      "shrink-0 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 dark:border-neutral-600 dark:text-gray-300 dark:hover:bg-zinc-700",
+      "shrink-0 rounded-full border border-black/10 px-3.5 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-brand dark:border-white/15 dark:text-gray-200 dark:hover:bg-white/10",
       className
     )}
   />
+);
+
+/** Top card of a settings page: banner, avatar overlapping it, name and a status line. */
+export const SettingsHero: React.FC<{
+  avatar: React.ReactNode;
+  name: string;
+  subtitle?: React.ReactNode;
+  badge?: React.ReactNode;
+  children?: React.ReactNode;
+}> = ({ avatar, name, subtitle, badge, children }) => (
+  <section className="overflow-hidden rounded-3xl bg-white text-center shadow-xs ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10">
+    <div className="h-20 bg-linear-to-br from-brand/30 via-brand/10 to-transparent" />
+    <div className="-mt-12 px-6 pb-6">
+      <div className="relative mx-auto mb-3 size-fit rounded-full ring-4 ring-white dark:ring-zinc-900">
+        {avatar}
+        {badge && <div className="absolute bottom-0 right-0">{badge}</div>}
+      </div>
+      <h2 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">{name}</h2>
+      {subtitle && (
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+          {subtitle}
+        </p>
+      )}
+      {children}
+    </div>
+  </section>
 );
 
 const URL_REGEX = /(https?:\/\/[^\s]+)/g;

@@ -13,6 +13,7 @@ import { addSetting, patchChatSettings } from "@/redux/chatSlice";
 
 import {
   RowButton,
+  SettingsHero,
   SettingsRow,
   SettingsSection,
   SettingsShell,
@@ -145,9 +146,9 @@ const ChatSettingsPage: React.FC = () => {
     <SettingsShell title="Chat settings" onBack={() => navigate()}>
       <WallpaperPicker chatId={id || ""} open={wallpaperOpen} onOpenChange={setWallpaperOpen} />
       {convo && (
-        <section className="rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-xs dark:border-neutral-800 dark:bg-zinc-950">
-          <div className="relative mx-auto mb-3 size-fit">
-            <Avatar className="size-24 border-2 border-white shadow-md dark:border-neutral-900">
+        <SettingsHero
+          avatar={
+            <Avatar className="size-24">
               <AvatarFallback className="text-xl">
                 {convo.name?.slice(0, 2).toUpperCase() || ""}
               </AvatarFallback>
@@ -159,24 +160,20 @@ const ChatSettingsPage: React.FC = () => {
                 alt="Display Picture"
               />
             </Avatar>
-            {convo.verified && (
-              <div className="absolute bottom-0 right-0">
-                <Statuser className="size-5" />
-              </div>
-            )}
-          </div>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-white">{convo.name}</h2>
-          <p className="mt-1 flex items-center justify-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-            {convo.online ? (
+          }
+          badge={convo.verified ? <Statuser className="size-5" /> : undefined}
+          name={convo.name}
+          subtitle={
+            convo.online ? (
               <>
                 <span className="size-2 rounded-full bg-green-500" />
                 Online
               </>
             ) : (
               "Direct message"
-            )}
-          </p>
-        </section>
+            )
+          }
+        />
       )}
 
       <SettingsSection title="Notifications">
@@ -260,15 +257,15 @@ const ChatSettingsPage: React.FC = () => {
           </div>
         </SettingsRow>
         <SettingsRow icon={Moon} tone="purple" title="Theme" description="Appearance for this chat">
-          <div className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-zinc-950">
+          <div className="flex shrink-0 rounded-full bg-black/5 p-0.5 dark:bg-white/10">
             {(["light", "dark"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => handleSettingsChange("theme", option)}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
                   chatSettings.theme === option
-                    ? "bg-white text-gray-900 shadow-xs dark:bg-zinc-700 dark:text-white"
+                    ? "bg-white text-gray-900 shadow-xs dark:bg-zinc-600 dark:text-white"
                     : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                 }`}
               >

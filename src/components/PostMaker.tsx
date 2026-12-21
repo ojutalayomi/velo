@@ -458,64 +458,105 @@ function PostMakerClient({
     return <SignInPrompt open={open} onClose={() => onOpenChange(false)} />;
   }
 
+  const titleText = type === "post" ? "New post" : type === "comment" ? "Reply" : "Quote";
+  const actionText = isPosting
+    ? "Sending..."
+    : scheduledFor && type === "post"
+      ? "Schedule"
+      : type === "post"
+        ? "Post"
+        : type === "comment"
+          ? "Reply"
+          : "Repost";
+  const overLimit = text.length > textLimit;
+  const iconBtn =
+    "flex size-9 items-center justify-center rounded-full text-brand transition-colors hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-brand disabled:pointer-events-none disabled:text-brand/30";
+  const removeBtn =
+    "absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/60 text-white transition-opacity hover:bg-black/75 focus-visible:outline-2 focus-visible:outline-white";
+  const chip =
+    "inline-flex items-center gap-1 rounded-full bg-brand/10 py-1 pl-2.5 pr-1 text-sm text-brand";
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
-      <DialogContent className="dialogCloseBtnHide flex flex-col overflow-auto bg-white mb:h-full mb:w-screen mb:max-w-none dark:bg-zinc-950">
-        <DialogHeader className="dark:text-white">
-          <DialogTitle className="text-center" />
-          <DialogDescription>
-            <span className="flex items-center justify-between">
-              <DialogClose className="transform rounded-full p-2 transition-all duration-200 hover:scale-110 hover:bg-gray-800 dark:text-white">
-                <X size={16} />
-              </DialogClose>
-              <span className="flex items-center gap-1">
-                {type === "post" && <ScheduledTrigger onClick={() => setScheduledListOpen(true)} />}
-                <DraftsTrigger count={drafts.length} onClick={() => setDraftsOpen(true)} />
-              </span>
-            </span>
+      <DialogContent className="dialogCloseBtnHide flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-2xl border-border bg-background p-0 text-foreground sm:max-w-xl mb:h-dvh mb:max-h-none mb:w-screen mb:max-w-none mb:rounded-none">
+        {/* Header: close, what this is, and the main action */}
+        <DialogHeader className="flex shrink-0 flex-row items-center justify-between gap-2 border-b border-border px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] text-left">
+          <DialogClose
+            aria-label="Close"
+            className="flex size-9 items-center justify-center rounded-full transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-brand"
+          >
+            <X size={18} />
+          </DialogClose>
+          <DialogTitle className="text-base font-semibold">{titleText}</DialogTitle>
+          <DialogDescription className="sr-only">
+            Write and publish. Drafts are saved automatically.
           </DialogDescription>
+          <span className="size-9" aria-hidden />
         </DialogHeader>
-        <div className="max-h-80 overflow-auto p-1 mb:max-h-none">
+
+        {/* Scrolling body */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {post && type === "comment" && (
             <>
               <MiniPostCard type={type} post={post} />
-              <div className="my-2 text-sm text-gray-500">
-                Replying to <span className="font-bold text-brand">@{post.Username}</span>
-              </div>
+              <p className="my-3 text-sm text-muted-foreground">
+                Replying to <span className="font-semibold text-brand">@{post.Username}</span>
+              </p>
             </>
           )}
 
-          {/* User Info and Dropdown */}
-          <div className="flex items-center space-x-3">
-            <div className="size-10 overflow-hidden rounded-full">
+          <div className="flex items-center gap-3">
+            <div className="size-10 shrink-0 overflow-hidden rounded-full">
               {userdata.displayPicture ? (
-                <img
-                  src={userdata.displayPicture}
-                  alt="Profile"
-                  className="size-full object-cover"
-                />
+                <img src={userdata.displayPicture} alt="Profile" className="size-full object-cover" />
               ) : (
-                <Skeleton className="size-full object-cover" />
+                <Skeleton className="size-full" />
               )}
             </div>
-            {type !== "comment" && (
-              <Select
-                onValueChange={(v) => v && setVisibility(normalizeVisibility(v))}
-                value={visibility}
-                items={{ everyone: "Everyone", friends: "Friends", me: "Only me" }}
-              >
-                <SelectTrigger aria-label="Who can see this post" className="h-8 max-w-[140px] rounded-2xl">
-                  <SelectValue placeholder="Everyone" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="everyone">Everyone</SelectItem>
-                  <SelectItem value="friends">Friends</SelectItem>
-                  <SelectItem value="me">Only me</SelectItem>
-                </SelectContent>
-              </Select>
-            )}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              {type !== "comment" ? (
+                <Select
+                  onValueChange={(v) => v && setVisibility(normalizeVisibility(v))}
+                  value={visibility}
+                  items={{ everyone: "Everyone", friends: "Friends", me: "Only me" }}
+                >
+                  <SelectTrigger
+                    aria-label="Who can see this post"
+                    className="h-8 w-auto max-w-[150px] gap-1 rounded-full border-brand/40 bg-brand/5 px-3 text-xs font-semibold text-brand"
+                  >
+                    <SelectValue placeholder="Everyone" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="everyone">Everyone</SelectItem>
+                    <SelectItem value="friends">Friends</SelectItem>
+                    <SelectItem value="me">Only me</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span />
+              )}
+              <span className="flex items-center">
+                {type === "post" && <ScheduledTrigger onClick={() => setScheduledListOpen(true)} />}
+                <DraftsTrigger count={drafts.length} onClick={() => setDraftsOpen(true)} />
+              </span>
+            </div>
           </div>
+
+          <TextAreaBox
+            ref={textAreaRef}
+            value={text}
+            onChange={setText}
+            highlightColor="var(--brand)"
+            minHeight={120}
+            maxHeight={360}
+            charLimit={textLimit}
+            spellCheck
+            placeholder={type === "comment" ? "Post your reply" : "What's on your mind?"}
+            fontFamily="myCustomFont, myCustomFont Fallback"
+            className="mt-3 w-full grow resize-none border-none bg-transparent px-0 py-1 text-base text-black! focus:outline-hidden dark:text-white! dark:caret-white!"
+            textareaClassName="caret-black! dark:caret-white! placeholder:text-slate-500! dark:placeholder:text-slate-400!"
+          />
 
           <Input
             accept=".jpg, .jpeg, .png, .gif, .mp4, .mov, .webm, .mp3, .wav, .ogg"
@@ -526,7 +567,6 @@ function PostMakerClient({
             onChange={handleFiles}
             className="hidden"
           />
-
           <Input
             accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac"
             id="audioInput"
@@ -534,22 +574,6 @@ function PostMakerClient({
             multiple
             onChange={handleFiles}
             className="hidden"
-          />
-
-          {/* Comment Input */}
-          <TextAreaBox
-            ref={textAreaRef}
-            value={text}
-            onChange={setText}
-            highlightColor="var(--brand)"
-            minHeight={60}
-            maxHeight={400}
-            charLimit={textLimit}
-            spellCheck
-            placeholder="What's on your mind?"
-            fontFamily="myCustomFont, myCustomFont Fallback"
-            className="mt-2 w-full grow resize-none border-none bg-transparent px-4 py-2 text-sm text-black! focus:border-b focus:border-brand focus:outline-hidden dark:text-white! dark:caret-white!"
-            textareaClassName="caret-black! dark:caret-white! placeholder:text-black! dark:placeholder:text-slate-200!"
           />
 
           {/* Fullscreen Image Modal */}
@@ -569,71 +593,133 @@ function PostMakerClient({
             </Dialog>
           )}
 
-          {poll && (
-            <div className="relative mt-2 rounded-xl border border-border/70 p-3 text-sm">
-              <button
-                type="button"
-                aria-label="Remove poll"
-                onClick={() => setPoll(null)}
-                className="absolute right-2 top-2 rounded-full p-1 hover:bg-gray-100 dark:hover:bg-zinc-800"
-              >
-                <X size={14} />
-              </button>
-              <p className="pr-6 font-semibold">{poll.question}</p>
-              <ul className="mt-2 space-y-1">
-                {poll.options.map((option, i) => (
-                  <li key={i} className="rounded-lg border px-3 py-1.5 dark:border-zinc-600">
-                    {option}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-1 text-xs text-gray-500">
-                {poll.multiple ? "Multiple answers" : "Single answer"}
-                {poll.expiresAt ? ` · closes ${new Date(poll.expiresAt).toLocaleDateString()}` : ""}
-              </p>
-            </div>
-          )}
-          {gif && (
-            <div className="relative mt-2 inline-block">
-              <GifMessage item={gif.item} sticker={gif.kind === "stickers"} />
-              <button
-                type="button"
-                aria-label="Remove GIF or sticker"
-                onClick={() => setGif(null)}
-                className="absolute right-1 top-1 rounded-full bg-black/55 p-1 text-white hover:bg-black/70"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
-          {location && (
-            <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand/10 py-1 pl-2 pr-1 text-sm text-brand">
-              <MapPin size={14} />
-              <span className="max-w-[240px] truncate">{location.name}</span>
-              <button
-                type="button"
-                aria-label="Remove location"
-                onClick={() => setLocation(null)}
-                className="rounded-full p-0.5 hover:bg-brand/20"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
-          {scheduledFor && (
-            <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand/10 py-1 pl-2 pr-1 text-sm text-brand">
-              <Clock4 size={14} />
-              <span>Goes live {formatScheduled(scheduledFor)}</span>
-              <button
-                type="button"
-                aria-label="Remove schedule"
-                onClick={() => setScheduledFor(null)}
-                className="rounded-full p-0.5 hover:bg-brand/20"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
+          {/* What is attached */}
+          <div className="mt-2 space-y-3">
+            {files.length > 0 && (
+              <div className="-mx-1 overflow-x-auto px-1">
+                <div className="status flex w-fit snap-x items-center gap-3 py-1">
+                  {files.map((file, index) => (
+                    <div
+                      key={index}
+                      className={`group relative snap-start ${file.type.startsWith("audio/") ? "w-72" : "w-48"}`}
+                    >
+                      {file.type.startsWith("image/") ? (
+                        <>
+                          <img
+                            src={URL.createObjectURL(file)}
+                            alt={file.name}
+                            className="h-40 w-full cursor-zoom-in rounded-xl object-cover"
+                            onClick={() => handleImageClick(file)}
+                          />
+                          <CropMediaInterface files={files} setFiles={setFiles} imageIndex={index}>
+                            <button
+                              aria-label="Edit photo"
+                              className="absolute left-2 top-2 flex size-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 mb:opacity-100"
+                            >
+                              <Paintbrush size={14} />
+                            </button>
+                          </CropMediaInterface>
+                        </>
+                      ) : file.type.startsWith("video/") ? (
+                        <video
+                          src={URL.createObjectURL(file)}
+                          className="h-40 w-full rounded-xl object-cover"
+                          controls
+                        />
+                      ) : file.type.startsWith("audio/") ? (
+                        <LocalAudioPreview file={file} />
+                      ) : null}
+                      <button
+                        aria-label={`Remove ${file.name}`}
+                        onClick={() => setFiles(files.filter((_, i) => i !== index))}
+                        className={`${removeBtn} opacity-0 group-hover:opacity-100 focus-visible:opacity-100 mb:opacity-100`}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {gif && (
+              <div className="relative inline-block overflow-hidden rounded-xl">
+                <GifMessage item={gif.item} sticker={gif.kind === "stickers"} />
+                <button
+                  type="button"
+                  aria-label="Remove GIF or sticker"
+                  onClick={() => setGif(null)}
+                  className={removeBtn}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            {poll && (
+              <div className="relative rounded-xl border border-border p-3 text-sm">
+                <button
+                  type="button"
+                  aria-label="Remove poll"
+                  onClick={() => setPoll(null)}
+                  className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full hover:bg-foreground/10"
+                >
+                  <X size={14} />
+                </button>
+                <p className="flex items-center gap-1.5 pr-8 font-semibold">
+                  <ChartBar size={14} className="text-brand" />
+                  {poll.question}
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {poll.options.map((option, i) => (
+                    <li key={i} className="rounded-lg border border-border px-3 py-1.5">
+                      {option}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {poll.multiple ? "Multiple answers" : "Single answer"}
+                  {poll.expiresAt ? ` · closes ${new Date(poll.expiresAt).toLocaleDateString()}` : ""}
+                </p>
+              </div>
+            )}
+
+            {(location || scheduledFor) && (
+              <div className="flex flex-wrap gap-2">
+                {location && (
+                  <div className={chip}>
+                    <MapPin size={14} />
+                    <span className="max-w-[240px] truncate">{location.name}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove location"
+                      onClick={() => setLocation(null)}
+                      className="rounded-full p-1 hover:bg-brand/20"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+                {scheduledFor && (
+                  <div className={chip}>
+                    <Clock4 size={14} />
+                    <span>Goes live {formatScheduled(scheduledFor)}</span>
+                    <button
+                      type="button"
+                      aria-label="Remove schedule"
+                      onClick={() => setScheduledFor(null)}
+                      className="rounded-full p-1 hover:bg-brand/20"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {post && type !== "comment" && <MiniPostCard post={post} />}
+          </div>
+
           <SchedulePostDialog
             open={scheduleOpen}
             onOpenChange={setScheduleOpen}
@@ -668,130 +754,78 @@ function PostMakerClient({
             onCreate={setPoll}
             initial={poll}
           />
-
-          {/** Media */}
-          {files.length > 0 && (
-            <div className="overflow-x-auto">
-              <div className="status flex w-fit items-center justify-center gap-4 p-2">
-                {files.map((file, index) => (
-                  <div key={index} className={`group relative ${file.type.startsWith("audio/") ? "w-72" : "w-52"}`}>
-                    {file.type.startsWith("image/") ? (
-                      <>
-                        <img
-                          src={URL.createObjectURL(file)}
-                          alt={file.name}
-                          className="h-40 w-full rounded-lg object-cover"
-                          onClick={() => handleImageClick(file)}
-                        />
-                        <CropMediaInterface files={files} setFiles={setFiles} imageIndex={index}>
-                          <button className="absolute left-2 top-2 rounded-full bg-black/50 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100 mb:opacity-100">
-                            <Paintbrush size={16} />
-                          </button>
-                        </CropMediaInterface>
-                      </>
-                    ) : file.type.startsWith("video/") ? (
-                      <video
-                        src={URL.createObjectURL(file)}
-                        className="h-40 w-full rounded-lg object-cover"
-                        controls
-                      />
-                    ) : file.type.startsWith("audio/") ? (
-                      <LocalAudioPreview file={file} />
-                    ) : null}
-                    <button
-                      onClick={() => {
-                        const newFiles = files.filter((_, i) => i !== index);
-                        setFiles(newFiles);
-                      }}
-                      className="absolute right-2 top-2 rounded-full bg-black/50 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100 mb:opacity-100"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Post Card */}
-          {post && type !== "comment" && <MiniPostCard post={post} />}
         </div>
 
-        <div className="sticky bottom-0 space-y-2">
-          {/* Who sees and replies */}
-          {type !== "comment" && (
-            <div className="flex items-center space-x-2 bg-white text-brand dark:bg-zinc-950">
-              <CircleAlert size={16} />
-              <span>{VISIBILITY_NOTE[visibility]}</span>
-            </div>
-          )}
-
-          {/* Character Counter */}
-          <div
-            className={`mb-2 flex justify-end text-sm text-gray-500 ${text.length > textLimit ? "text-red-500" : ""}`}
-          >
-            <span>
-              {text.length > textLimit ? "You have reached the text characters limit! • " : ""}
+        {/* Footer: who sees it, tools, and the count */}
+        <div className="shrink-0 border-t border-border bg-background px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+          <div className="mb-1 flex items-center justify-between gap-3 px-1">
+            {type !== "comment" ? (
+              <p className="flex min-w-0 items-center gap-1.5 text-xs text-brand">
+                <CircleAlert size={14} className="shrink-0" />
+                <span className="truncate">{VISIBILITY_NOTE[visibility]}</span>
+              </p>
+            ) : (
+              <span />
+            )}
+            <span
+              aria-live="polite"
+              className={`shrink-0 text-xs tabular-nums ${overLimit ? "font-semibold text-red-500" : "text-muted-foreground"}`}
+            >
+              {overLimit ? "Too long · " : ""}
               {text.length}/{textLimit}
             </span>
           </div>
-
-          <DialogFooter className="bg-white dark:bg-zinc-950">
-            {/* Bottom Toolbar */}
-            <div className="flex-1 border-t border-gray-800 py-3">
-              <div className="grid grid-cols-2 gap-8 mb:grid-cols-1">
-                <div className="flex items-center justify-between">
-                  {buttons.map((button, index) => (
-                    <Tooltip key={button.label + index}>
-                      <TooltipTrigger asChild>
-                        {button.id === "gif" && !button.disable ? (
-                          <span className="inline-flex">
-                            <ExpressionPicker
-                              only="gif"
-                              userId={String(userdata._id)}
-                              triggerClassName="text-brand hover:bg-brand/90 group p-2 rounded-full transition-all duration-200"
-                              onEmoji={() => {}}
-                              onGif={pickGif}
-                            >
-                              <button.icon size={16} className="group-hover:text-white" />
-                            </ExpressionPicker>
-                          </span>
-                        ) : button.id === "emoji" ? (
-                          <EmojiPicker
-                            triggerClassName="text-brand hover:bg-brand/90 group p-2 rounded-full transition-all duration-200"
-                            onChange={(emoji: string) => setText((prev) => prev + emoji)}
-                          >
-                            <button.icon size={16} className="group-hover:text-white " />
-                          </EmojiPicker>
-                        ) : (
-                          <button
-                            onClick={button.action}
-                            aria-label={button.label}
-                            disabled={button.disable}
-                            className={`group rounded-full p-2 transition-all duration-200 ${button.disable ? "pointer-events-none text-brand/15" : " text-brand"} hover:bg-brand/90`}
-                          >
-                            <button.icon size={16} className="group-hover:text-white" />
-                          </button>
-                        )}
-                      </TooltipTrigger>
-                      <TooltipContent className="shadow-lg">
-                        <span>{button.label}</span>
-                      </TooltipContent>
-                    </Tooltip>
-                  ))}
-                </div>
-
-                <Button
-                  disabled={isButtonDisabled}
-                  onClick={handlePost}
-                  className="my-2 w-full transform rounded-full bg-brand px-6 py-2 font-bold text-white transition-all duration-200 hover:scale-105 hover:bg-brand/60 tablets:my-0 tablets:w-auto"
-                >
-                  {isPosting ? "Sending..." : scheduledFor && type === "post" ? "Schedule" : type === "post" ? "Post" : type === "comment" ? "Reply" : "Repost"}
-                  {isPosting && <Loader2 className="ml-2 animate-spin" size={16} />}
-                </Button>
-              </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center overflow-x-auto">
+              {buttons.map((button, index) => (
+                <Tooltip key={button.label + index}>
+                  <TooltipTrigger asChild>
+                    {button.id === "gif" && !button.disable ? (
+                      <span className="inline-flex">
+                        <ExpressionPicker
+                          only="gif"
+                          userId={String(userdata._id)}
+                          triggerClassName={iconBtn}
+                          onEmoji={() => {}}
+                          onGif={pickGif}
+                        >
+                          <button.icon size={18} />
+                        </ExpressionPicker>
+                      </span>
+                    ) : button.id === "emoji" ? (
+                      <EmojiPicker
+                        triggerClassName={iconBtn}
+                        onChange={(emoji: string) => setText((prev) => prev + emoji)}
+                      >
+                        <button.icon size={18} />
+                      </EmojiPicker>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={button.action}
+                        aria-label={button.label}
+                        disabled={button.disable}
+                        className={iconBtn}
+                      >
+                        <button.icon size={18} />
+                      </button>
+                    )}
+                  </TooltipTrigger>
+                  <TooltipContent className="shadow-lg">
+                    <span>{button.label}</span>
+                  </TooltipContent>
+                </Tooltip>
+              ))}
             </div>
-          </DialogFooter>
+            <Button
+              disabled={isButtonDisabled || isPosting}
+              onClick={handlePost}
+              className="h-9 min-w-20 shrink-0 rounded-full bg-brand px-5 font-bold text-white transition-colors hover:bg-brand/85 disabled:opacity-40"
+            >
+              {actionText}
+              {isPosting && <Loader2 className="ml-2 animate-spin" size={16} />}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -825,7 +859,7 @@ function MiniPostCard({
   }, [post, post.TimeOfPost]);
 
   return (
-    <div className="rounded-xl border border-gray-500 p-4">
+    <div className="rounded-xl border border-border p-4">
       <div className="flex items-start space-x-3">
         <div className="size-10 shrink-0 overflow-hidden rounded-full">
           <img src={post.DisplayPicture} alt={post.Username} className="size-full object-cover" />
@@ -838,7 +872,7 @@ function MiniPostCard({
                 <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5c-.145.217-.382.334-.625.334-.143 0-.288-.04-.416-.126l-.115-.094-2.415-2.415c-.293-.293-.293-.768 0-1.06s.768-.294 1.06 0l1.77 1.767 3.825-5.74c.23-.345.696-.436 1.04-.207.346.23.44.696.21 1.04z" />
               </svg>
             )}
-            <span className="ml-1 text-gray-500">
+            <span className="ml-1 text-muted-foreground">
               @{post.Username} · {time}
             </span>
           </div>

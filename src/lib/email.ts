@@ -14,13 +14,62 @@ export type OutgoingEmail = {
   replyTo?: string;
 };
 
-/** Sends through Resend's HTTP API (RESEND_API_KEY). Throws when it is not configured or refused. */
+/**
+ * Hands the email to velo-email-service, which queues it in Redis and sends it with retries.
+ * Returns null when the service is not configured. Throws when it is configured but refuses or
+ * cannot be reached, so the caller can fall back.
+ */
+export async function enqueueEmail(
+  mail: OutgoingEmail,
+  fetchImpl: typeof fetch = fetch,
+  idempotencyKey?: string
+): Promise<{ id: string } | null> {
+  const base = process.env.EMAIL_SERVICE_URL?.trim().replace(/\/+$/, "");
+  const secret = process.env.EMAIL_INTERNAL_SECRET?.trim();
+  if (!base || !secret) return null;
+  const res = await fetchImpl(`${base}/enqueue`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-email-secret": secret },
+    body: JSON.stringify({ ...mail, idempotencyKey }),
+    // A serverless service may need a few seconds to wake up.
+    signal: AbortSignal.timeout(6_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+  if (!res.ok || !data.id) throw new Error(data.error || `Email service answered ${res.status}`);
+  return { id: data.id };
+}
+
+/**
+ * Queues the email through the email service (EMAIL_SERVICE_URL + EMAIL_INTERNAL_SECRET). If the
+ * service is not configured, or the enqueue fails, sends it directly so no email is lost.
+ */
 export async function sendEmail(mail: OutgoingEmail): Promise<{ id: string }> {
+  // One key for both routes: if the enqueue timed out but was accepted, the direct send below
+  // carries the same key and Resend drops the second copy instead of mailing twice.
+  const key = crypto.randomUUID();
+  try {
+    const queued = await enqueueEmail(mail, fetch, key);
+    if (queued) return queued;
+  } catch (e) {
+    console.warn("[email] queue unavailable, sending directly:", e instanceof Error ? e.message : e);
+  }
+  return sendEmailDirect(mail, key);
+}
+
+/** Sends through Resend's HTTP API (RESEND_API_KEY). Throws when it is not configured or refused. */
+export async function sendEmailDirect(
+  mail: OutgoingEmail,
+  idempotencyKey?: string
+): Promise<{ id: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error("RESEND_API_KEY is not set");
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    },
     body: JSON.stringify({
       from: MAIL_FROM,
       to: [mail.to],

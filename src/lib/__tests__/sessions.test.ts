@@ -1,7 +1,7 @@
 /** @jest-environment node */
 
 import { getSession, verifyToken, verifyTokenIgnoringSuspension } from "../auth";
-import { clearSessionCache, forgetSession, isSessionActive, legacyRowUpgrade, revokeUserSessions, SESSION_CACHE_MS } from "../sessions";
+import { clearSessionCache, forgetSession, isSessionActive, LAST_ACTIVE_WRITE_MS, legacyRowUpgrade, revokeUserSessions, SESSION_CACHE_MS } from "../sessions";
 import { clearSuspensionCache } from "../suspension";
 
 import { hashSecret } from "@/lib/accountTokens";
@@ -104,6 +104,35 @@ describe("the short memory", () => {
   it("never lets one user's remembered session vouch for another user's", async () => {
     expect(await isSessionActive(A1, UA)).toBe(true);
     expect(await isSessionActive(A1, UB)).toBe(false);
+  });
+});
+
+describe("last active", () => {
+  const writes = () => tokens.collection.updateOne.mock.calls.filter(([, u]) => (u as { $set?: object }).$set && "lastActiveAt" in (u as { $set: object }).$set);
+
+  it("is recorded when a session is first used, once for a burst of requests", async () => {
+    for (let i = 0; i < 5; i++) await isSessionActive(A1, UA);
+    expect(writes()).toHaveLength(1);
+    expect(tokens.rows[0].lastActiveAt).toBeTruthy();
+  });
+
+  it("is not rewritten while the last write is recent, but is once it is stale", async () => {
+    const now = Date.now();
+    const spy = jest.spyOn(Date, "now").mockReturnValue(now);
+    await isSessionActive(A1, UA);
+    spy.mockReturnValue(now + SESSION_CACHE_MS + 1); // past the short memory, still within the write interval
+    await isSessionActive(A1, UA);
+    expect(writes()).toHaveLength(1);
+    spy.mockReturnValue(now + LAST_ACTIVE_WRITE_MS + SESSION_CACHE_MS);
+    await isSessionActive(A1, UA);
+    expect(writes()).toHaveLength(2);
+    spy.mockRestore();
+  });
+
+  it("never turns a failed write into a failed request", async () => {
+    tokens.collection.updateOne.mockRejectedValueOnce(new Error("write failed"));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(await isSessionActive(A1, UA)).toBe(true);
   });
 });
 

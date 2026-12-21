@@ -1,7 +1,6 @@
 import { MongoDBClient } from "@/lib/mongodb";
 
 export const PRIVACY_DEFAULTS = {
-  twoFactorAuth: false,
   loginAlerts: true,
   showOnlineStatus: true,
   showLastSeen: true,
@@ -14,7 +13,9 @@ export const PRIVACY_DEFAULTS = {
 export type PrivacySettings = { -readonly [K in keyof typeof PRIVACY_DEFAULTS]: boolean };
 export const PRIVACY_KEYS = Object.keys(PRIVACY_DEFAULTS) as (keyof PrivacySettings)[];
 
-/** Reads a user's saved privacy settings, falling back to the defaults. */
+/**
+ * Reads a user's saved privacy settings (two-factor is not one of them: it lives in `Two_Factor`, which a
+ * client cannot write, see `lib/twoFactor.ts`), falling back to the defaults. */
 export async function getPrivacySettings(userId: string): Promise<PrivacySettings> {
   const db = await new MongoDBClient().init();
   const doc = (await db.userSettings().findOne({ userId })) as Record<string, unknown> | null;

@@ -17,7 +17,7 @@ import { AccountSuspendedError, isUserSuspended } from "../suspension";
 import { ChatParticipant, ChatType, NewChatSettings } from "../types/type";
 import { PasskeyChallenge, PasskeyCredential } from "../types/passkey";
 import { User, Theme, AccountType } from "../types/user";
-
+import type { SessionOrigin, SignInMethod } from "../sessionMeta";
 export interface UserSchema extends User {
   _id: ObjectId;
   password: string;
@@ -319,7 +319,9 @@ export class SocialMediaUser implements UserSchema {
     userAgent?: string,
     api?: "app" | "page",
     res?: NextApiResponse,
-    setCookie?: (name: string, value: string, options: any) => void
+    setCookie?: (name: string, value: string, options: any) => void,
+    /** Where and how this sign-in happened, kept on the session row so the owner can recognise it. */
+    meta?: SessionOrigin & { method?: SignInMethod }
   ) {
     // Every way of signing in ends here, so this is the one place that refuses a suspended account.
     if (await isUserSuspended(this._id.toString(), { fresh: true })) throw new AccountSuspendedError();
@@ -344,6 +346,9 @@ export class SocialMediaUser implements UserSchema {
       deviceInfo,
       createdAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + SESSION_MS).toISOString(),
+      ...(meta?.ip ? { ip: meta.ip } : {}),
+      ...(meta?.location ? { location: meta.location } : {}),
+      ...(meta?.method ? { method: meta.method } : {}),
     });
 
     const cookieOptions = sessionCookieOptions();

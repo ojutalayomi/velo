@@ -36,7 +36,7 @@ describe("isBlockedWhenReadOnly", () => {
     }
   });
   it("keeps sign-in, admin tools and safety actions working", () => {
-    for (const p of ["/api/auth/callback/credentials", "/api/logout", "/api/admin/site", "/api/admin/users", "/api/reports", "/api/blocks", "/api/push/subscribe", "/api/passkey/authenticate/verify"]) {
+    for (const p of ["/api/auth/callback/credentials", "/api/logout", "/api/admin/site", "/api/admin/users", "/api/reports", "/api/blocks", "/api/push/subscribe", "/api/passkey/authenticate/verify", "/api/2fa/verify-login", "/api/2fa/disable"]) {
       expect(isBlockedWhenReadOnly("POST", p)).toBe(false);
     }
   });

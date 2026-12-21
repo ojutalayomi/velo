@@ -6,13 +6,13 @@ import handle from "@/pages/api/user";
 const findOne = jest.fn();
 const updateOne = jest.fn();
 const setSession = jest.fn();
-const sendEmail = jest.fn();
+const sendEmail = jest.fn(); // the sign-in alert
+const isTwoFactorEnabled = jest.fn();
 let throttleDocs: Map<string, { count: number }>;
 
-jest.mock("@/lib/email", () => ({
-  generateEmailHtml: () => "",
-  sendEmail: (...a: unknown[]) => sendEmail(...a),
-}));
+jest.mock("@/lib/signInAlert", () => ({ sendSignInAlert: (...a: unknown[]) => sendEmail(...a) }));
+jest.mock("@/lib/twoFactor", () => ({ isTwoFactorEnabled: (...a: unknown[]) => isTwoFactorEnabled(...a) }));
+jest.mock("@/lib/twoFactorChallenge", () => ({ signLoginChallenge: async (id: string) => `challenge-for-${id}` }));
 jest.mock("@/templates/PostProps", () => ({ timeFormatter: () => "t" }));
 jest.mock("@/lib/suspension", () => ({
   SUSPENDED_MESSAGE: "Account suspended",
@@ -99,7 +99,9 @@ beforeEach(() => {
   delete process.env.VERCEL;
   throttleDocs = new Map();
   [findOne, updateOne, setSession, sendEmail].forEach((m) => m.mockReset());
-  sendEmail.mockResolvedValue({ id: "m" });
+  sendEmail.mockResolvedValue(undefined);
+  isTwoFactorEnabled.mockReset();
+  isTwoFactorEnabled.mockResolvedValue(false);
   findOne.mockResolvedValue(account());
 });
 
@@ -107,6 +109,40 @@ it("signs in with the right password", async () => {
   const res = await login("ada", PASSWORD);
   expect(outcome(res)).toEqual({ status: 200, body: { username: "ada" } });
   expect(setSession).toHaveBeenCalledTimes(1);
+});
+
+it("starts the session with where and how it began, and sends the sign-in alert", async () => {
+  await login("ada", PASSWORD, { address: "10.0.0.7" });
+  expect(setSession.mock.calls[0][5]).toEqual({ ip: "10.0.0.7", method: "password" });
+  expect(sendEmail).toHaveBeenCalledTimes(1);
+  expect(sendEmail.mock.calls[0][0]).toMatchObject({ email: "ada@example.com" });
+  expect(sendEmail.mock.calls[0][1]).toMatchObject({ userAgent: "jest", origin: { ip: "10.0.0.7" } });
+});
+
+describe("an account with two-factor on", () => {
+  beforeEach(() => isTwoFactorEnabled.mockResolvedValue(true));
+
+  it("gets a challenge, not a session, once the password is right", async () => {
+    const res = await login("ada", PASSWORD);
+    expect(outcome(res)).toEqual({ status: 200, body: { twoFactorRequired: true, challenge: "challenge-for-u1" } });
+    expect(setSession).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+
+  it("is not asked for a code when the password is wrong (and learns nothing about the account)", async () => {
+    const res = await login("ada", "nope");
+    expect(outcome(res)).toEqual({ status: 401, body: { error: "Invalid credentials" } });
+    expect(isTwoFactorEnabled).not.toHaveBeenCalled();
+  });
+
+  it("fails the sign-in, rather than skipping the code, when the second-factor store cannot be read", async () => {
+    isTwoFactorEnabled.mockRejectedValue(new Error("db down"));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await login("ada", PASSWORD);
+    expect(outcome(res).status).toBe(500);
+    expect(setSession).not.toHaveBeenCalled();
+  });
 });
 
 it("never lets a JSON operator reach the database query", async () => {

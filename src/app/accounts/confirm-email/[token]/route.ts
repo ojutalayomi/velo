@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 
 import { hashSecret, newSecret, RESET_TTL_MS, secretMatches, SIGNUP_COOKIE, SIGNUP_COOKIE_PATH } from "@/lib/accountTokens";
 import { setCookie } from "@/lib/auth";
+import { originFromHeaders } from "@/lib/sessionOrigin";
 import { clientAddress, consumeThrottles, emailLinkThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
 import { sendConfirmationEmail } from "@/lib/email";
@@ -95,7 +96,8 @@ export async function GET(request: Request) {
       userAgent,
       "app",
       undefined,
-      setCookie
+      setCookie,
+      { ...originFromHeaders((name) => headersList.get(name)), method: "password" }
     );
 
     await sendConfirmationEmail(user.email, user.firstname, user.lastname, user.username);

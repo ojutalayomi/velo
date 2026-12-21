@@ -7,12 +7,14 @@ import "./fontAwesomeLibrary";
 
 import { accountLinks } from "@/lib/accountLinks";
 import { resetForSignIn } from "@/lib/signInReset";
+import type { UserData } from "@/lib/types/user";
 import { useAppDispatch } from "@/redux/hooks";
 import { setSuccess } from "@/redux/signupSlice";
 import { setUserData } from "@/redux/userSlice";
 
 import Wrapper from "./AccountComponentWrapper";
-import SignInComponent from "./SignInController";
+import SignInComponent, { needsTwoFactor } from "./SignInController";
+import { TwoFactorStep } from "./accounts/TwoFactorStep";
 import { PasskeyButton } from "./passkey";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -39,6 +41,16 @@ const Login: React.FC = () => {
   const [errors, setErrors] = useState<FormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
   const [loginSuccess, setLoginSuccess] = useState<boolean>(false);
+  // Set when the password was right and the account asks for a two-factor code before it signs in.
+  const [challenge, setChallenge] = useState<string | null>(null);
+
+  const finishSignIn = async (user: UserData) => {
+    await resetForSignIn(); // before the chats load, so they are not built from the last session's leftovers
+    dispatch(setUserData(user));
+    setLoginSuccess(true);
+    dispatch(setSuccess(true));
+    router.push(backTo || "/home");
+  };
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
@@ -96,12 +108,12 @@ const Login: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const msg = await SignInComponent(values);
-      await resetForSignIn(); // before the chats load, so they are not built from the last session's leftovers
-      dispatch(setUserData(msg));
-      setLoginSuccess(true);
-      dispatch(setSuccess(true));
-      router.push(backTo || "/home")
+      const result = await SignInComponent(values);
+      if (needsTwoFactor(result)) {
+        setChallenge(result.challenge);
+        return;
+      }
+      await finishSignIn(result);
     } catch (error: any) {
       setError(error?.message || "Couldn't sign you in. Check your connection and try again.");
     } finally {
@@ -112,8 +124,15 @@ const Login: React.FC = () => {
   return (
     <Wrapper
       backHref={links.welcome}
-      auth="Sign in"
+      // The code step is not a place to start a Google sign-in.
+      auth={challenge ? undefined : "Sign in"}
       header={
+        challenge ? (
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-bold tracking-tight">Two-factor authentication</h1>
+            <p className="text-sm text-muted-foreground">One more step to sign in.</p>
+          </div>
+        ) : (
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-bold tracking-tight">Welcome back</h1>
           <p className="text-sm text-muted-foreground">
@@ -123,8 +142,19 @@ const Login: React.FC = () => {
             </Link>
           </p>
         </div>
+        )
       }
       body={
+        challenge ? (
+          <TwoFactorStep
+            challenge={challenge}
+            onDone={finishSignIn}
+            onBack={(message) => {
+              setChallenge(null);
+              setError(message ?? null);
+            }}
+          />
+        ) : (
         <form className="space-y-3" onSubmit={handleSubmit} noValidate>
           <div className="flex flex-col gap-1.5">
             {/*<label className="text-sm font-medium">Username or Email</label>*/}
@@ -208,6 +238,7 @@ const Login: React.FC = () => {
             className="w-full"
           />
         </form>
+        )
       }
     />
   );

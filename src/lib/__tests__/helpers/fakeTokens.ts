@@ -9,6 +9,7 @@ export type FakeToken = {
   tokenHash?: string;
   deviceInfo?: unknown;
   createdAt?: string;
+  lastActiveAt?: string;
 };
 
 /** A row as the app stores it now: only the hash of the token. */

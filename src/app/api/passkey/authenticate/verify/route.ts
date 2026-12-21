@@ -6,6 +6,8 @@ import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import { setCookie } from "@/lib/auth";
 import { clientAddress, consumeThrottles, passkeyThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser } from "@/lib/class/User";
+import { originFromHeaders } from "@/lib/sessionOrigin";
+import { sendSignInAlert } from "@/lib/signInAlert";
 import { MongoDBClient } from "@/lib/mongodb";
 import { verifyPasskeyAuthentication } from "@/lib/webauthn";
 
@@ -133,8 +135,11 @@ export async function POST(request: NextRequest) {
     );
 
     // Create session
-    const userAgent = (await headers()).get("user-agent") || "";
-    await user.setSession(db, userAgent, "app", undefined, setCookie);
+    const requestHeaders = await headers();
+    const userAgent = requestHeaders.get("user-agent") || "";
+    const origin = originFromHeaders((name) => requestHeaders.get(name));
+    await user.setSession(db, userAgent, "app", undefined, setCookie, { ...origin, method: "passkey" });
+    await sendSignInAlert(user, { userAgent, origin, method: "passkey" });
 
     return NextResponse.json({
       verified: true,

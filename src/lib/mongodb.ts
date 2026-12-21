@@ -49,6 +49,13 @@ export interface TokensSchema {
   deviceInfo: IResult;
   createdAt: string;
   expiresAt: string;
+  /** Last time the session was used, updated at most every few minutes. */
+  lastActiveAt?: string;
+  /** Address and rough place the sign-in came from (the host's geo headers; absent when unknown). */
+  ip?: string;
+  location?: { city?: string; country?: string };
+  /** How it was started: password, password_2fa, passkey or google. */
+  method?: string;
 }
 
 export interface VideoSchema {

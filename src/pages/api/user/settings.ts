@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
 import type { Payload } from "@/lib/types/type";
+import { isTwoFactorEnabled } from "@/lib/twoFactor";
 import { getPrivacySettings, PRIVACY_KEYS } from "@/lib/userPrivacy";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -37,7 +38,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       );
     }
 
-    return res.status(200).json({ data: await getPrivacySettings(userId) });
+    // Two-factor is read from its own store: the PUT above cannot turn it on or off.
+    return res.status(200).json({
+      data: { ...(await getPrivacySettings(userId)), twoFactorAuth: await isTwoFactorEnabled(userId) },
+    });
   } catch (error) {
     console.error("User settings error:", error);
     return res.status(500).json({ message: "Internal Server Error" });

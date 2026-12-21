@@ -5,8 +5,11 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { SocialMediaUser } from "@/lib/class/User";
 import { clientAddress, consumeThrottles, loginThrottleRules } from "@/lib/authThrottle";
-import { generateEmailHtml, sendEmail } from "@/lib/email";
 import { parseLoginBody } from "@/lib/loginRules";
+import { originFromNodeHeaders } from "@/lib/sessionOrigin";
+import { sendSignInAlert } from "@/lib/signInAlert";
+import { isTwoFactorEnabled } from "@/lib/twoFactor";
+import { signLoginChallenge } from "@/lib/twoFactorChallenge";
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { MongoDBClient } from "@/lib/mongodb";
 import { AccountSuspendedError, SUSPENDED_MESSAGE } from "@/lib/suspension";
@@ -63,6 +66,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return res.status(401).json({ error: "Account not confirmed" });
     }
 
+    // Two-factor: the password was right, but there is no session until the code is too.
+    if (await isTwoFactorEnabled(String(user._id))) {
+      return res.status(200).json({ twoFactorRequired: true, challenge: await signLoginChallenge(String(user._id)) });
+    }
+
     // const following = (await db.followers().find({ followerId: user._id.toString() }).toArray()).length;
 
     const time = new Date().toLocaleString();
@@ -70,9 +78,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     await collection.updateOne({ _id: user._id }, { $set: { lastLogin: formattedDate } });
 
-    await user.setSession(db, req.headers["user-agent"], "page", res);
+    const origin = originFromNodeHeaders(req.headers, req.socket?.remoteAddress);
+    await user.setSession(db, req.headers["user-agent"], "page", res, undefined, { ...origin, method: "password" });
 
-    await sendSignInEmail(user.email, user.firstname, user.lastname, time);
+    await sendSignInAlert(user, { userAgent: req.headers["user-agent"], origin, method: "password" });
 
     res.status(200).json(user.getClientSafeData());
   } catch (error) {
@@ -83,27 +92,3 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     res.status(500).json({ error: "Internal Server Error" });
   }
 }
-
-const sendSignInEmail = async (
-  email: string,
-  firstname: string,
-  lastname: string,
-  time: string
-) => {
-  // send mail with defined transport object
-  await sendEmail({
-    to: email, // list of receivers
-    subject: "Sign-in Successful", // Subject line
-    html: generateEmailHtml({
-      subject: "Sign-in Successful",
-      heading: "You have successfully signed in to OyaGist!",
-      message: `I hope you enjoy your time on our app. You signed in at ${time}.`,
-      firstname,
-      lastname,
-      display: "none",
-      imageAlt: "Success Image",
-      imageSrc: "https://ojutalayomi.github.io/feetbook/FeetBook/public/images/icon-success.png",
-    }),
-  });
-
-};

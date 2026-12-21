@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import Login from "../Login";
-import SignInComponent from "../SignInController";
+import SignInComponent, { ChallengeExpiredError, verifyTwoFactorLogin } from "../SignInController";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({
@@ -23,9 +23,16 @@ jest.mock("../AccountComponentWrapper", () => ({
   ),
 }));
 jest.mock("../passkey", () => ({ PasskeyButton: () => null }));
-jest.mock("../SignInController", () => ({ __esModule: true, default: jest.fn() }));
+jest.mock("../SignInController", () => ({
+  __esModule: true,
+  default: jest.fn(),
+  needsTwoFactor: (r: { twoFactorRequired?: boolean }) => r?.twoFactorRequired === true,
+  verifyTwoFactorLogin: jest.fn(),
+  ChallengeExpiredError: class ChallengeExpiredError extends Error {},
+}));
 
 const signIn = SignInComponent as jest.MockedFunction<typeof SignInComponent>;
+const verify = verifyTwoFactorLogin as jest.MockedFunction<typeof verifyTwoFactorLogin>;
 
 function fill(placeholder: string, value: string, fireChange: boolean) {
   const input = screen.getByPlaceholderText(placeholder) as HTMLInputElement;
@@ -68,6 +75,64 @@ describe("Login", () => {
     expect(alert.textContent).toBe("Invalid credentials");
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+  });
+});
+
+describe("Login with two-factor", () => {
+  beforeEach(() => {
+    push.mockReset();
+    signIn.mockResolvedValue({ twoFactorRequired: true, challenge: "c1" });
+  });
+
+  const reachCodeStep = async () => {
+    render(<Login />);
+    fill("Username Or Email", "josiah", true);
+    fill("Password", "secret.", true);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    return screen.findByLabelText("Authentication code");
+  };
+
+  it("asks for a code instead of signing in, then finishes with the code", async () => {
+    verify.mockResolvedValue({ username: "josiah" } as never);
+    const input = await reachCodeStep();
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => expect(verify).toHaveBeenCalledWith("c1", "123456"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/home"));
+  });
+
+  it("shows a wrong code and stays on the step", async () => {
+    verify.mockRejectedValue(new Error("That code isn't right. Try again."));
+    const input = await reachCodeStep();
+    fireEvent.change(input, { target: { value: "000000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("That code isn't right. Try again.");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("takes a recovery code through the same field", async () => {
+    verify.mockResolvedValue({ username: "josiah" } as never);
+    await reachCodeStep();
+    fireEvent.click(screen.getByRole("button", { name: "Use a recovery code" }));
+    fireEvent.change(screen.getByLabelText("Recovery code"), { target: { value: "abcde-fghjk" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => expect(verify).toHaveBeenCalledWith("c1", "abcde-fghjk"));
+  });
+
+  it("goes back to the password form, with the reason, when the challenge timed out", async () => {
+    verify.mockRejectedValue(new ChallengeExpiredError("Your sign-in timed out. Enter your password again."));
+    const input = await reachCodeStep();
+    fireEvent.change(input, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Your sign-in timed out. Enter your password again.");
+    expect(screen.getByPlaceholderText("Password")).toBeTruthy();
+  });
+
+  it("lets the person go back to the password form", async () => {
+    await reachCodeStep();
+    fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+    expect(screen.getByPlaceholderText("Password")).toBeTruthy();
   });
 });
 

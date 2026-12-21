@@ -121,6 +121,17 @@ export function emailLinkThrottleRules(step: "confirm-link" | "provider-consent"
   return whenKnown(address, [{ name: `${step}-address`, subject: address, limit: 30, windowSeconds: 10 * 60 }]);
 }
 
+/**
+ * The second step of a sign-in. A six-digit code has only a million values, so guessing is held to a
+ * few tries per account (whatever the address) and a bounded number per address.
+ */
+export function twoFactorThrottleRules(userId: string, address: string): ThrottleRule[] {
+  return [
+    ...whenKnown(address, [{ name: "2fa-address", subject: address, limit: 30, windowSeconds: 10 * 60 }]),
+    { name: "2fa-account", subject: userId, limit: 10, windowSeconds: 15 * 60 },
+  ];
+}
+
 /** The caller's address. Forwarded headers are only believed on Vercel, which overwrites them. */
 export function clientAddress(
   headers: Record<string, string | string[] | undefined>,

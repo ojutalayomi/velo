@@ -9,6 +9,7 @@ import { createFakeUsers } from "./helpers/fakeUsers";
 let users: ReturnType<typeof createFakeUsers>;
 const setSession = jest.fn();
 const storeInDB = jest.fn();
+const sendAlert = jest.fn();
 
 jest.mock("next/headers", () => ({
   headers: async () => new Headers({ "user-agent": "jest", referer: "https://velo.test/accounts/login?backTo=%2Fhome" }),
@@ -21,6 +22,7 @@ jest.mock("@/lib/mongodb", () => ({
     }
   },
 }));
+jest.mock("@/lib/signInAlert", () => ({ sendSignInAlert: (...a: unknown[]) => sendAlert(...a) }));
 jest.mock("@/lib/suspension", () => ({ isUserSuspended: async () => false, AccountSuspendedError: class extends Error {} }));
 
 const signIn = authOptions.callbacks!.signIn as (a: unknown) => Promise<string>;
@@ -35,6 +37,7 @@ beforeEach(() => {
   users = createFakeUsers();
   setSession.mockReset();
   storeInDB.mockReset();
+  sendAlert.mockReset();
   jest.spyOn(SocialMediaUser.prototype, "setSession").mockImplementation(setSession);
   jest.spyOn(SocialMediaUser.prototype, "storeInDB").mockImplementation(storeInDB);
   jest.spyOn(SocialMediaUser.prototype, "createPersonalChatForUser").mockResolvedValue(undefined as never);
@@ -54,6 +57,14 @@ it("signs in an existing account that signed in with this provider before, whate
   expect(await signIn(google("ada@EXAMPLE.com"))).toBe("/home");
   expect(setSession).toHaveBeenCalledTimes(1);
   expect(storeInDB).not.toHaveBeenCalled();
+  // The owner is told, with the way it was done.
+  expect(sendAlert).toHaveBeenCalledTimes(1);
+  expect(sendAlert.mock.calls[0][1]).toMatchObject({ method: "google", userAgent: "jest" });
+});
+
+it("does not send a sign-in alert for an account that was just created", async () => {
+  await signIn(google("new@example.com"));
+  expect(sendAlert).not.toHaveBeenCalled();
 });
 
 it("sends an existing account that never used this provider to the consent page, never making a duplicate", async () => {

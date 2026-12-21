@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 
 import { setCookie } from "@/lib/auth";
+import { originFromHeaders } from "@/lib/sessionOrigin";
+import { sendSignInAlert } from "@/lib/signInAlert";
 import { clientAddress, consumeThrottles, emailLinkThrottleRules } from "@/lib/authThrottle";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
@@ -128,8 +130,11 @@ export async function POST(request: NextRequest) {
     );
 
     // Create session for the user
-    const userAgent = (await headers()).get("user-agent") || "";
-    await existingUser.setSession(db, userAgent, "app", undefined, setCookie);
+    const requestHeaders = await headers();
+    const userAgent = requestHeaders.get("user-agent") || "";
+    const origin = originFromHeaders((name) => requestHeaders.get(name));
+    await existingUser.setSession(db, userAgent, "app", undefined, setCookie, { ...origin, method: "google" });
+    await sendSignInAlert(existingUser, { userAgent, origin, method: "google" });
 
     return NextResponse.json({
       success: true,

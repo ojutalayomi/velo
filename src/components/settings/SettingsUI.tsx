@@ -89,7 +89,7 @@ export function Switch({
 interface RowProps {
   icon?: React.ReactNode;
   label: string;
-  description?: string;
+  description?: React.ReactNode;
   /** Renders a chevron and makes the row a link. */
   href?: string;
   onClick?: () => void;

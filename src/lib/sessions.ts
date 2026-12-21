@@ -13,6 +13,8 @@ import { MongoDBClient, TokensSchema } from "@/lib/mongodb";
  * instance that did the revoking forgets at once.
  */
 export const SESSION_CACHE_MS = 30_000;
+/** "Last active" is written at most this often per session, so it costs a write every few minutes, not every request. */
+export const LAST_ACTIVE_WRITE_MS = 5 * 60_000;
 
 const known = new Map<string, { userId: string; at: number }>();
 export const sessionKey = (token: string) => hashSecret(token);
@@ -63,7 +65,7 @@ export async function isSessionActive(token: string, userId: string): Promise<bo
   try {
     const db = await new MongoDBClient().init();
     await ensureIndexes(db);
-    const row = await db.tokens().findOne({ ...rowOf(token), userId }, { projection: { _id: 1, token: 1 } });
+    const row = await db.tokens().findOne({ ...rowOf(token), userId }, { projection: { _id: 1, token: 1, lastActiveAt: 1 } });
     if (!row) {
       known.delete(key);
       return false;
@@ -74,6 +76,12 @@ export async function isSessionActive(token: string, userId: string): Promise<bo
       await db.tokens().updateOne(filter, update).catch((error) => console.error("Could not hash a session token:", error));
     }
     known.set(key, { userId, at: Date.now() });
+    if (!row.lastActiveAt || Date.now() - Date.parse(row.lastActiveAt) > LAST_ACTIVE_WRITE_MS) {
+      // Best effort and not waited for: a failure only leaves "last active" a little stale.
+      db.tokens()
+        .updateOne({ _id: row._id }, { $set: { lastActiveAt: new Date().toISOString() } })
+        .catch((error) => console.error("Could not record session activity:", error));
+    }
     return true;
   } catch (error) {
     console.error("Session check failed:", error);

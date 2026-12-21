@@ -29,6 +29,7 @@ const EXEMPT_PREFIXES = [
   "/api/auth",
   "/api/logout",
   "/api/passkey",
+  "/api/2fa",
   "/api/socket-token",
   "/api/forgot-password",
   "/api/reset-password",

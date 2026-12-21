@@ -8,10 +8,12 @@ import { createThrottleDb } from "./helpers/throttleDb";
 
 let throttleDb = createThrottleDb();
 const findOne = jest.fn();
+const sendAlert = jest.fn();
 
-jest.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "jest" }) }));
+jest.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "jest", "x-forwarded-for": "6.6.6.6" }) }));
 jest.mock("@/lib/auth", () => ({ setCookie: jest.fn() }));
-jest.mock("@/lib/class/User", () => ({ SocialMediaUser: class { async setSession() {} } }));
+jest.mock("@/lib/signInAlert", () => ({ sendSignInAlert: (...a: unknown[]) => sendAlert(...a) }));
+jest.mock("@/lib/class/User", () => ({ SocialMediaUser: class { providers = {}; constructor(public doc: Record<string, unknown>) { Object.assign(this, doc); } async setSession() {} getClientSafeData() { return {}; } } }));
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
     async init() {
@@ -35,6 +37,7 @@ beforeEach(() => {
   process.env.JWT_SECRET = "test-secret";
   throttleDb = createThrottleDb();
   findOne.mockReset().mockResolvedValue(null);
+  sendAlert.mockReset();
 });
 afterAll(() => {
   delete process.env.VERCEL;
@@ -53,4 +56,12 @@ it("counts addresses separately", async () => {
   const token = await sign();
   for (let i = 0; i < 31; i++) await GET(get(token));
   expect((await GET(get(token, "3.3.3.3"))).status).toBe(200);
+});
+
+it("tells the owner when linking Google signs them in", async () => {
+  findOne.mockResolvedValue({ _id: "u1", email: "a@b.co", firstname: "A", lastname: "B" });
+  const res = await POST(post(await sign(), "6.6.6.6"));
+  expect(res.status).toBe(200);
+  expect(sendAlert).toHaveBeenCalledTimes(1);
+  expect(sendAlert.mock.calls[0][1]).toMatchObject({ method: "google", userAgent: "jest", origin: { ip: "6.6.6.6" } });
 });

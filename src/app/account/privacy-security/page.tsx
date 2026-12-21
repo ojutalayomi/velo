@@ -8,7 +8,6 @@ import {
   Laptop,
   MessageSquareMore,
   Share2,
-  ShieldCheck,
   Smartphone,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -19,54 +18,18 @@ import { useSocket } from "@/app/providers/SocketProvider";
 import { UserSettings } from "@/lib/types/type";
 import { updateSettings } from "@/redux/userSlice";
 import { PasskeyManager } from "@/components/passkey";
+import { TwoFactorSetting } from "@/components/settings/TwoFactorSetting";
+import {
+  activityLabel,
+  deviceTitle,
+  isMobileDevice,
+  sessionDetails,
+  sortSessions,
+  type DeviceSession,
+} from "@/lib/sessionDisplay";
 import { SettingsGroup, SettingsHeader, SettingsRow, Switch } from "@/components/settings/SettingsUI";
 
 import { Skeleton } from "../../../components/ui/skeleton";
-
-// ── types ─────────────────────────────────────────────────────────────────────
-interface DeviceSession {
-  id: string;
-  userId: string;
-  deviceInfo: {
-    browser: { name?: string; version?: string };
-    os: { name?: string; version?: string };
-    device: { model?: string; type?: string; vendor?: string };
-    ua?: string;
-  };
-  createdAt: string;
-  expiresAt: string;
-  isCurrent: boolean;
-}
-
-// ── helpers ───────────────────────────────────────────────────────────────────
-function deviceLabel(info: DeviceSession["deviceInfo"]): string {
-  const { device, os } = info;
-  if (device?.vendor && device?.model) return `${device.vendor} ${device.model}`;
-  if (os?.name) return os.version ? `${os.name} ${os.version}` : os.name;
-  return "Unknown Device";
-}
-
-function deviceSubLabel(info: DeviceSession["deviceInfo"]): string {
-  const parts: string[] = [];
-  if (info.browser?.name) parts.push(info.browser.name);
-  if (info.os?.name) parts.push(info.os.name);
-  return parts.join(" on ") || info.ua?.slice(0, 60) || "Unknown browser";
-}
-
-function timeAgo(iso: string): string {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
-  const days = Math.floor(hrs / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-}
-
-function isMobile(info: DeviceSession["deviceInfo"]): boolean {
-  return info.device?.type === "mobile" || info.device?.type === "tablet";
-}
 
 // ── main component ────────────────────────────────────────────────────────────
 const PrivacySecurityPage = () => {
@@ -232,29 +195,22 @@ const PrivacySecurityPage = () => {
         </SettingsGroup>
 
         <SettingsGroup title="Security">
-          <SettingsRow
-            icon={<ShieldCheck size={20} />}
-            label="Two-factor authentication"
-            description="Coming soon"
-            trailing={
-              <Switch
-                checked={settings.twoFactorAuth}
-                onChange={() => handleToggle("twoFactorAuth")}
-                label="Two-factor authentication"
-                disabled
-              />
-            }
+          <TwoFactorSetting
+            enabled={settings.twoFactorAuth}
+            onChanged={(enabled) => {
+              setSettings((prev) => ({ ...prev, twoFactorAuth: enabled }));
+              dispatch(updateSettings({ ...settings, twoFactorAuth: enabled } as UserSettings));
+            }}
           />
           <SettingsRow
             icon={<BellRing size={20} />}
             label="Login alerts"
-            description="Coming soon"
+            description="Email me when someone signs in to my account"
             trailing={
               <Switch
                 checked={settings.loginAlerts}
                 onChange={() => handleToggle("loginAlerts")}
                 label="Login alerts"
-                disabled
               />
             }
           />
@@ -288,23 +244,35 @@ const PrivacySecurityPage = () => {
               No active sessions found.
             </p>
           ) : (
-            devices.map((device) => {
-              const Icon = isMobile(device.deviceInfo) ? Smartphone : Laptop;
+            sortSessions(devices).map((device) => {
+              const Icon = isMobileDevice(device.deviceInfo) ? Smartphone : Laptop;
               return (
                 <SettingsRow
                   key={device.id}
                   icon={<Icon size={20} />}
-                  label={deviceLabel(device.deviceInfo) + (device.isCurrent ? " · This device" : "")}
-                  description={`${deviceSubLabel(device.deviceInfo)} · started ${timeAgo(device.createdAt)}`}
+                  label={deviceTitle(device.deviceInfo) + (device.isCurrent ? " · This device" : "")}
+                  description={
+                    <span className="block space-y-0.5">
+                      {activityLabel(device) && (
+                        <span className={activityLabel(device) === "Active now" ? "block font-medium text-green-600 dark:text-green-400" : "block"}>
+                          {activityLabel(device)}
+                        </span>
+                      )}
+                      {sessionDetails(device).map((line) => (
+                        <span key={line} className="block">{line}</span>
+                      ))}
+                    </span>
+                  }
                   trailing={
                     device.isCurrent ? undefined : (
                       <button
                         type="button"
                         onClick={() => handleRemove(device.id)}
                         disabled={removingId === device.id}
+                        aria-label={`Sign out ${deviceTitle(device.deviceInfo)}`}
                         className="shrink-0 text-sm font-medium text-red-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {removingId === device.id ? "Removing…" : "Remove"}
+                        {removingId === device.id ? "Signing out…" : "Sign out"}
                       </button>
                     )
                   }

@@ -9,6 +9,8 @@ import { v4 as uuidv4 } from "uuid";
 import { EMAIL_COLLATION, normalizeEmail } from "@/lib/emailRules";
 import { isTrustedOAuthProfile } from "@/lib/oauthProfile";
 import { MongoDBClient } from "@/lib/mongodb";
+import { originFromHeaders } from "@/lib/sessionOrigin";
+import { sendSignInAlert } from "@/lib/signInAlert";
 import { isSessionActive, sessionKey } from "@/lib/sessions";
 import { isUserSuspended } from "@/lib/suspension";
 
@@ -98,7 +100,8 @@ export const authOptions: NextAuthOptions = {
         const db = await new MongoDBClient().init();
         const users = db.users();
         // Extract device information
-        const userAgent = (await headers()).get("user-agent") || "";
+        const requestHeaders = await headers();
+        const userAgent = requestHeaders.get("user-agent") || "";
         const { searchParams } = new URL((await headers()).get("referer") || "");
         const backTo = searchParams.get("backTo") || "";
 
@@ -130,7 +133,9 @@ export const authOptions: NextAuthOptions = {
                 },
               }
             );
-            await existingUser.setSession(db, userAgent, "app", undefined, setCookie);
+            const origin = originFromHeaders((name) => requestHeaders.get(name));
+            await existingUser.setSession(db, userAgent, "app", undefined, setCookie, { ...origin, method: "google" });
+            await sendSignInAlert(existingUser, { userAgent, origin, method: "google" });
             return backTo || "/home";
           } else {
             // User doesn't have this provider yet, redirect to consent page
@@ -189,7 +194,10 @@ export const authOptions: NextAuthOptions = {
         await newUser.storeInDB(db);
         await newUser.createPersonalChatForUser(db);
 
-        await newUser.setSession(db, userAgent, "app", undefined, setCookie);
+        await newUser.setSession(db, userAgent, "app", undefined, setCookie, {
+          ...originFromHeaders((name) => requestHeaders.get(name)),
+          method: "google",
+        });
 
         return `/accounts/signup-complete?email=${encodeURIComponent(email)}&backTo=${backTo}`;
       } catch (error) {

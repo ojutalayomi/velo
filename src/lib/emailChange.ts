@@ -17,7 +17,7 @@ import { revokeUserSessions } from "@/lib/sessions";
  *   3. applied: the account gets the new address, every session ends, the old address is told.
  * Nothing on the account changes before step 3. Never kept on the `Users` document, which is read in many places.
  *
- * There is no background job for step 3: `applyDueEmailChanges` runs when someone signs in or asks for a
+ * Step 3 has no built-in timer: a scheduler may call `applyAllDueEmailChanges` (the cron route), and `applyDueEmailChanges` runs when someone signs in or asks for a
  * password reset with either address, and when the owner opens the settings page.
  */
 

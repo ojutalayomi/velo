@@ -25,6 +25,8 @@ jest.mock("next-auth/providers/google", () => jest.fn());
 jest.mock("uuid", () => ({ v4: () => "id" }));
 jest.mock("../class/User", () => ({ SocialMediaUser: class {}, UserSchema: class {} }));
 jest.mock("mongodb", () => ({ ObjectId: class { static isValid() { return true; } } }));
+const applyDue = jest.fn();
+jest.mock("@/lib/emailChange", () => ({ applyDueEmailChanges: (...a: unknown[]) => applyDue(...a) }));
 jest.mock("@/lib/socket", () => ({ closeUserSockets: (...a: unknown[]) => closeUserSockets(...a) }));
 jest.mock("@/lib/mongodb", () => ({
   MongoDBClient: class {
@@ -104,6 +106,26 @@ describe("the short memory", () => {
   it("never lets one user's remembered session vouch for another user's", async () => {
     expect(await isSessionActive(A1, UA)).toBe(true);
     expect(await isSessionActive(A1, UB)).toBe(false);
+  });
+});
+
+describe("due email change", () => {
+  beforeEach(() => applyDue.mockReset().mockResolvedValue(undefined));
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it("is checked for the account when the activity is recorded, not on every request", async () => {
+    for (let i = 0; i < 5; i++) await isSessionActive(A1, UA);
+    await settle();
+    expect(applyDue).toHaveBeenCalledTimes(1);
+    expect(applyDue).toHaveBeenCalledWith({ userId: UA });
+  });
+
+  it("never turns a failed check into a failed request", async () => {
+    applyDue.mockRejectedValue(new Error("db down"));
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+    expect(await isSessionActive(A1, UA)).toBe(true);
+    await settle();
+    log.mockRestore();
   });
 });
 

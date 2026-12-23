@@ -81,6 +81,11 @@ export async function isSessionActive(token: string, userId: string): Promise<bo
       db.tokens()
         .updateOne({ _id: row._id }, { $set: { lastActiveAt: new Date().toISOString() } })
         .catch((error) => console.error("Could not record session activity:", error));
+      // Same cadence: an email change whose 24 hour hold is over applies while its owner is active.
+      // Imported when needed because `emailChange` itself uses this file (it ends sessions).
+      import("@/lib/emailChange")
+        .then((m) => m.applyDueEmailChanges({ userId }))
+        .catch((error) => console.error("Could not check for a due email change:", error));
     }
     return true;
   } catch (error) {

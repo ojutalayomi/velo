@@ -1,21 +1,11 @@
 import { NextResponse } from "next/server";
 
+import { placeLabel, type PlaceAddress } from "@/lib/placeLabel";
 import { createRateLimiter } from "@/lib/rateLimit";
 import { getAuthenticatedUserId } from "@/lib/statusServer";
 
 // Nominatim's usage policy allows about one request a second for the whole app, so one account gets far less.
 const limiter = createRateLimiter(20, 60_000);
-
-interface NominatimAddress {
-  neighbourhood?: string;
-  suburb?: string;
-  village?: string;
-  town?: string;
-  city?: string;
-  county?: string;
-  state?: string;
-  country?: string;
-}
 
 /** Turns coordinates into a short place label such as "Yaba, Lagos, Nigeria". */
 export async function GET(request: Request) {
@@ -50,14 +40,8 @@ export async function GET(request: Request) {
     });
     if (!res.ok) return NextResponse.json({ message: "Lookup failed" }, { status: 502 });
 
-    const body = (await res.json()) as { address?: NominatimAddress; display_name?: string };
-    const a = body.address ?? {};
-    const parts = [
-      a.neighbourhood || a.suburb || a.village || a.town || a.city || a.county,
-      a.city || a.state,
-      a.country,
-    ].filter((part, i, all): part is string => Boolean(part) && all.indexOf(part) === i);
-    const name = parts.join(", ") || body.display_name?.split(",").slice(0, 2).join(",").trim() || "";
+    const body = (await res.json()) as { address?: PlaceAddress; display_name?: string };
+    const name = placeLabel(body.address, body.display_name);
     if (!name) return NextResponse.json({ message: "No place found" }, { status: 404 });
 
     return NextResponse.json({ data: { name, lat: Number(lat.toFixed(3)), lng: Number(lng.toFixed(3)) } });

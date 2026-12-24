@@ -33,6 +33,17 @@ jest.mock("@/lib/statusApi", () => ({
   fetchStatusViewers: jest.fn(),
 }));
 
+let mockCardAvailable = true;
+jest.mock("@/components/LinkPreview", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  return {
+    LinkPreview: ({ url, onAvailable }: { url: string; onAvailable?: (available: boolean) => void }) => {
+      React.useEffect(() => onAvailable?.(mockCardAvailable), [onAvailable]);
+      return mockCardAvailable ? <a data-testid="link-card" href={url}>card for {url}</a> : null;
+    },
+  };
+});
+
 const mockVoice = {
   recording: false,
   paused: false,
@@ -137,6 +148,47 @@ describe("StatusViewer: what it shows", () => {
     setup([group(status({ mediaType: "audio", mediaUrl: "https://x/a.mp3", durationSec: 75, text: undefined }))]);
     expect(screen.getByText(/1:15/)).toBeInTheDocument();
     expect(document.querySelector("audio")).toHaveAttribute("src", "https://x/a.mp3");
+  });
+
+  it("shows a preview card under a text status that has a link, and keeps the words", async () => {
+    mockCardAvailable = true;
+    setup([group(status({ text: "Read this https://example.com/post today" }))]);
+    expect(await screen.findByTestId("link-card")).toHaveAttribute("href", "https://example.com/post");
+    expect(screen.getByText(/Read this/)).toBeInTheDocument();
+  });
+
+  it("shows the card instead of the bare address when the status is only a link", async () => {
+    mockCardAvailable = true;
+    setup([group(status({ text: "https://example.com/post" }))]);
+    expect(await screen.findByTestId("link-card")).toBeInTheDocument();
+    expect(screen.queryByText("https://example.com/post")).toBeNull();
+  });
+
+  it("keeps the address as text when there is nothing to preview", () => {
+    mockCardAvailable = false;
+    setup([group(status({ text: "https://example.com/post" }))]);
+    expect(screen.queryByTestId("link-card")).toBeNull();
+    expect(screen.getByText("https://example.com/post")).toBeInTheDocument();
+    mockCardAvailable = true;
+  });
+
+  it("makes pressing the card not count as holding the status", async () => {
+    mockCardAvailable = true;
+    setup([group(status({ text: "see https://example.com/post" }))]);
+    expect(await screen.findByTestId("link-card")).toBeInTheDocument();
+    expect(screen.getByTestId("link-card").closest("[data-no-hold]")).not.toBeNull();
+  });
+
+  it("has no card on a status without a link", () => {
+    mockCardAvailable = true;
+    setup([group(status())]);
+    expect(screen.queryByTestId("link-card")).toBeNull();
+  });
+
+  it("has no card on a photo status, even when its caption has a link", () => {
+    mockCardAvailable = true;
+    setup([group(status({ mediaType: "image", mediaUrl: "https://x/p.jpg", text: undefined, caption: "see https://example.com/post" }))]);
+    expect(screen.queryByTestId("link-card")).toBeNull();
   });
 
   it("records the view for someone else's status, but not for your own", () => {

@@ -57,6 +57,8 @@ import { cn } from "@/lib/utils";
 import { formatClock } from "@/lib/voiceNote";
 import { useAppDispatch } from "@/redux/hooks";
 import { markViewedLocal, removeStatus, setStatusLikes } from "@/redux/statusSlice";
+import { LinkPreview } from "@/components/LinkPreview";
+import { captionLink } from "@/lib/postLinkPreview";
 
 /** One tap on these sends the emoji as a reply. */
 /** How far down a finger must move before it counts as a drag, and how far to close. */
@@ -669,6 +671,8 @@ const StatusMedia = ({
 }) => {
   const [elapsed, setElapsed] = useState(0);
   const [length, setLength] = useState(status.durationSec ?? 0);
+  // Whether the link in a text status has a card to show (some pages give nothing to preview).
+  const [previewed, setPreviewed] = useState(false);
   const onTime = (event: React.SyntheticEvent<HTMLMediaElement>) => {
     const el = event.currentTarget;
     setElapsed(el.currentTime);
@@ -680,24 +684,46 @@ const StatusMedia = ({
     if (Number.isFinite(event.currentTarget.duration)) setLength(event.currentTarget.duration);
   };
 
+  // `captionLink` reads a post's fields, so a status is described in those terms: a text status is
+  // a caption with no media; a photo, video or voice status has media, so it gets no link card.
+  const link = captionLink({
+    Caption: status.mediaType === "text" ? (status.text ?? "") : status.caption,
+    Image: status.mediaType === "text" ? [] : [status.mediaUrl],
+    Type: "post",
+  });
+
   if (status.mediaType === "text") {
     const bg = statusBackground(status.background);
     const text = status.text ?? "";
     return (
       <div
-        className="flex size-full items-center justify-center px-8 py-28"
+        className="flex size-full flex-col items-center justify-center gap-4 px-8 py-28"
         style={{ background: bg.css }}
       >
-        <p
-          className={cn(
-            "max-h-full w-full max-w-xl overflow-y-auto wrap-break-word text-center font-bold",
-            "dark" in bg && bg.dark ? "text-zinc-900" : "text-white",
-            text.length > 220 ? "text-xl" : text.length > 90 ? "text-3xl" : "text-4xl"
-          )}
-          style={{ whiteSpace: "pre-wrap" }}
-        >
-          {text}
-        </p>
+        {/* A status that is only a link shows the card instead of the bare address, once there is a card. */}
+        {!(link?.linkOnly && previewed) && (
+          <p
+            className={cn(
+              "max-h-full min-h-0 w-full max-w-xl overflow-y-auto wrap-break-word text-center font-bold",
+              "dark" in bg && bg.dark ? "text-zinc-900" : "text-white",
+              text.length > 220 ? "text-xl" : text.length > 90 ? "text-3xl" : "text-4xl"
+            )}
+            style={{ whiteSpace: "pre-wrap" }}
+          >
+            {text}
+          </p>
+        )}
+        {link && (
+          // data-no-hold: pressing the card must not pause the status like pressing the picture does.
+          <div data-no-hold className="w-full max-w-sm shrink-0">
+            <LinkPreview
+              key={link.url}
+              url={link.url}
+              onAvailable={setPreviewed}
+              className="my-0 bg-black/40 text-white backdrop-blur-sm hover:bg-black/50 dark:bg-black/40 dark:hover:bg-black/50"
+            />
+          </div>
+        )}
       </div>
     );
   }

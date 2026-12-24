@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 
 import { axiosApi } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 import { Avatar, AvatarImage } from "./ui/avatar";
 
@@ -10,6 +11,8 @@ interface LinkPreviewProps {
   direction?: "row" | "col";
   /** Called once the preview is known: true if there is a card to show, false if there is nothing. */
   onAvailable?: (available: boolean) => void;
+  /** Extra classes for the card, e.g. a darker background where the default would vanish. */
+  className?: string;
 }
 
 interface Metadata {
@@ -21,7 +24,7 @@ interface Metadata {
   site_name?: string;
 }
 
-export function LinkPreview({ url, direction, onAvailable }: LinkPreviewProps) {
+export function LinkPreview({ url, direction, onAvailable, className }: LinkPreviewProps) {
   const [metadata, setMetadata] = useState<Metadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -114,7 +117,7 @@ export function LinkPreview({ url, direction, onAvailable }: LinkPreviewProps) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="my-2 flex items-center gap-3 overflow-hidden rounded-lg bg-black/5 p-2 dark:bg-white/10"
+        className={cn("my-2 flex items-center gap-3 overflow-hidden rounded-lg bg-black/5 p-2 dark:bg-white/10", className)}
       >
         {thumb && (
           <img
@@ -133,7 +136,7 @@ export function LinkPreview({ url, direction, onAvailable }: LinkPreviewProps) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="my-2 block max-w-md overflow-hidden rounded-lg bg-black/5 dark:bg-white/10"
+      className={cn("my-2 block max-w-md overflow-hidden rounded-lg bg-black/5 dark:bg-white/10", className)}
     >
       {metadata.image && (
         <img

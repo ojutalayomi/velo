@@ -273,7 +273,7 @@ export const Markdown = ({
         table({ children }) {
           return (
             <div className="my-3 w-full overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-700">
-              <table className="m-0 w-full border-collapse text-sm">{children}</table>
+              <table className="m-0! w-full min-w-120 border-collapse text-sm">{children}</table>
             </div>
           );
         },

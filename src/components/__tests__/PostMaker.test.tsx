@@ -27,6 +27,10 @@ jest.mock("@ojutalayomi/react-textarea-enhanced", () => ({
     <textarea aria-label="Post text" value={value} onChange={(e) => onChange(e.target.value)} />
   ),
 }));
+jest.mock("@/components/camera/CameraCapture", () => ({
+  CameraCapture: ({ open, onFiles }: { open: boolean; onFiles: (files: File[]) => void }) =>
+    open ? <button onClick={() => onFiles([new File(["x"], "snap.jpg", { type: "image/jpeg" })])}>Snap</button> : null,
+}));
 jest.mock("@/components/LocationPicker", () => ({ LocationPicker: () => null }));
 jest.mock("@/components/PollCreator", () => ({ PollCreator: () => null }));
 jest.mock("@/components/CropMediaInterface", () => ({ __esModule: true, default: () => null }));
@@ -85,9 +89,20 @@ const posted = () => mockEmit.mock.calls.find(([event]) => event === "post")?.[1
 describe("PostMaker", () => {
   it("has the new toolbar", () => {
     open();
-    for (const label of ["Add photos or videos", "Add audio", "Add a GIF or sticker", "Add emoji", "Add poll", "Schedule post", "Add location"]) {
+    for (const label of ["Add photos or videos", "Take a photo", "Add audio", "Add a GIF or sticker", "Add emoji", "Add poll", "Schedule post", "Add location"]) {
       expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
     }
+  });
+
+  it("keeps what is attached when a photo is taken", async () => {
+    URL.createObjectURL = jest.fn(() => "blob:x");
+    open();
+    const input = document.getElementById("mediaInput") as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "old.jpg", { type: "image/jpeg" }));
+    await userEvent.click(screen.getByRole("button", { name: "Take a photo" }));
+    await userEvent.click(screen.getByText("Snap"));
+    expect(screen.getByAltText("old.jpg")).toBeInTheDocument();
+    expect(screen.getByAltText("snap.jpg")).toBeInTheDocument();
   });
 
   it("sets who can see and reply from one visibility choice", async () => {

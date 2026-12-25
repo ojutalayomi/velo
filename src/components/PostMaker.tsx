@@ -1,5 +1,6 @@
 /* eslint-disable react/jsx-handler-names */
 /* eslint-disable @next/next/no-img-element */
+import { CameraCapture } from "@/components/camera/CameraCapture";
 import { LocationPicker } from "@/components/LocationPicker";
 import { ExpressionPicker, type ExpressionPick } from "@/components/chat/ExpressionPicker";
 import { GifMessage } from "@/components/chat/GifMessage";
@@ -15,6 +16,7 @@ import {
   X,
   Paintbrush,
   CircleAlert,
+  Camera,
   ImagePlus,
   AudioLines,
   Sticker,
@@ -102,10 +104,10 @@ function PostMakerClient({
   const navigate = useNavigateWithHistory();
   const { userdata } = useUser();
   const socket = useSocket();
-  const { files, clearFiles, setFiles } = useGlobalFileStorage();
+  const { files, setFiles } = useGlobalFileStorage();
   const [visibility, setVisibility] = useState<PostVisibility>("everyone");
   // const [errors, setErrors] = useState([""]);
-  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const draftScope = type === "post" ? "post" : `${type}:${post?.PostID ?? ""}`;
@@ -132,6 +134,13 @@ function PostMakerClient({
       icon: ImagePlus,
       label: "Add photos or videos",
       action: () => document.getElementById("mediaInput")?.click(),
+      disable: !!gif,
+    },
+    {
+      id: "camera",
+      icon: Camera,
+      label: "Take a photo",
+      action: () => setCameraOpen(true),
       disable: !!gif,
     },
     {
@@ -191,27 +200,26 @@ function PostMakerClient({
   };
 
   function handleFiles(e: ChangeEvent<HTMLInputElement>): void {
-    if (!imageInputRef.current) return;
+    const newFiles = Array.from(e.target.files ?? []);
+    e.target.value = ""; // so choosing the same file again still counts
+    if (newFiles.length) addFiles(newFiles);
+  }
 
-    const mediaFiles = e.target.files;
-    if (!mediaFiles) return;
-
+  /** Attaches files next to the ones already there, whether they were chosen or just photographed. */
+  function addFiles(newFiles: File[]): void {
     if (gif) {
       toast.warning("Warning", { description: "Remove the GIF or sticker to add photos, videos or audio." });
-      e.target.value = "";
       return;
     }
 
-    const newFiles = Array.from(mediaFiles);
     const validationErrors: string[] = [];
     const validFiles: File[] = [];
 
     // Check total number of files
-    if (files.length > FILE_VALIDATION_CONFIG.maxFiles) {
+    if (files.length >= FILE_VALIDATION_CONFIG.maxFiles) {
       toast.error("Warning", {
         description: `Maximum ${FILE_VALIDATION_CONFIG.maxFiles} files allowed`,
       });
-      clearFiles();
       return;
     }
 
@@ -249,11 +257,8 @@ function PostMakerClient({
     }
 
     if (validFiles.length > 0) {
-      setFiles(validFiles);
+      setFiles([...files, ...validFiles]);
     }
-
-    // Reset input
-    e.target.value = "";
   }
 
   // Autosave the composition as a draft (a new draft per fresh composition), debounced.
@@ -562,7 +567,6 @@ function PostMakerClient({
           <Input
             accept=".jpg, .jpeg, .png, .gif, .mp4, .mov, .webm, .mp3, .wav, .ogg"
             id="mediaInput"
-            ref={imageInputRef}
             type="file"
             multiple
             onChange={handleFiles}
@@ -721,6 +725,7 @@ function PostMakerClient({
             {post && type !== "comment" && <MiniPostCard post={post} />}
           </div>
 
+          <CameraCapture open={cameraOpen} onOpenChange={setCameraOpen} onFiles={addFiles} />
           <SchedulePostDialog
             open={scheduleOpen}
             onOpenChange={setScheduleOpen}

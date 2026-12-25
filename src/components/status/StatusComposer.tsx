@@ -3,6 +3,7 @@
 import { Loader2, Send, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { CameraCapture } from "@/components/camera/CameraCapture";
 import { ScreenDialog } from "@/components/ui/screen-dialog";
 import { useStatusRoute } from "@/hooks/useStatusRoute";
 import { MAX_VOICE_SECONDS, useVoiceRecorder } from "@/hooks/useVoiceRecorder";
@@ -51,7 +52,7 @@ export const StatusComposer = ({
 }) => {
   const dispatch = useAppDispatch();
   const galleryRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [tab, setTab] = useState<Mode>("media");
   const [files, setFiles] = useState<File[]>([]);
   /** Which of the chosen photos or videos is in the big preview. */
@@ -228,7 +229,8 @@ export const StatusComposer = ({
       dark
       className="h-[min(48rem,94vh)] max-w-md"
     >
-      <MediaInputs galleryRef={galleryRef} cameraRef={cameraRef} onFiles={addFiles} />
+      <MediaInputs galleryRef={galleryRef} onFiles={addFiles} />
+      <CameraCapture open={cameraOpen} onOpenChange={setCameraOpen} onFiles={addFiles} />
 
       {/* One canvas for the whole screen: black for photos, the chosen colour for text. */}
       <div
@@ -268,7 +270,7 @@ export const StatusComposer = ({
           <MediaStage
             current={current}
             onGallery={() => galleryRef.current?.click()}
-            onCamera={() => cameraRef.current?.click()}
+            onCamera={() => setCameraOpen(true)}
             max={MAX_STATUS_FILES}
             maxMegabytes={MAX_STATUS_FILE_SIZE / 1024 / 1024}
           />
@@ -293,6 +295,7 @@ export const StatusComposer = ({
               active={Math.min(active, previewItems.length - 1)}
               onActive={setActive}
               onAdd={() => galleryRef.current?.click()}
+              onCamera={() => setCameraOpen(true)}
               max={MAX_STATUS_FILES}
             />
           )}

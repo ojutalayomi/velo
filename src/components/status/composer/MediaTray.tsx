@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { Plus } from "lucide-react";
+import { Camera, Plus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -13,12 +13,14 @@ export function MediaTray({
   active,
   onActive,
   onAdd,
+  onCamera,
   max,
 }: {
   items: PreviewItem[];
   active: number;
   onActive: (index: number) => void;
   onAdd: () => void;
+  onCamera: () => void;
   max: number;
 }) {
   return (
@@ -43,18 +45,22 @@ export function MediaTray({
           </button>
         </li>
       ))}
-      {items.length < max && (
-        <li className="shrink-0">
-          <button
-            type="button"
-            onClick={onAdd}
-            aria-label="Add more media"
-            className="flex size-12 items-center justify-center rounded-lg border border-dashed border-white/40 text-white/80 outline-hidden transition-colors hover:border-white hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
-          >
-            <Plus className="size-5" />
-          </button>
-        </li>
-      )}
+      {items.length < max &&
+        [
+          { label: "Add more media", icon: Plus, onClick: onAdd },
+          { label: "Take another photo", icon: Camera, onClick: onCamera },
+        ].map(({ label, icon: Icon, onClick }) => (
+          <li key={label} className="shrink-0">
+            <button
+              type="button"
+              onClick={onClick}
+              aria-label={label}
+              className="flex size-12 items-center justify-center rounded-lg border border-dashed border-white/40 text-white/80 outline-hidden transition-colors hover:border-white hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <Icon className="size-5" />
+            </button>
+          </li>
+        ))}
     </ul>
   );
 }

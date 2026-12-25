@@ -85,11 +85,18 @@ const chooseMedia = (...files: File[]) =>
 const counter = () => screen.queryByText(/^\d+\/\d+$/)?.textContent;
 
 describe("photo and video status", () => {
-  it("starts as a picker, with a camera button for phones", () => {
+  it("starts as a picker: the gallery, or the camera", async () => {
     setup();
     expect(screen.getByText("Add photos or videos")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose from gallery" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Take a photo or video")).toHaveAttribute("capture", "environment");
+    await userEvent.click(screen.getByRole("button", { name: "Open camera" }));
+    expect(await screen.findByRole("button", { name: "Take photo" })).toBeInTheDocument();
+
+    // Uploading from the camera screen lands in the same preview, and the camera closes.
+    await userEvent.upload(screen.getByLabelText("Upload photos or videos"), photo("a.jpg"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Take photo" })).toBeNull());
+    expect(counter()).toBe("1/1");
+    expect(screen.getByRole("button", { name: "Take another photo" })).toBeInTheDocument();
   });
 
   it("previews what was chosen, lets you look at each one, and remove the one in view", async () => {

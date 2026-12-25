@@ -4,7 +4,8 @@
  * Desktop Chrome has no on-screen keyboard, so this fakes one the way phones report it: focusing a
  * field shrinks `visualViewport` a moment later (and slides the page up), nothing else changes.
  * It checks that the header stays on screen, that the emoji and attach panels take the keyboard's
- * place without moving the input, and that Back closes them.
+ * place without moving the input, that Back closes them, and that the camera (Chrome's test one) takes
+ * a photo into the preview and is switched off afterwards.
  *
  * Needs Chrome or Chromium (CHROME_PATH, or the usual places). Skips without one unless
  * --require-browser is passed.
@@ -102,7 +103,7 @@ const server = http
   })
   .listen(0);
 
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ["--no-sandbox"] });
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
 let failures = 0;
 const check = (name, ok, detail = "") => {
   if (!ok) failures++;
@@ -213,6 +214,51 @@ const flows = [
     const m = await measure(page);
     check("GIF search: its box is visible above the keyboard", box.top > m.input && box.bottom <= HEIGHT - KEYBOARD, `${box.top} to ${box.bottom}`);
     check("GIF search: header and panel stay", near(m.header, 0) && m.panel > 150, `${m.header}, ${m.panel}`);
+  },
+  async () => {
+    const page = await open();
+    // Keep hold of every camera stream, to see that none is left running.
+    await page.evaluate(() => {
+      window.__tracks = [];
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async (c) => {
+        const stream = await real(c);
+        window.__tracks.push(...stream.getTracks());
+        return stream;
+      };
+    });
+    const live = () => page.evaluate(() => window.__tracks.filter((t) => t.readyState === "live").length);
+    const shutter = 'button[aria-label="Take photo"]:not([disabled])';
+    await page.tap('button[aria-label="Open camera"]');
+    await page.waitForSelector(shutter, { timeout: 8000 });
+    await wait(400);
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "camera.png") });
+    check("camera: running while its screen is open", (await live()) === 1);
+    await page.evaluate(() => history.back());
+    await wait(500);
+    check("camera: Back closes it and switches it off", !(await page.$(shutter)) && (await live()) === 0);
+
+    await page.tap('button[aria-label="Open camera"]');
+    await page.waitForSelector(shutter, { timeout: 8000 });
+    await wait(400);
+    await page.tap(shutter);
+    await page.waitForSelector('img[alt^="photo-"]', { timeout: 5000 });
+    await wait(500);
+    const size = await page.evaluate(() => { const i = document.querySelector('img[alt^="photo-"]'); return [i.naturalWidth, i.naturalHeight]; });
+    check("camera: the photo opens in the preview", size[0] > 0 && size[1] > 0, size.join("x"));
+    check("camera: off after the photo", (await live()) === 0);
+
+    // A second one, from inside the preview: the first must still be there.
+    await page.evaluate(() => [...document.querySelectorAll("[role=dialog] button")].find((b) => b.querySelector(".lucide-plus")).click());
+    await wait(500);
+    await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Camera").pop().click());
+    await page.waitForSelector(shutter, { timeout: 8000 });
+    await wait(400);
+    await page.tap(shutter);
+    await wait(900);
+    const count = await page.evaluate(() => document.querySelectorAll('button[aria-label^="Show photo-"]').length);
+    check("camera: a second photo joins the first", count === 2, `${count}`);
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, "preview.png") });
   },
   async () => {
     // A browser that slides the page up and will not slide it back: the chat follows the visible part.

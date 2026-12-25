@@ -34,7 +34,7 @@ const ROWS: Record<PermissionKind, { icon: typeof Bell; title: string; why: stri
   media: {
     icon: Camera,
     title: "Microphone and camera",
-    why: "Send voice notes and make voice and video calls.",
+    why: "Take photos, send voice notes, and make voice and video calls.",
   },
   location: {
     icon: MapPin,

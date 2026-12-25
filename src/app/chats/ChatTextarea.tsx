@@ -6,6 +6,7 @@ import {
   Smile,
   Plus,
   Keyboard,
+  Camera,
   Folder,
   Image,
   Paintbrush2,
@@ -36,6 +37,7 @@ import {
 import { useSelector } from "react-redux";
 import { toast } from "@/lib/toast";
 
+import { CameraCapture } from "@/components/camera/CameraCapture";
 import CropMediaInterface from "@/components/CropMediaInterface";
 import { DocCard } from "@/components/DocCard";
 import { PollCreator } from "@/components/PollCreator";
@@ -243,6 +245,7 @@ const ChatTextarea = ({
   }, [voice]);
 
   const [pollOpen, setPollOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const sendPoll = useCallback(
     (poll: PollData) => {
       handleSendMessage(quote.message?._id, undefined, {
@@ -313,7 +316,11 @@ const ChatTextarea = ({
     return text.match(urlRegex) || [];
   };
 
-  const handleFiles = fileHandler(attachments, clearFiles, setFiles);
+  const addFiles = fileAdder(attachments, clearFiles, setFiles);
+  const handleFiles = (e: ChangeEvent<HTMLInputElement>) => {
+    addFiles(Array.from(e.target.files ?? []));
+    e.target.value = ""; // so choosing the same file again still counts
+  };
 
   // Memoize getDetails callback to prevent infinite re-renders
   const handleGetDetails = useCallback(
@@ -377,6 +384,7 @@ const ChatTextarea = ({
   const attach = {
     input: inputRef,
     setFileAccepts,
+    onCamera: () => setCameraOpen(true),
     onPoll: isBotChat ? undefined : () => setPollOpen(true),
     textOnly: isBotChat,
     onLocation: () => setLocationOpen(true),
@@ -457,6 +465,7 @@ const ChatTextarea = ({
             handleTyping={handleTyping}
             handleSendMessage={handleSendWithMentions}
             setFileAccepts={setFileAccepts}
+            onFiles={addFiles}
           />
         )}
 
@@ -498,6 +507,7 @@ const ChatTextarea = ({
           ) : (
             <Pop {...attach} />
           )}
+          <CameraCapture open={cameraOpen} onOpenChange={setCameraOpen} onFiles={addFiles} />
           <LocationPicker
             key={locationOpen ? "location-open" : "location-closed"}
             open={locationOpen}
@@ -584,6 +594,19 @@ const ChatTextarea = ({
                   )}
                 </Button>
               )}
+              {isMobile && newMessage.length === 0 && !isBotChat && (
+                <button
+                  type="button"
+                  aria-label="Open camera"
+                  onClick={() => {
+                    setPanel(null);
+                    setCameraOpen(true);
+                  }}
+                  className="absolute inset-y-0 right-9 z-10 flex cursor-pointer items-center p-2"
+                >
+                  <Camera size={20} className="text-brand" />
+                </button>
+              )}
               {isMobile ? (
                 <button
                   type="button"
@@ -659,6 +682,7 @@ export default ChatTextarea;
 interface PopProps {
   input: RefObject<HTMLInputElement | null>;
   setFileAccepts: Dispatch<SetStateAction<string>>;
+  onCamera: () => void;
   onPoll?: () => void;
   onLocation?: () => void;
   onContact?: () => void;
@@ -667,8 +691,9 @@ interface PopProps {
   markdown?: boolean;
 }
 
-function attachOptions({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, markdown }: PopProps) {
+function attachOptions({ input, setFileAccepts, onCamera, onPoll, onLocation, onContact, textOnly, markdown }: PopProps) {
   const fileOptions = [
+    { icon: Camera, text: "Camera", onClick: onCamera },
     {
       icon: Folder,
       text: "File",
@@ -826,6 +851,7 @@ interface UploadDialogProps {
   handleTyping?: (hasText?: boolean) => void;
   handleSendMessage: (messageId: string, options?: SendOptions) => void;
   setFileAccepts: Dispatch<SetStateAction<string>>;
+  onFiles: (files: File[]) => void;
 }
 
 const isImageFile = (file: File) =>
@@ -841,7 +867,9 @@ const UploadDialog = ({
   handleTyping,
   handleSendMessage,
   setFileAccepts,
+  onFiles,
 }: UploadDialogProps) => {
+  const [cameraOpen, setCameraOpen] = useState(false);
   const dispatch = useAppDispatch();
   const { toggleDialog } = useSelector((state: RootState) => state.utils);
   const { files: attachments, setFiles, clearFiles } = useGlobalFileStorage();
@@ -1027,7 +1055,8 @@ const UploadDialog = ({
         {/* Caption bar: pinned to the bottom, clear of the home indicator and the keyboard. */}
         <div className="border-t border-white/10 bg-zinc-900/90 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl">
           <div className="mx-auto flex w-full max-w-3xl items-end gap-2">
-            <Pop input={inputRef} setFileAccepts={setFileAccepts} />
+            <Pop input={inputRef} setFileAccepts={setFileAccepts} onCamera={() => setCameraOpen(true)} />
+            <CameraCapture open={cameraOpen} onOpenChange={setCameraOpen} onFiles={onFiles} />
             <div className="relative min-w-0 flex-1">
               <TextAreaBox
                 value={newMessage}
@@ -1092,16 +1121,13 @@ function revokeObjectURL(file: File) {
   }
 }
 
-function fileHandler(
+function fileAdder(
   attachments: File[],
   clearFiles: () => void,
   setFiles: (files: File[]) => void
 ) {
-  return (e: ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files) return;
-
-    const newFiles = Array.from(files);
+  return (newFiles: File[]) => {
+    if (!newFiles.length) return;
     const validationErrors: string[] = [];
     const validFiles: File[] = [];
 
@@ -1149,8 +1175,5 @@ function fileHandler(
     if (validFiles.length > 0) {
       setFiles([...attachments, ...validFiles]);
     }
-
-    // Reset input
-    e.target.value = "";
   };
 }

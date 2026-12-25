@@ -8,6 +8,7 @@ import { usePosts } from "@/app/providers/PostsProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import PostCard from "@/components/PostCard";
 import StatusTray from "@/components/status/StatusTray";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { RootState } from "@/redux/store";
 
 import { Skeleton } from "./ui/skeleton";
@@ -47,11 +48,6 @@ const LoadingMoreIndicator = () => (
 );
 
 type FeedTab = "forYou" | "following";
-
-const SCROLL_KEY: Record<FeedTab, string> = {
-  forYou: "homeScrollPosition_forYou",
-  following: "homeScrollPosition_following",
-};
 
 const TAB_KEY = "homeActiveTab";
 
@@ -100,7 +96,6 @@ const Homepage: React.FC = () => {
   const homeRef = useRef<HTMLDivElement>(null);
   const feedSentinelRef = useRef<HTMLDivElement>(null);
   const followingSentinelRef = useRef<HTMLDivElement>(null);
-  const scrollPositionRef = useRef(0);
 
   const [load, setLoad] = useState(false);
   const [activeTab, setActiveTab] = useState<FeedTab>(() => {
@@ -116,23 +111,8 @@ const Homepage: React.FC = () => {
     localStorage.setItem(TAB_KEY, activeTab);
   }, [activeTab]);
 
-  // Switch tab: save current scroll, restore saved scroll for new tab
   const handleTabChange = (tab: FeedTab) => {
-    if (tab === activeTab) return;
-    // Save current scroll
-    if (homeRef.current) {
-      localStorage.setItem(SCROLL_KEY[activeTab], String(homeRef.current.scrollTop));
-    }
-    setActiveTab(tab);
-    // Restore scroll for the new tab after render
-    requestAnimationFrame(() => {
-      const saved = localStorage.getItem(SCROLL_KEY[tab]);
-      if (homeRef.current && saved) {
-        homeRef.current.scrollTo({ top: parseInt(saved), behavior: "instant" });
-      } else {
-        homeRef.current?.scrollTo({ top: 0, behavior: "instant" });
-      }
-    });
+    if (tab !== activeTab) setActiveTab(tab);
   };
 
   // IntersectionObserver for For You sentinel
@@ -171,40 +151,13 @@ const Homepage: React.FC = () => {
     return () => observer.disconnect();
   }, [followingHasMore, followingLoadingMore, loadMoreFollowing, followingLoading]);
 
-  // Save scroll position on scroll
-  const handleScroll = () => {
-    if (homeRef.current && !loading && !load) {
-      const pos = homeRef.current.scrollTop;
-      scrollPositionRef.current = pos;
-      localStorage.setItem(SCROLL_KEY[activeTab], String(pos));
-    }
-  };
-
-  // Restore scroll position on mount
-  useEffect(() => {
-    const saved = localStorage.getItem(SCROLL_KEY[activeTab]);
-    if (homeRef.current && saved) {
-      setTimeout(() => {
-        homeRef.current?.scrollTo({ top: parseInt(saved), behavior: "instant" });
-      }, 100);
-    }
-    // Only run on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Restore scroll after loading finishes
-  useEffect(() => {
-    if (!loading && !load) return;
-    const saved = localStorage.getItem(SCROLL_KEY[activeTab]);
-    if (homeRef.current && saved) {
-      setTimeout(() => {
-        homeRef.current?.scrollTo({ top: parseInt(saved), behavior: "instant" });
-      }, 100);
-    }
-  }, [loading, load, activeTab]);
+  // Each tab keeps its own place, also after visiting another page.
+  const feedReady =
+    activeTab === "forYou" ? !loading && !load && posts?.length > 0 : !followingLoading && followingPosts?.length > 0;
+  useScrollMemory(homeRef, `home:${activeTab}`, feedReady);
 
   return (
-    <div onScroll={handleScroll} ref={homeRef} id="home" className="dark:text-slate-200">
+    <div ref={homeRef} id="home" className="dark:text-slate-200">
       <header className="sticky top-0 z-1 w-full bg-gray-50 shadow-md dark:bg-zinc-950">
         <div
           onClick={() => userdata.name.includes("Ayomide") && setLoad(!load)}

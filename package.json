@@ -48,6 +48,7 @@
     "check:message-list": "node qa/message-list/check.mjs",
     "check:mini-player": "node qa/mini-player/check.mjs",
     "check:accounts": "node qa/accounts/check.mjs",
+    "check:overlay-back": "node qa/overlay-back/check.mjs",
     "gen:splash": "node src/scripts/generate-ios-splash.mjs"
   },
   "dependencies": {

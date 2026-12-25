@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import NotificationPage from "@/app/notifications/page";
 import type { NotificationActor, NotificationGroup } from "@/lib/types/type";
+import { clearNotificationMemory } from "@/lib/notificationMemory";
 
 configure({ asyncUtilTimeout: 5000 });
 jest.setTimeout(20000);
@@ -135,6 +136,7 @@ function requestUrls() {
 }
 
 beforeEach(() => {
+  clearNotificationMemory();
   jest.clearAllMocks();
   mockSocket.handlers.clear();
   global.fetch = fetchMock as unknown as typeof fetch;

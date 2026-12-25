@@ -224,6 +224,7 @@ export const StatusComposer = ({
       open={open}
       onOpenChange={handleOpenChange}
       title="Add status"
+      backToClose={false}
       dark
       className="h-[min(48rem,94vh)] max-w-md"
     >

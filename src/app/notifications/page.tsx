@@ -25,6 +25,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Statuser } from "@/components/VerificationComponent";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import type { PaginationMeta } from "@/lib/apiPagination";
+import { rememberedNotifications, rememberNotifications } from "@/lib/notificationMemory";
 import {
   formatNotificationText,
   matchesNotificationTab,
@@ -183,8 +184,8 @@ export default function NotificationPage() {
   }, [userId]);
 
   const [tab, setTab] = useState<NotificationTab>("all");
-  const [groups, setGroups] = useState<NotificationGroup[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [groups, setGroups] = useState<NotificationGroup[]>(() => rememberedNotifications(userId, "all") ?? []);
+  const [loading, setLoading] = useState(() => !rememberedNotifications(userId, "all"));
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -236,8 +237,13 @@ export default function NotificationPage() {
       const requestId = ++requestIdRef.current;
       const skip = append ? nextSkipRef.current : 0;
 
+      // Seen before: show that list and refresh behind it, instead of a skeleton.
+      const remembered = append ? undefined : rememberedNotifications(userIdRef.current, targetTab);
       if (append) setLoadingMore(true);
-      else setLoading(true);
+      else if (remembered) {
+        setGroups(remembered);
+        setLoading(false);
+      } else setLoading(true);
       setError(null);
       setOfflineCopy(false);
 
@@ -265,10 +271,12 @@ export default function NotificationPage() {
         if (!append) {
           // Saved as read: the inbox is marked read right after this, so a later offline visit
           // has nothing new to point at.
+          const asRead = chunk.map((item) => (item.unread ? { ...item, unread: false } : item));
+          rememberNotifications(userIdRef.current, targetTab, asRead);
           void saveFeed(
             `notifications:${targetTab}` as FeedKey,
             userIdRef.current,
-            chunk.map((item) => (item.unread ? { ...item, unread: false } : item)),
+            asRead,
             { ...(body.pagination as PaginationMeta) }
           );
         }

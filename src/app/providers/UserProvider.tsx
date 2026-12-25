@@ -16,6 +16,7 @@ import { toast } from "@/lib/toast";
 import SuspendedScreen from "@/components/SuspendedScreen";
 import { isAccountsPath } from "@/lib/accountLinks";
 import { clearChatCache } from "@/lib/chatCache";
+import { clearScreenMemory } from "@/lib/screenMemory";
 import { networkMonitor, NetworkStatus } from "@/lib/network";
 import { SUSPENDED_EVENT } from "@/lib/suspendedEvent";
 import { clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/userCache";
@@ -101,6 +102,7 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     fetchedRef.current = true;
     clearCachedUser();
     void clearChatCache();
+    clearScreenMemory();
     void fetch("/api/logout", { method: "POST" }).catch(() => {});
     setSuspended(true);
     setLoading(false);

@@ -400,7 +400,7 @@ export const StatusViewer = ({
   const tapped = () => !didDrag.current && Date.now() - holdStartedAt.current < 250;
 
   return (
-    <FullscreenSheet open onOpenChange={(open) => !open && onClose()}>
+    <FullscreenSheet open onOpenChange={(open) => !open && onClose()} backToClose={false}>
       <FullscreenSheetContent
         className="z-80 items-center justify-center bg-black"
         aria-describedby={undefined}

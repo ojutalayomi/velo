@@ -3,6 +3,7 @@ import { LogIn } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clearChatCache } from "@/lib/chatCache";
+import { clearScreenMemory } from "@/lib/screenMemory";
 import { stopAudio } from "@/lib/globalAudio";
 import { clearMediaCache } from "@/lib/mediaCache";
 import { clearOfflineShell } from "@/lib/serviceWorker";
@@ -58,6 +59,7 @@ export default function Logout() {
       void clearFeedCache(); // nor the saved home feeds
       void clearOutbox(); // unsent messages must not be sent by whoever signs in next
       clearCachedUser(); // nor the saved profile that offline mode would sign them back in with
+      clearScreenMemory(); // nor lists and posts kept to reopen screens quickly
       clearSocketToken(); // the next sign-in must not reuse this user's token
       if (response.ok) {
         dispatch(clearUserData()); // so the sign-in pages stop treating this device as signed in

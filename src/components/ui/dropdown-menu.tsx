@@ -5,9 +5,12 @@ import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { withAsChild } from "@/components/ui/as-child";
+import { useBackToClose, type BackToCloseProps } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 
-const DropdownMenu = MenuPrimitive.Root;
+function DropdownMenu({ backToClose, ...props }: MenuPrimitive.Root.Props & BackToCloseProps) {
+  return <MenuPrimitive.Root {...props} {...useBackToClose(props, backToClose)} />;
+}
 const DropdownMenuTrigger = withAsChild(MenuPrimitive.Trigger, "DropdownMenuTrigger");
 const DropdownMenuGroup = MenuPrimitive.Group;
 const DropdownMenuPortal = MenuPrimitive.Portal;

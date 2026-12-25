@@ -11,9 +11,11 @@ const defaultPagination: PaginationMeta = {
 };
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
-  const username = (await params).username;
-  const userData = await getUser(username);
-  const bundle = await getProfilePostsFirstPage(username);
+  const { username } = await params;
+  const [userData, bundle] = await Promise.all([
+    getUser(username),
+    getProfilePostsFirstPage(username),
+  ]);
 
   return (
     <Profile

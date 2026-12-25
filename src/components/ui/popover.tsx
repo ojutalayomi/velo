@@ -4,9 +4,12 @@ import * as React from "react";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 
 import { withAsChild } from "@/components/ui/as-child";
+import { useBackToClose, type BackToCloseProps } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 
-const Popover = PopoverPrimitive.Root;
+function Popover({ backToClose, ...props }: PopoverPrimitive.Root.Props & BackToCloseProps) {
+  return <PopoverPrimitive.Root {...props} {...useBackToClose(props, backToClose)} />;
+}
 const PopoverTrigger = withAsChild(PopoverPrimitive.Trigger, "PopoverTrigger");
 
 type PopoverContentProps = PopoverPrimitive.Popup.Props &

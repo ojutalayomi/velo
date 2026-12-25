@@ -26,6 +26,7 @@ export function ScreenDialog({
   title,
   className,
   dark = false,
+  backToClose,
   children,
 }: {
   open: boolean;
@@ -38,12 +39,14 @@ export function ScreenDialog({
    * `dark` class makes everything inside, buttons and players included, pick its dark look.
    */
   dark?: boolean;
+  /** `false` when the screen has its own address, so Back already closes it. */
+  backToClose?: boolean;
   children: React.ReactNode;
 }) {
   const isMobile = useMediaQuery(MOBILE_QUERY);
   if (isMobile) {
     return (
-      <FullscreenSheet open={open} onOpenChange={onOpenChange}>
+      <FullscreenSheet open={open} onOpenChange={onOpenChange} backToClose={backToClose}>
         <FullscreenSheetContent className={dark ? "dark" : "bg-background text-foreground"}>
           <FullscreenSheetTitle className="sr-only">{title}</FullscreenSheetTitle>
           {children}
@@ -52,7 +55,7 @@ export function ScreenDialog({
     );
   }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} backToClose={backToClose}>
       <DialogContent
         closeBtn={false}
         className={cn(

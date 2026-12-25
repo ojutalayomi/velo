@@ -52,11 +52,9 @@ const Bottombar: React.FC<BottombarProps> = ({
   setMoreStatus,
 }) => {
   const { userdata, loading } = useUser();
-  const { conversations } = useSelector((state: RootState) => state.chat);
-  let i = 0;
-  conversations?.map((convo) => {
-    i = i + convo.unread;
-  });
+  const chatUnread = useSelector((state: RootState) =>
+    state.chat.conversations.reduce((total, convo) => total + convo.unread, 0)
+  );
   const notificationUnread = useSelector((state: RootState) => state.notifications.unreadCount);
   const [isPopUp, setPopUp] = useState<boolean>(false);
   const [open, setOpen] = useState<boolean>(false);
@@ -87,7 +85,9 @@ const Bottombar: React.FC<BottombarProps> = ({
     };
   }, [setMoreStatus]);
 
-  const [hideBar, setHideBar] = useState<boolean>(false);
+  // Scrolling down hides the bar, on that page only: the next one always starts with it showing.
+  const [hiddenOn, setHiddenOn] = useState<string | null>(null);
+  const hideBar = hiddenOn !== null && hiddenOn === pathname;
   useEffect(() => {
     const last = new WeakMap<object, number>();
     const onScroll = (e: Event) => {
@@ -97,12 +97,12 @@ const Bottombar: React.FC<BottombarProps> = ({
       const prev = last.get(el) ?? 0;
       const cur = el.scrollTop;
       if (Math.abs(cur - prev) < 10) return;
-      setHideBar(cur > prev && cur > 80);
+      setHiddenOn(cur > prev && cur > 80 ? pathname : null);
       last.set(el, cur);
     };
     document.addEventListener("scroll", onScroll, true);
     return () => document.removeEventListener("scroll", onScroll, true);
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     // console.log(location)
@@ -127,7 +127,7 @@ const Bottombar: React.FC<BottombarProps> = ({
       filled: true,
       badge: notificationUnread,
     },
-    { route: "chats", label: "Chats", Icon: MessageCircle, filled: true, badge: i },
+    { route: "chats", label: "Chats", Icon: MessageCircle, filled: true, badge: chatUnread },
   ];
   // The fifth slot is the avatar (menu). Its route is the user's own profile.
   const activeIdx = activeTabIndex(
@@ -143,12 +143,16 @@ const Bottombar: React.FC<BottombarProps> = ({
   const slotClass =
     "relative z-1 flex min-w-0 items-center justify-center transition-[flex-grow] duration-300 ease-out motion-reduce:transition-none dark:text-slate-200";
 
-  const handleClick = (route: string) => {
+  /** Marks a tab at once; the link itself does the navigating (and loads its page ahead). */
+  const handleSelect = (route: string) => {
     setLoad(true);
     setOpen(false);
-    router.push("/" + route);
     setActiveRoute(route);
     setMoreStatus(false);
+  };
+  const handleClick = (route: string) => {
+    router.push("/" + route);
+    handleSelect(route);
   };
 
   const isChatPage = pathname === '/chats';
@@ -211,12 +215,12 @@ const Bottombar: React.FC<BottombarProps> = ({
           {tabs.map(({ route, label, Icon, filled, badge }, n) => {
             const active = activeIdx === n;
             return (
-              <div
+              <Link
                 key={route}
-                role="link"
+                href={"/" + route}
                 aria-label={label}
                 aria-current={active ? "page" : undefined}
-                onClick={() => handleClick(route)}
+                onClick={() => handleSelect(route)}
                 className={cn(slotClass, "cursor-pointer")}
                 style={slotStyle(n)}
               >
@@ -251,7 +255,7 @@ const Bottombar: React.FC<BottombarProps> = ({
                     </div>
                   ) : null}
                 </div>
-              </div>
+              </Link>
             );
           })}
           {!loading ? (
@@ -322,9 +326,10 @@ const Bottombar: React.FC<BottombarProps> = ({
                   ) : (
                     <div className="flex flex-col pb-6 dark:text-slate-200">
                       {/* Profile header */}
-                      <div
+                      <Link
+                        href={"/" + userdata.username}
                         className="flex cursor-pointer items-center gap-3 px-6 pb-4 pt-2"
-                        onClick={() => handleClick(userdata.username)}
+                        onClick={() => handleSelect(userdata.username)}
                       >
                         <Avatar className="size-14">
                           <AvatarImage src={userdata.displayPicture} />
@@ -343,7 +348,7 @@ const Bottombar: React.FC<BottombarProps> = ({
                             @{userdata.username || "johndoe"}
                           </p>
                         </div>
-                      </div>
+                      </Link>
                       <div className="mx-6 border-t" />
                       {/* Menu items */}
                       <div id="more" className="flex flex-col py-2">
@@ -353,15 +358,16 @@ const Bottombar: React.FC<BottombarProps> = ({
                           { route: "bookmarks", label: "Bookmarks", Icon: Bookmark },
                           { route: "general", label: "Settings", Icon: Settings2 },
                         ].map(({ route, label, Icon }) => (
-                          <div
+                          <Link
                             key={label}
+                            href={"/" + route}
                             data-route={route}
-                            onClick={() => handleClick(route)}
+                            onClick={() => handleSelect(route)}
                             className={`flex cursor-pointer items-center gap-5 px-6 py-3.5 text-xl active:bg-gray-100 dark:active:bg-zinc-800 ${activeRoute === route ? "font-bold" : "font-medium"}`}
                           >
                             <Icon size={26} strokeWidth={activeRoute === route ? 2.75 : 1.75} />
                             {label}
-                          </div>
+                          </Link>
                         ))}
                       </div>
                       <div className="mx-6 border-t" />

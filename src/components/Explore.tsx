@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSy
 
 import { usePosts } from "@/app/providers/PostsProvider";
 import { useUser } from "@/app/providers/UserProvider";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import type { PaginationMeta } from "@/lib/apiPagination";
 import {
   clearExplorePostsCache,
@@ -447,6 +448,9 @@ const Explore = () => {
     gridTopRef.current = top;
     if (before !== null && top !== before && root.scrollTop > 0) root.scrollTop += top - before;
   }, [trends.length, hotPosts.length, people.length, hotPending, peoplePending, filter]);
+
+  // After the adjustment above, so a page opened again starts exactly where it was left.
+  useScrollMemory(containerRef, `explore:${filter}`, !loading && posts.length > 0);
 
   // infinite scroll sentinel
   useEffect(() => {

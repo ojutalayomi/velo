@@ -5,9 +5,12 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 
 import { buttonVariants } from "@/components/ui/button";
 import { withAsChild } from "@/components/ui/as-child";
+import { useBackToClose, type BackToCloseProps } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 
-const AlertDialog = AlertDialogPrimitive.Root;
+function AlertDialog({ backToClose, ...props }: AlertDialogPrimitive.Root.Props & BackToCloseProps) {
+  return <AlertDialogPrimitive.Root {...props} {...useBackToClose(props, backToClose)} />;
+}
 const AlertDialogTrigger = withAsChild(AlertDialogPrimitive.Trigger, "AlertDialogTrigger");
 const AlertDialogPortal = AlertDialogPrimitive.Portal;
 

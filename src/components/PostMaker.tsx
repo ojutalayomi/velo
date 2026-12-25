@@ -451,11 +451,11 @@ function PostMakerClient({
       return (
         <>
           {children}
-          <SignInPrompt open={open} onClose={() => onOpenChange(false)} />
+          <SignInPrompt open={open} onClose={() => onOpenChange(false)} backToClose={type !== "post"} />
         </>
       );
     }
-    return <SignInPrompt open={open} onClose={() => onOpenChange(false)} />;
+    return <SignInPrompt open={open} onClose={() => onOpenChange(false)} backToClose={type !== "post"} />;
   }
 
   const titleText = type === "post" ? "New post" : type === "comment" ? "Reply" : "Quote";
@@ -477,7 +477,8 @@ function PostMakerClient({
     "inline-flex items-center gap-1 rounded-full bg-brand/10 py-1 pl-2.5 pr-1 text-sm text-brand";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // A new post lives at /compose/post, so Back already closes it; comments and quotes have no address.
+    <Dialog open={open} onOpenChange={onOpenChange} backToClose={type !== "post"}>
       {children ? <DialogTrigger asChild>{children}</DialogTrigger> : null}
       <DialogContent className="dialogCloseBtnHide flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-2xl border-border bg-background p-0 text-foreground sm:max-w-xl mb:h-dvh mb:max-h-none mb:w-screen mb:max-w-none mb:rounded-none">
         {/* Header: close, what this is, and the main action */}
@@ -899,7 +900,15 @@ function MiniPostCard({
   );
 }
 
-export function SignInPrompt({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SignInPrompt({
+  open,
+  onClose,
+  backToClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+  backToClose?: boolean;
+}) {
   const router = useRouter();
   const { userdata } = useUser();
 
@@ -910,7 +919,7 @@ export function SignInPrompt({ open, onClose }: { open: boolean; onClose: () => 
   }, [userdata, onClose]);
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={onClose} backToClose={backToClose}>
       <DialogContent className="bg-white dark:bg-zinc-950">
         <DialogTitle className="text-center font-bold text-brand">Sign In Required</DialogTitle>
         <DialogDescription className="mt-2 text-center text-gray-500">

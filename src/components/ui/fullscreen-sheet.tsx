@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import * as React from "react";
 
 import { withAsChild } from "@/components/ui/as-child";
+import { useBackToClose, type BackToCloseProps } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 import { BlockPullToRefresh } from "@/components/ui/block-pull-to-refresh";
 
@@ -13,7 +14,9 @@ import { BlockPullToRefresh } from "@/components/ui/block-pull-to-refresh";
  * open, and leaves the device's safe areas (notch, home indicator) to its children, which can use
  * `pt-safe` / `pb-safe` below. Focus trapping, Escape and screen-reader roles still come from Base UI.
  */
-const FullscreenSheet = DialogPrimitive.Root;
+function FullscreenSheet({ backToClose, ...props }: DialogPrimitive.Root.Props & BackToCloseProps) {
+  return <DialogPrimitive.Root {...props} {...useBackToClose(props, backToClose)} />;
+}
 const FullscreenSheetClose = withAsChild(DialogPrimitive.Close, "FullscreenSheetClose");
 const FullscreenSheetTrigger = withAsChild(DialogPrimitive.Trigger, "FullscreenSheetTrigger");
 const FullscreenSheetTitle = DialogPrimitive.Title;

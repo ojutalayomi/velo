@@ -5,10 +5,13 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 
 import { withAsChild } from "@/components/ui/as-child";
+import { useBackToClose, type BackToCloseProps } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 import { BlockPullToRefresh } from "@/components/ui/block-pull-to-refresh";
 
-const Dialog = DialogPrimitive.Root;
+function Dialog({ backToClose, ...props }: DialogPrimitive.Root.Props & BackToCloseProps) {
+  return <DialogPrimitive.Root {...props} {...useBackToClose(props, backToClose)} />;
+}
 const DialogTrigger = withAsChild(DialogPrimitive.Trigger, "DialogTrigger");
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = withAsChild(DialogPrimitive.Close, "DialogClose");

@@ -5,6 +5,7 @@ import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer"
 import { cn } from "cn"
 
 import { BlockPullToRefresh } from "@/components/ui/block-pull-to-refresh"
+import { useBackToClose, type BackToCloseProps } from "@/hooks/useBackToClose"
 
 type DrawerContextProps = {
   hasSnapPoints: boolean
@@ -30,10 +31,12 @@ function Drawer({
   showSwipeHandle = true,
   snapPoints,
   swipeDirection = "down",
+  backToClose,
   ...props
-}: DrawerPrimitive.Root.Props & {
+}: DrawerPrimitive.Root.Props & BackToCloseProps & {
   showSwipeHandle?: boolean
 }) {
+  const back = useBackToClose(props, backToClose)
   const hasSnapPoints = snapPoints != null && snapPoints.length > 0
   const contextValue = React.useMemo(
     () => ({ hasSnapPoints, modal, showSwipeHandle, swipeDirection }),
@@ -48,6 +51,7 @@ function Drawer({
         snapPoints={snapPoints}
         swipeDirection={swipeDirection}
         {...props}
+        {...back}
       />
     </DrawerContext.Provider>
   )

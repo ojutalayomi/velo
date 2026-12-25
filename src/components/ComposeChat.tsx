@@ -33,6 +33,7 @@ const NewChatMenuClient = () => {
       open={open}
       onOpenChange={(next) => !next && close()}
       title={isGroup ? "New group" : "New chat"}
+      backToClose={false}
     >
       {isGroup ? (
         <NewGroupPanel onClose={close} />

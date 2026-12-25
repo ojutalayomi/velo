@@ -4,13 +4,19 @@ import * as React from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
+import { useBackToClose, type BackToCloseProps } from "@/hooks/useBackToClose";
 import { cn } from "@/lib/utils";
 
 /**
  * Base UI shows the raw `value` in `SelectValue` unless it can look the label up, so pass
  * `items` (`{ value: label }` or `[{ value, label }]`) to `Select`.
  */
-const Select = SelectPrimitive.Root;
+function Select<Value, Multiple extends boolean | undefined = false>({
+  backToClose,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple> & BackToCloseProps) {
+  return <SelectPrimitive.Root {...props} {...useBackToClose(props, backToClose)} />;
+}
 const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
 

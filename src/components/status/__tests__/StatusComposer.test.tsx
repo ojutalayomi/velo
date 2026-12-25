@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 
 import { MAX_STATUS_FILES, MAX_STATUS_FILE_SIZE, StatusComposer } from "@/components/status/StatusComposer";
-import { resetStatusRoute } from "@/hooks/useStatusRoute";
+import { resetOverlayHistory } from "@/lib/overlayHistory";
 import { createStatus } from "@/lib/statusApi";
 import { toast } from "@/lib/toast";
 
@@ -48,7 +48,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  resetStatusRoute();
+  resetOverlayHistory();
   window.history.replaceState(null, "", "/home");
   jest.clearAllMocks();
   (createStatus as jest.Mock).mockResolvedValue([group]);

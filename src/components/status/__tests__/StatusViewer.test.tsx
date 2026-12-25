@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 
 import { StatusViewer } from "@/components/status/StatusViewer";
-import { resetStatusRoute } from "@/hooks/useStatusRoute";
+import { resetOverlayHistory } from "@/lib/overlayHistory";
 import {
   fetchStatusViewers,
   markStatusViewed,
@@ -123,7 +123,7 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockUserId = "me";
-  resetStatusRoute();
+  resetOverlayHistory();
   window.history.replaceState(null, "", "/home");
 });
 

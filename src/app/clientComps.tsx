@@ -35,7 +35,6 @@ import {
   ChatParticipant,
   ClientComponentsProps,
   ConvoType,
-  ConvoTypeProp,
   MessageAttributes,
   msgStatus,
   NewChat_,
@@ -87,7 +86,6 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
   const store = useStore<RootState>();
   const pathname = usePathname();
   const router = useRouter();
-  const { deletedConversations } = useSelector((state: RootState) => state.chat);
   const { isOnline } = useNetwork();
   const [isClient, setIsClient] = useState(false);
   const showProfilePicture = pathname?.endsWith("/photo");
@@ -98,7 +96,8 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
   const hideChrome = infoRoute;
   const { userdata, loading } = useUser();
   const path = pathname?.replace("/", "") || "";
-  const { conversations } = useSelector<RootState, ConvoTypeProp>((state) => state.chat);
+  // The pages of the latest chats, as text, so typing and new messages don't re-render the whole app.
+  const chatPages = useSelector((state: RootState) => pagesToSave(state.chat.conversations).join("|"));
   const [activeRoute, setActiveRouteState] = useState<string>(path);
   const [isMoreShown, setMoreStatus] = useState(false);
   const [error, setError] = useState(null);
@@ -107,10 +106,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
   usePushSound();
   const socket = useSocket();
   const typingTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  const conversationsRef = useRef(conversations);
-  useEffect(() => {
-    conversationsRef.current = conversations;
-  }, [conversations]);
+  const getConversations = useCallback(() => store.getState().chat.conversations, [store]);
   const routes = [
     "accounts/login",
     "accounts/signup",
@@ -165,11 +161,11 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
   const savedPagesKey = useRef("");
   useOutbox(userdata._id, socket, chatsLoading);
   useEffect(() => {
-    if (!userdata._id || chatsLoading || !conversations.length) return;
+    if (!userdata._id || chatsLoading || !chatPages) return;
     const urls = [
       ...APP_PAGES,
       ...(userdata.username ? [`/${userdata.username}`] : []),
-      ...pagesToSave(conversations),
+      ...chatPages.split("|"),
     ];
     const key = [...urls].sort().join("|");
     if (key === savedPagesKey.current) return;
@@ -179,11 +175,11 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       void requestPageSave(urls);
     }, 5000);
     return () => clearTimeout(timer);
-  }, [conversations, chatsLoading, userdata._id, userdata.username]);
+  }, [chatPages, chatsLoading, userdata._id, userdata.username]);
 
   const gt = useCallback((chatid: string) => {
-    return conversationsRef.current.find((obj) => obj.id === chatid);
-  }, []);
+    return getConversations().find((obj) => obj.id === chatid);
+  }, [getConversations]);
 
   const handleNewChat = useCallback(
     (data: NewChat_) => {
@@ -219,7 +215,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       };
       // Added to a group that was already going: the announcement carries the group, not what was
       // said in it, so pull the messages the way joining by invite does.
-      const alreadyHere = conversationsRef.current.some((convo) => convo.id === obj.id);
+      const alreadyHere = getConversations().some((convo) => convo.id === obj.id);
       dispatch(addConversation(obj));
       if (obj.type === "Group" && !alreadyHere) {
         void fetchChats(dispatch).catch(() => {});
@@ -230,7 +226,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       // console.log(data);
       return data;
     },
-    [dispatch]
+    [dispatch, getConversations]
   );
 
   const handleChatMessage = useCallback(
@@ -337,7 +333,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
     socket.on("userStopTyping", handleStopTyping);
     socket.on("lastActive", ({ userId, lastActive }) => {
       if (!lastActive) return;
-      const convo = conversationsRef.current.find(
+      const convo = getConversations().find(
         (c) => c.participants.includes(userId) && c.type === "DM"
       );
       if (!convo) return;
@@ -354,7 +350,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
         if (data.updates.deleted) {
           dispatch(
             addConversation(
-              deletedConversations.find((convo) => convo.id === data.chatId) as ConvoType
+              store.getState().chat.deletedConversations.find((convo) => convo.id === data.chatId) as ConvoType
             )
           );
         } else {
@@ -651,7 +647,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       socket.off("messageDeleted");
       socket.off("messagesRead");
     };
-  }, [socket, router, store, userdata._id, handleChatMessage, handleAiStream, handleNewChat, handleTyping, handleStopTyping]);
+  }, [socket, router, store, getConversations, userdata._id, handleChatMessage, handleAiStream, handleNewChat, handleTyping, handleStopTyping]);
 
   useEffect(() => {
     const timers = typingTimers.current;

@@ -1,5 +1,6 @@
 "use client";
 import { LinkPreview } from "@/components/LinkPreview";
+import { handOffPost } from "@/lib/postHandoff";
 import { captionLink } from "@/lib/postLinkPreview";
 import { PostGif } from "@/components/post/PostGif";
 import { PollCard } from "@/components/PollCard";
@@ -397,6 +398,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
   const handleActivePost = (route: string) => {
     const id = route.split("/").at(-1);
     if (id) {
+      handOffPost(data);
       router.push(route);
     }
   };

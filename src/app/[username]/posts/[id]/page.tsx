@@ -13,6 +13,7 @@ import ThreadItem from "@/components/ThreadItem";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
+import { handedOffPost } from "@/lib/postHandoff";
 import type { PaginationMeta } from "@/lib/apiPagination";
 import { fetchCommentsPage, getPost } from "@/lib/getStatus";
 import { nextAncestorId } from "@/lib/threadChain";
@@ -37,18 +38,20 @@ const PostContent: React.FC = () => {
     post: null,
     comment: null,
   });
+  // The card that was tapped, shown while the current copy loads.
+  const [handedOff] = useState(() => handedOffPost(String(params?.id ?? "")));
   const [loading, setLoading] = useState<{
     post: boolean;
     comment: boolean;
   }>({
-    post: true,
+    post: !handedOff,
     comment: true,
   });
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
   const { posts, loading: postsLoading } = useSelector((state: RootState) => state.posts);
-  const [post, setPost] = useState<Post["post"]>();
+  const [post, setPost] = useState<Post["post"] | undefined>(handedOff);
   const [postMessage, setPostMessage] = useState<Post["message"]>();
   const [comments, setComments] = useState<Comments["comments"]>();
   const [commentsMessage, setCommentsMessage] = useState<Comments["message"]>();
@@ -140,7 +143,7 @@ const PostContent: React.FC = () => {
   const fetchPost = async (id: string) => {
     setLoading((l) => {
       return {
-        post: true,
+        post: !handedOff,
         comment: l.comment,
       };
     });
@@ -149,6 +152,9 @@ const PostContent: React.FC = () => {
       setPost(postsResponse.post);
       setPostMessage(postsResponse.message);
     } catch (error) {
+      // Offline with the tapped copy on screen: keep it.
+      if (handedOff && !navigator.onLine) return;
+      setPost(undefined);
       setErrorMessage((e) => {
         return {
           post: (error as Error).message,

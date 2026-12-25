@@ -67,8 +67,7 @@ describe("Bottombar", () => {
     expect(screen.getAllByText("Home").length).toBeGreaterThan(0);
     const left = () => (container.querySelector("[data-bottombar-highlight]") as HTMLElement).style.left;
     expect(left()).toBe("0%");
-    fireEvent.click(screen.getByLabelText("Chats"));
-    expect(push).toHaveBeenCalledWith("/chats");
+    expect(screen.getByLabelText("Chats").getAttribute("href")).toBe("/chats");
   });
 
   it("floating and indicator render their highlight and keep compose in place", () => {

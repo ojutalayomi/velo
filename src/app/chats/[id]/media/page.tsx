@@ -177,7 +177,7 @@ const MediaPage: React.FC = () => {
   }
 
   return (
-    <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg bg-gray-50 shadow-md tablets1:w-1/2 dark:bg-zinc-950">
+    <div className="absolute z-10 flex size-full chat-screen-height flex-1 flex-col overflow-hidden rounded-lg bg-gray-50 shadow-md tablets1:w-1/2 dark:bg-zinc-950">
       <header className="flex shrink-0 items-center justify-between border-b bg-white px-4 py-2.5 dark:border-neutral-800 dark:bg-zinc-950">
         <div className="flex min-w-0 items-center gap-3">
           <button

@@ -36,7 +36,7 @@ export function ChatLockGate({ chatId, name }: { chatId: string | undefined; nam
       // Same box as the chat settings panel (see SettingsShell): absolute, from where the chat starts,
       // the chat's width on desktop and the full screen on phones. Don't make the chat root `relative`:
       // that would shrink the settings panel to half of the chat.
-      className="absolute z-50 flex size-full max-h-screen min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-8 text-center tablets1:w-1/2 dark:bg-zinc-950 dark:text-slate-200"
+      className="absolute z-50 flex size-full chat-screen-height flex-col items-center justify-center gap-4 bg-gray-50 p-8 text-center tablets1:w-1/2 dark:bg-zinc-950 dark:text-slate-200"
     >
       <div className="flex size-16 items-center justify-center rounded-full bg-brand/10 text-brand">
         <Lock className="size-7" />

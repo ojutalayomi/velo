@@ -18,7 +18,7 @@ export const SettingsShell: React.FC<{
   onBack: () => void;
   children?: React.ReactNode;
 }> = ({ title, onBack, children }) => (
-  <div className="absolute z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden bg-slate-50 tablets1:w-1/2 dark:bg-black">
+  <div className="absolute z-10 flex size-full chat-screen-height flex-1 flex-col overflow-hidden bg-slate-50 tablets1:w-1/2 dark:bg-black">
     <header className="flex shrink-0 items-center gap-1 border-b border-black/5 bg-white/85 px-2 py-2 backdrop-blur-md dark:border-white/10 dark:bg-zinc-950/85">
       <button
         type="button"

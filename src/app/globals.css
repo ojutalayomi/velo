@@ -158,6 +158,45 @@ body {
     min-height: 0;
   }
 
+  /* The chat fills what the keyboard leaves visible (the variables come from lib/keyboardViewport.ts). */
+  .chat-screen-height {
+    max-height: var(--chat-h, 100dvh);
+    min-height: var(--chat-h, 100dvh);
+  }
+  .chat-screen {
+    --panel-h: min(var(--kb-height, 300px), 55dvh);
+    /* What the panel adds on top of the keyboard. While one replaces the other the sum stays the
+       same, so the input does not move. */
+    --panel-rest: max(0px, calc(var(--panel-h) - var(--kb-inset, 0px)));
+  }
+  @media (max-width: 768px) {
+    .chat-screen {
+      align-self: flex-start;
+      margin-top: var(--chat-top, 0px);
+    }
+  }
+  /* Takes the keyboard's place under the input: emoji, GIFs, attachments. */
+  .composer-panel {
+    height: var(--panel-rest);
+    overflow: hidden;
+  }
+  .composer-panel > * {
+    height: var(--panel-h);
+  }
+  /* Typing in the panel's own search box: it has to stay visible above the keyboard. */
+  .composer-panel:has(input:focus) {
+    height: max(var(--panel-rest), min(var(--panel-h), calc(var(--chat-h, 100dvh) * 0.55)));
+  }
+  .composer-panel:has(input:focus) > * {
+    height: 100%;
+  }
+  .chat-scroll-button {
+    bottom: 5rem;
+  }
+  .chat-screen:has(.composer-panel) .chat-scroll-button {
+    bottom: calc(5rem + var(--panel-rest));
+  }
+
   .slide-in {
     transform: translateX(100%);
   }

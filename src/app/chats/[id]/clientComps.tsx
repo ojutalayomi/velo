@@ -608,7 +608,8 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
 
   return (
     <div
-      className={`tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 border-l z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
+      data-chat-screen
+      className={`chat-screen chat-screen-height tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 border-l z-10 flex size-full flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
     >
       <ChatLockGate chatId={params?.id} name={otherPerson?.name} />
       <div className="sticky top-0 z-10 border-b flex min-h-12 items-center justify-between gap-4 px-3 py-2 dark:text-slate-200">
@@ -818,7 +819,7 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
       />
 
       {showScrollButton && (
-        <div className="absolute bottom-20 right-0 mr-4 flex items-center gap-2 rounded-full bg-gray-100 p-2 shadow-lg dark:bg-zinc-950 dark:text-slate-200">
+        <div className="chat-scroll-button absolute right-0 mr-4 flex items-center gap-2 rounded-full bg-gray-100 p-2 shadow-lg dark:bg-zinc-950 dark:text-slate-200">
           <ChevronDown
             className="cursor-pointer text-gray-600 transition-colors duration-300 ease-in-out hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
             onClick={scrollToBottom}

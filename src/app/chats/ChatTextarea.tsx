@@ -5,6 +5,7 @@ import {
   Send,
   Smile,
   Plus,
+  Keyboard,
   Folder,
   Image,
   Paintbrush2,
@@ -67,7 +68,7 @@ import { chatDraftKey, useDraftValue } from "@/hooks/useDraft";
 import { useMentionPicker } from "@/hooks/useMentionPicker";
 import { klipyEnabled, reportKlipyShare } from "@/lib/klipy";
 import { setMarkdownPreference, useMarkdownPreference } from "@/hooks/useMarkdownPreference";
-import { ExpressionPicker } from "@/components/chat/ExpressionPicker";
+import { ExpressionPanel, ExpressionPicker, type ExpressionPick } from "@/components/chat/ExpressionPicker";
 import { ContactPicker } from "@/components/chat/ContactPicker";
 import { LocationPicker } from "@/components/LocationPicker";
 import { ViewOnceToggle } from "@/components/chat/ViewOnceToggle";
@@ -81,6 +82,9 @@ import { useAppDispatch } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
 import { setToggleDialog } from "@/redux/utilsSlice";
 import { jumpToMessage } from "@/lib/chatJump";
+import { deleteLastCharacter } from "@/lib/graphemes";
+import { whenKeyboardShows } from "@/lib/keyboardViewport";
+import { openOverlay } from "@/lib/overlayHistory";
 
 /** Phones and tablets (a coarse primary pointer) get Enter as a newline key. */
 const TOUCH_QUERY = "(pointer: coarse)";
@@ -192,6 +196,32 @@ const ChatTextarea = ({
     [handleSendMessage, quote.message?._id]
   );
   const markdown = useMarkdownPreference();
+
+  // On phones emoji, GIFs and attachments open under the input, where the keyboard was, so the
+  // conversation stays in view. Larger screens keep their popovers.
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const isTouch = useMediaQuery(TOUCH_QUERY);
+  const [panel, setPanel] = useState<"emoji" | "attach" | null>(null);
+  const panelOpen = isMobile && panel !== null;
+  const stopWaitingRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWaitingRef.current?.(), []);
+  useEffect(() => {
+    if (!panelOpen || !isTouch) return;
+    return openOverlay({ close: () => setPanel(null) }); // the phone's Back button
+  }, [panelOpen, isTouch]);
+  const showPanel = (next: "emoji" | "attach") => {
+    stopWaitingRef.current?.();
+    textAreaRef.current?.blur(); // puts the keyboard away
+    setExpanded(false);
+    setPanel(next);
+  };
+  const handleTextFocus = () => {
+    stopWaitingRef.current?.();
+    if (!panel) return;
+    // The panel holds the space until the keyboard covers it; otherwise the input drops and jumps back.
+    if (isTouch) stopWaitingRef.current = whenKeyboardShows(() => setPanel(null));
+    else setPanel(null);
+  };
   const voice = useVoiceRecorder();
   const [voiceViewOnce, setVoiceViewOnce] = useState(false);
   const sendVoiceNote = useCallback(async () => {
@@ -206,6 +236,7 @@ const ChatTextarea = ({
     if (voice.recording && voice.seconds >= MAX_VOICE_SECONDS) void sendVoiceNote();
   }, [voice.recording, voice.seconds, sendVoiceNote]);
   const startVoiceNote = useCallback(async () => {
+    setPanel(null);
     setVoiceViewOnce(false);
     const error = await voice.start();
     if (error) toast.error(error, { duration: 8000 });
@@ -255,7 +286,7 @@ const ChatTextarea = ({
       // eslint-disable-next-line react-hooks/immutability
       pendingVoiceRef.current.file = null;
       handleSendWithMentions(quote.message?._id, { viewOnce: pendingVoiceRef.current.viewOnce });
-      // eslint-disable-next-line react-hooks/immutability
+       
       pendingVoiceRef.current.viewOnce = false;
     }
   }, [attachments, handleSendWithMentions, quote.message?._id]);
@@ -295,7 +326,6 @@ const ChatTextarea = ({
 
   // On a phone's on-screen keyboard Enter starts a new line and the Send button sends; on a
   // desktop keyboard Enter sends and Shift+Enter starts a new line.
-  const isTouch = useMediaQuery(TOUCH_QUERY);
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
       if (!shouldSendOnEnter(e, isTouch)) return;
@@ -311,7 +341,7 @@ const ChatTextarea = ({
   // Memoize className to prevent re-renders
   const textAreaClassName = useMemo(
     () =>
-      `max-h-[160px] ${expanded ? "min-h-[80vh]!" : "min-h-5!"} flex-1 resize-none rounded-2xl border-none bg-gray-100 pl-4 pr-8 py-2 text-sm text-black! focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-white dark:bg-zinc-800 dark:text-slate-200! dark:caret-white! dark:focus:ring-offset-zinc-900`,
+      `max-h-[160px] ${expanded ? "min-h-[calc(var(--chat-h,100dvh)*0.8)]!" : "min-h-5!"} flex-1 resize-none rounded-2xl border-none bg-gray-100 pl-4 pr-8 py-2 text-sm text-black! focus:ring-2 focus:ring-brand focus:ring-offset-2 focus:ring-offset-white dark:bg-zinc-800 dark:text-slate-200! dark:caret-white! dark:focus:ring-offset-zinc-900`,
     [expanded]
   );
 
@@ -335,6 +365,25 @@ const ChatTextarea = ({
     [setNewMessage]
   );
 
+  const handleGif = ({ kind, item, query, customerId }: ExpressionPick) => {
+    sendShare(
+      JSON.stringify({ provider: "klipy", ...item }),
+      kind === "stickers" ? "Sticker" : "AnimatedGIF"
+    );
+    reportKlipyShare(kind, item.slug, customerId, query);
+  };
+  const onGif = klipyEnabled() ? handleGif : undefined;
+
+  const attach = {
+    input: inputRef,
+    setFileAccepts,
+    onPoll: isBotChat ? undefined : () => setPollOpen(true),
+    textOnly: isBotChat,
+    onLocation: () => setLocationOpen(true),
+    onContact: () => setContactOpen(true),
+    markdown,
+  };
+
   // Memoize send button handler
   const handleSendClick = useCallback(() => {
     handleSendWithMentions(quote.message?._id);
@@ -351,7 +400,7 @@ const ChatTextarea = ({
   }, [newMessage])
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full shrink-0">
       <div
         className={cn(
           "sticky inset-x-0 bottom-0 z-10 border-t bg-white/95 p-2 tablets1:absolute tablets1:inset-x-auto tablets1:w-full dark:border-zinc-800 dark:bg-zinc-950/95",
@@ -434,15 +483,21 @@ const ChatTextarea = ({
           </button>
         )}
         <div className={cn(`flex ${alignItems} justify-between gap-2`, (voice.recording || voice.processing) && "hidden")}>
-          <Pop
-            input={inputRef}
-            setFileAccepts={setFileAccepts}
-            onPoll={isBotChat ? undefined : () => setPollOpen(true)}
-            textOnly={isBotChat}
-            onLocation={() => setLocationOpen(true)}
-            onContact={() => setContactOpen(true)}
-            markdown={markdown}
-          />
+          {isMobile ? (
+            <Button
+              aria-label={panel === "attach" ? "Close attachments" : "Attach"}
+              aria-expanded={panel === "attach"}
+              onClick={() => (panel === "attach" ? setPanel(null) : showPanel("attach"))}
+              className="h-auto cursor-pointer rounded-full bg-transparent p-2 text-white transition-colors dark:hover:bg-zinc-800"
+            >
+              <Plus
+                size={20}
+                className={cn("text-brand transition-transform", panel === "attach" && "rotate-45")}
+              />
+            </Button>
+          ) : (
+            <Pop {...attach} />
+          )}
           <LocationPicker
             key={locationOpen ? "location-open" : "location-closed"}
             open={locationOpen}
@@ -509,6 +564,7 @@ const ChatTextarea = ({
               ref={textAreaRef}
               getDetails={handleGetDetails}
               onKeyDown={handleKeyDown}
+              onFocus={handleTextFocus}
               enterKeyHint={isTouch ? "enter" : "send"}
               fontFamily="myCustomFont, myCustomFont Fallback"
               className={textAreaClassName}
@@ -528,24 +584,29 @@ const ChatTextarea = ({
                   )}
                 </Button>
               )}
-              <ExpressionPicker
-                userId={String(userId)}
-                triggerClassName={emojiPickerTriggerClassName}
-                onEmoji={handleEmojiChange}
-                onGif={
-                  klipyEnabled()
-                    ? ({ kind, item, query, customerId }) => {
-                        sendShare(
-                          JSON.stringify({ provider: "klipy", ...item }),
-                          kind === "stickers" ? "Sticker" : "AnimatedGIF"
-                        );
-                        reportKlipyShare(kind, item.slug, customerId, query);
-                      }
-                    : undefined
-                }
-              >
-                <Smile size={20} className="flex-1 text-brand" />
-              </ExpressionPicker>
+              {isMobile ? (
+                <button
+                  type="button"
+                  aria-label={panel === "emoji" ? "Show keyboard" : "Emoji, GIFs and stickers"}
+                  onClick={() => (panel === "emoji" ? textAreaRef.current?.focus() : showPanel("emoji"))}
+                  className={cn("cursor-pointer", emojiPickerTriggerClassName)}
+                >
+                  {panel === "emoji" ? (
+                    <Keyboard size={20} className="text-brand" />
+                  ) : (
+                    <Smile size={20} className="text-brand" />
+                  )}
+                </button>
+              ) : (
+                <ExpressionPicker
+                  userId={String(userId)}
+                  triggerClassName={emojiPickerTriggerClassName}
+                  onEmoji={handleEmojiChange}
+                  onGif={onGif}
+                >
+                  <Smile size={20} className="flex-1 text-brand" />
+                </ExpressionPicker>
+              )}
             </>
           </div>
           {newMessage.length === 0 && attachments.length === 0 && !disabled && !isBotChat ? (
@@ -567,6 +628,28 @@ const ChatTextarea = ({
           )}
         </div>
       </div>
+
+      {panelOpen && (
+        <div
+          className="composer-panel bg-white dark:bg-zinc-950"
+          // Tapping a GIF must not take the focus from the search box: the panel would resize under the finger.
+          onMouseDown={(e) => {
+            if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+          }}
+        >
+          {panel === "emoji" ? (
+            <ExpressionPanel
+              userId={String(userId)}
+              onEmoji={handleEmojiChange}
+              onGif={onGif}
+              onBackspace={() => setNewMessage(deleteLastCharacter)}
+              className="pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+            />
+          ) : (
+            <AttachPanel {...attach} onDone={() => setPanel(null)} />
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -584,10 +667,7 @@ interface PopProps {
   markdown?: boolean;
 }
 
-const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, markdown }: PopProps) => {
-  const [open, setOpen] = useState<boolean>(false);
-  const isMobile = useMediaQuery(MOBILE_QUERY);
-
+function attachOptions({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, markdown }: PopProps) {
   const fileOptions = [
     {
       icon: Folder,
@@ -596,7 +676,7 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
         setFileAccepts(".txt, .pdf, .docx, .doc, .xls, .xlsx, .ppt, .pptx");
         if (input.current) {
           // The accept attribute must change before click(), so state alone is too late.
-          // eslint-disable-next-line react-hooks/immutability
+           
           input.current.accept = ".txt, .pdf, .docx, .doc, .xls, .xlsx, .ppt, .pptx";
           input.current.click();
         }
@@ -609,7 +689,7 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
         setFileAccepts(".jpg, .jpeg, .png, .gif, .mp4, .mov, .mkv");
         if (input.current) {
           // The accept attribute must change before click(), so state alone is too late.
-          // eslint-disable-next-line react-hooks/immutability
+           
           input.current.accept = ".jpg, .jpeg, .png, .gif, .mp4, .mov, .mkv";
           input.current.click();
         }
@@ -622,14 +702,14 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
         setFileAccepts(".mp3, .wav, .m4a, .aac, .ogg, .flac");
         if (input.current) {
           // The accept attribute must change before click(), so state alone is too late.
-          // eslint-disable-next-line react-hooks/immutability
+           
           input.current.accept = ".mp3, .wav, .m4a, .aac, .ogg, .flac";
           input.current.click();
         }
       },
     },
   ];
-  const options = [
+  return [
     ...(textOnly ? [] : fileOptions),
     ...(onLocation ? [{ icon: MapPin, text: "Location", onClick: onLocation }] : []),
     ...(onContact ? [{ icon: UserRound, text: "Contact", onClick: onContact }] : []),
@@ -640,6 +720,34 @@ const Pop = ({ input, setFileAccepts, onPoll, onLocation, onContact, textOnly, m
       onClick: () => setMarkdownPreference(!markdown),
     },
   ];
+}
+
+/** The attachment choices as a grid, for the panel under the input on phones. */
+const AttachPanel = ({ onDone, ...props }: PopProps & { onDone: () => void }) => (
+  <div className="grid grid-cols-4 content-start gap-x-2 gap-y-5 overflow-y-auto p-5">
+    {attachOptions(props).map(({ icon: Icon, text, onClick }) => (
+      <button
+        key={text}
+        type="button"
+        className="flex flex-col items-center gap-2"
+        onClick={() => {
+          onClick();
+          onDone();
+        }}
+      >
+        <span className="flex size-14 items-center justify-center rounded-full bg-brand/10 text-brand">
+          <Icon size={24} />
+        </span>
+        <span className="text-center text-xs text-gray-700 dark:text-slate-200">{text}</span>
+      </button>
+    ))}
+  </div>
+);
+
+const Pop = (props: PopProps) => {
+  const [open, setOpen] = useState<boolean>(false);
+  const isMobile = useMediaQuery(MOBILE_QUERY);
+  const options = attachOptions(props);
   const trigger = (
     <Button className="h-auto cursor-pointer rounded-full bg-transparent p-2 text-white transition-colors dark:hover:bg-zinc-800">
       <Plus size={20} className="text-brand" />

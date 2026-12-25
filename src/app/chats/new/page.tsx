@@ -531,7 +531,8 @@ const ChatPage = () => {
 
   return (
     <div
-      className={`border-l tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 z-10 flex size-full max-h-screen min-h-screen flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
+      data-chat-screen
+      className={`chat-screen chat-screen-height border-l tablets1:flex ${chaT} bg-gray-50 dark:bg-zinc-950 z-10 flex size-full flex-1 flex-col overflow-hidden rounded-lg shadow-md tablets1:z-[unset] tablets1:w-auto mobile:absolute`}
     >
       <div className="sticky top-0 z-10 border-b flex items-center justify-between gap-4 px-3 py-2 dark:text-slate-200">
         <div className="flex items-center justify-start gap-4">

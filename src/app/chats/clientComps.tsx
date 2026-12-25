@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import SwiperCore from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -22,6 +22,7 @@ import {
   MessageCirclePlus,
   Search,
 } from "lucide-react";
+import { trackKeyboard } from "@/lib/keyboardViewport";
 import StatusTray from "@/components/status/StatusTray";
 
 import ChatListPage from "./ChatListPage";
@@ -38,6 +39,7 @@ interface ConvoTypeProp {
 
 export default function App({ children }: Readonly<{ children: React.ReactNode }>) {
   const { userdata, loading } = useUser();
+  useEffect(() => trackKeyboard(), []);
   const router = useRouter();
   const navigate = useNavigateWithHistory();
   const { chaT } = useSelector<RootState, NavigationState>((state) => state.navigation);

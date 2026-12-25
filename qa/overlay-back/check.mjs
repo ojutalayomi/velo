@@ -53,7 +53,7 @@ await esbuild.build({
   define: { "process.env.NODE_ENV": '"production"' },
   loader: { ".css": "empty" },
   // lib/utils pulls in Node's crypto for helpers the popups never call; Next's browser build copes, this one stubs it.
-  alias: { crypto: join(here, "crypto-stub.js") },
+  alias: { crypto: join(root, "qa/mini-player/crypto-stub.js") },
   logLevel: "error",
 });
 writeFileSync(

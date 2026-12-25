@@ -54,6 +54,8 @@ await esbuild.build({
   nodePaths: [join(root, "node_modules")],
   define: { "process.env.NODE_ENV": '"production"' },
   loader: { ".css": "empty" },
+  // lib/utils pulls in Node's crypto for helpers the list never calls; Next's browser build copes, this one stubs it.
+  alias: { crypto: join(root, "qa/mini-player/crypto-stub.js") },
   logLevel: "error",
   plugins: [
     {
@@ -92,6 +94,8 @@ try {
     for (const size of SIZES) {
       const name = `${viewport.label}, ${size.label}`;
       const page = await browser.newPage();
+      // Otherwise a list that fails to render only shows up as a timeout below.
+      page.on("pageerror", (error) => console.error(`Page error: ${error.message}`));
       await page.setViewport({ width: viewport.width, height: viewport.height, isMobile: viewport.mobile });
       await page.goto(`file://${join(out, "index.html")}#count=${size.count}`);
       await page.reload(); // the hash alone does not reload the page

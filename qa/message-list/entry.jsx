@@ -1,4 +1,6 @@
+import { configureStore } from "@reduxjs/toolkit";
 import { createRoot } from "react-dom/client";
+import { Provider } from "react-redux";
 
 import MessageList from "@/app/chats/MessageList";
 
@@ -38,4 +40,11 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+// The list dispatches refreshed attachment links; these messages have none, so an empty store will do.
+const store = configureStore({ reducer: (state = {}) => state });
+
+createRoot(document.getElementById("root")).render(
+  <Provider store={store}>
+    <App />
+  </Provider>
+);

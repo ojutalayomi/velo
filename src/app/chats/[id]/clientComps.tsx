@@ -417,14 +417,18 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
           if (otherPerson.accountType === "bot") {
             const response = await axiosApi.post(
               "/api/chat",
-              { messages: [...Messages, msg] },
+              // Only the latest turns matter to the bot; the full history made the request too large.
+              { messages: [...Messages, msg].slice(-30) },
               { headers: await socketAuthHeaders() }
             );
             if (response.status !== 200) {
               throw new Error("Failed to get bot response");
             }
             const botResponse = response.data.result;
+            // The reply was probably already on screen, written out as it streamed in; this
+            // makes it the final saved version (or adds it, if the stream never reached us).
             dispatch(addMessage(botResponse));
+            dispatch(updateMessage({ id: String(botResponse._id), updates: botResponse }));
             dispatch(
               updateConversation({
                 id: pid,

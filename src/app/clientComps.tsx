@@ -49,6 +49,8 @@ import {
   setTypingUser,
   removeTypingUser,
   addMessage,
+  editMessage,
+  deleteMessage,
   addSetting,
   addConversation,
   markMessagesRead,
@@ -62,6 +64,7 @@ import { useAppDispatch } from "@/redux/hooks";
 import { addPost, updatePosts } from "@/redux/postsSlice";
 import { useOutbox } from "@/hooks/useOutbox";
 import { unreadAfterMessage } from "@/lib/chatUnread";
+import { streamingMessage, type AiStreamEvent } from "@/lib/aiStreamMessage";
 import { removeQueued } from "@/lib/outbox";
 import { APP_PAGES, pagesToSave, requestPageSave } from "@/lib/offlinePages";
 import { registerServiceWorker } from "@/lib/serviceWorker";
@@ -308,10 +311,28 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
     [dispatch, userdata._id]
   );
 
+  // The AI bot's reply, written out as the model produces it (see aiStreamMessage.ts).
+  const handleAiStream = useCallback(
+    (event: AiStreamEvent) => {
+      if (!event?.messageId) return;
+      if (event.failed) {
+        dispatch(deleteMessage(event.messageId));
+        return;
+      }
+      const shown = streamingMessage(event);
+      if (!shown) return;
+      // addMessage ignores an id it already holds, so the first event creates the bubble and later ones fill it.
+      dispatch(addMessage(shown));
+      dispatch(editMessage({ id: shown._id as string, content: shown.content }));
+    },
+    [dispatch]
+  );
+
   useEffect(() => {
     if (!socket) return;
 
     socket.on("newMessage", handleChatMessage);
+    socket.on("aiStream", handleAiStream);
     socket.on("userTyping", handleTyping);
     socket.on("userStopTyping", handleStopTyping);
     socket.on("lastActive", ({ userId, lastActive }) => {
@@ -606,6 +627,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
 
     return () => {
       socket.off("newMessage", handleChatMessage);
+      socket.off("aiStream", handleAiStream);
       socket.off("userTyping", handleTyping);
       socket.off("userStopTyping", handleStopTyping);
       socket.off("lastActive");
@@ -629,7 +651,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       socket.off("messageDeleted");
       socket.off("messagesRead");
     };
-  }, [socket, router, store, userdata._id, handleChatMessage, handleNewChat, handleTyping, handleStopTyping]);
+  }, [socket, router, store, userdata._id, handleChatMessage, handleAiStream, handleNewChat, handleTyping, handleStopTyping]);
 
   useEffect(() => {
     const timers = typingTimers.current;

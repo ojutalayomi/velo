@@ -1,7 +1,7 @@
 "use client";
 import { Check, Copy } from "lucide-react";
 import Link from "next/link";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import MarkdownComponent from "react-markdown";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { coldarkDark, ghcolors } from "react-syntax-highlighter/dist/esm/styles/prism";
@@ -55,28 +55,38 @@ const CodeBlock: React.FC<{ language: string; code: string; isDark: boolean }> =
   isDark,
 }) => {
   const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-zinc-950">
+    <div className="my-3 w-full max-w-full overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-xs dark:border-neutral-700 dark:bg-zinc-950">
       <div className="flex items-center justify-between gap-2 border-b border-neutral-200 bg-zinc-100 px-3 py-1.5 dark:border-neutral-700 dark:bg-zinc-950">
-        <span className="font-mono text-[11px] font-medium lowercase tracking-wide text-neutral-500 dark:text-neutral-400">
+        <span className="flex items-center gap-1.5 font-mono text-[11px] font-medium lowercase tracking-wide text-neutral-500 dark:text-neutral-400">
+          <span aria-hidden className="size-2 rounded-full bg-brand/70" />
           {language}
         </span>
         <button
           type="button"
           onClick={handleCopy}
-          aria-label="Copy code"
-          className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-zinc-200 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-zinc-700 dark:hover:text-neutral-200"
+          aria-label={copied ? "Code copied" : "Copy code"}
+          className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
+            copied
+              ? "text-green-600 dark:text-green-400"
+              : "text-neutral-500 hover:bg-zinc-200 hover:text-neutral-700 dark:text-neutral-400 dark:hover:bg-zinc-700 dark:hover:text-neutral-200"
+          }`}
         >
           {copied ? <Check size={12} /> : <Copy size={12} />}
           {copied ? "Copied" : "Copy"}
@@ -94,6 +104,7 @@ const CodeBlock: React.FC<{ language: string; code: string; isDark: boolean }> =
           fontSize: "0.8125rem",
           lineHeight: 1.6,
           border: "none",
+          overflowX: "auto",
         }}
         codeTagProps={{
           className: "before:content-none after:content-none", 
@@ -166,6 +177,59 @@ export const Markdown = ({
             </code>
           );
         },
+        // Compact, chat-sized text: the typography plugin's defaults are made for articles.
+        p({ children }) {
+          return <p className="my-1.5 leading-snug first:mt-0 last:mb-0 wrap-break-word">{children}</p>;
+        },
+        h1({ children }) {
+          return <h1 className="mb-1 mt-3 text-lg font-bold leading-tight first:mt-0">{children}</h1>;
+        },
+        h2({ children }) {
+          return <h2 className="mb-1 mt-3 text-base font-bold leading-tight first:mt-0">{children}</h2>;
+        },
+        h3({ children }) {
+          return <h3 className="mb-1 mt-2.5 text-[15px] font-semibold leading-tight first:mt-0">{children}</h3>;
+        },
+        h4({ children }) {
+          return <h4 className="mb-1 mt-2 text-sm font-semibold leading-tight first:mt-0">{children}</h4>;
+        },
+        ul({ children, className }) {
+          // Task lists (`- [ ] item`) get no bullets.
+          const tasks = className?.includes("contains-task-list");
+          return (
+            <ul className={`my-1.5 space-y-0.5 pl-5 first:mt-0 last:mb-0 ${tasks ? "list-none pl-1" : "list-disc marker:text-brand/70"}`}>
+              {children}
+            </ul>
+          );
+        },
+        ol({ children }) {
+          return (
+            <ol className="my-1.5 list-decimal space-y-0.5 pl-5 first:mt-0 last:mb-0 marker:font-medium marker:text-brand/70">
+              {children}
+            </ol>
+          );
+        },
+        li({ children, className }) {
+          const task = className?.includes("task-list-item");
+          return <li className={`my-0 pl-0.5 leading-snug ${task ? "flex items-start gap-2 pl-0" : ""}`}>{children}</li>;
+        },
+        input({ type, checked }) {
+          // The checkbox of a task list item: shown, never editable.
+          if (type !== "checkbox") return null;
+          return (
+            <input
+              type="checkbox"
+              checked={!!checked}
+              readOnly
+              disabled
+              aria-label={checked ? "Done" : "Not done"}
+              className="mt-[0.2em] size-3.5 shrink-0 accent-brand"
+            />
+          );
+        },
+        strong({ children }) {
+          return <strong className="font-semibold">{children}</strong>;
+        },
         a({ href, children }) {
           const mention = href ? MENTION_HREF.exec(href) : null;
           if (mention) {
@@ -188,7 +252,7 @@ export const Markdown = ({
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-brand underline decoration-brand/40 underline-offset-2 transition-colors hover:decoration-brand"
+              className="wrap-break-word font-medium text-brand underline decoration-brand/40 underline-offset-2 transition-colors hover:decoration-brand"
             >
               {children}
             </a>
@@ -202,7 +266,7 @@ export const Markdown = ({
               alt={alt}
               title={title}
               loading="lazy"
-              className="my-2 max-w-full rounded-lg border border-neutral-200 dark:border-neutral-700"
+              className="my-2 max-h-80 w-auto max-w-full rounded-lg border border-neutral-200 object-contain dark:border-neutral-700"
             />
           );
         },
@@ -215,21 +279,24 @@ export const Markdown = ({
         },
         th({ children }) {
           return (
-            <th className="border-b border-neutral-200 bg-zinc-100 px-3 py-2 text-left font-semibold dark:border-neutral-700 dark:bg-zinc-950">
+            <th className="whitespace-nowrap border-b border-neutral-200 bg-zinc-100 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide dark:border-neutral-700 dark:bg-zinc-950">
               {children}
             </th>
           );
         },
+        tr({ children }) {
+          return <tr className="even:bg-black/2.5 dark:even:bg-white/3">{children}</tr>;
+        },
         td({ children }) {
           return (
-            <td className="border-b border-neutral-100 px-3 py-2 align-top dark:border-neutral-800">
+            <td className="border-b border-neutral-100 px-3 py-2 align-top last:border-b-0 dark:border-neutral-800">
               {children}
             </td>
           );
         },
         blockquote({ children }) {
           return (
-            <blockquote className="my-2 border-l-4 border-brand/40 bg-black/5 py-1 pl-3 italic text-neutral-600 dark:bg-white/5 dark:text-neutral-300">
+            <blockquote className="my-2 rounded-r-lg border-l-4 border-brand/50 bg-black/5 py-1 pl-3 pr-2 text-neutral-600 first:mt-0 last:mb-0 dark:bg-white/5 dark:text-neutral-300 [&>p]:my-1">
               {children}
             </blockquote>
           );

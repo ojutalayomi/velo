@@ -234,6 +234,12 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       // console.log("msg", msg)
       // The server has my own message: it no longer needs to wait in the outbox.
       if (msg.sender?.id === userdata._id) void removeQueued(String(msg._id));
+      // The server's copy of a message I just sent from this screen. Sending already put it in the
+      // chat list preview; letting this copy do it again can arrive after a newer message (the bot's
+      // reply) and put my message back as the preview.
+      const echoOfMySend =
+        msg.sender?.id === userdata._id &&
+        store.getState().chat.messages.some((m) => String(m._id) === String(msg._id));
       dispatch(addMessage(msg));
       dispatch(
         updateMessage({
@@ -245,7 +251,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       );
       const conversationId = msg.chatId as string;
       const conversation = gt(conversationId);
-      if (conversation) {
+      if (conversation && !echoOfMySend) {
         dispatch(
           updateConversation({
             id: conversationId,
@@ -258,7 +264,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
         );
       }
     },
-    [dispatch, gt, userdata._id]
+    [dispatch, gt, store, userdata._id]
   );
 
   const handleTyping = useCallback(

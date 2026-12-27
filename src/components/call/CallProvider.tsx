@@ -43,9 +43,15 @@ interface PersonPayload {
   userId: string;
   name?: string;
   avatar?: string;
+  cameraOff?: boolean;
 }
 
-const person = (p: PersonPayload) => ({ userId: p.userId, name: p.name || "Someone", avatar: p.avatar });
+const person = (p: PersonPayload) => ({
+  userId: p.userId,
+  name: p.name || "Someone",
+  avatar: p.avatar,
+  cameraOff: p.cameraOff,
+});
 
 export function CallProvider({ children, socket }: { children: ReactNode; socket: Socket }) {
   const [state, dispatch] = useReducer(callReducer, initialCallState);
@@ -273,6 +279,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     (value: boolean) => dispatch({ type: "setMinimized", value }),
     []
   );
+  const focusFeed = useCallback((id: string | null) => dispatch({ type: "focusFeed", id }), []);
 
   const switchCamera = useCallback(async (deviceId: string) => {
     const local = localRef.current;
@@ -319,13 +326,22 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
 
   const setOutputDevice = useCallback((deviceId: string) => setOutputId(deviceId), []);
 
-  // Apply mute / camera toggles to the live tracks.
+  // Apply mute / camera toggles to the live tracks, including media that only arrives after a toggle.
   useEffect(() => {
     localRef.current?.getAudioTracks().forEach((track) => (track.enabled = !state.muted));
-  }, [state.muted]);
+  }, [state.muted, localStream]);
   useEffect(() => {
     localRef.current?.getVideoTracks().forEach((track) => (track.enabled = !state.cameraOff));
-  }, [state.cameraOff]);
+  }, [state.cameraOff, localStream]);
+  // Tell the others, who would only see the picture go black. The server ignores this until we are in
+  // the call, so a camera turned off before that is announced once we are (see `announceCamera`).
+  useEffect(() => {
+    const { status, call } = stateRef.current;
+    if (status === "idle" || status === "incoming" || status === "ended") return;
+    if (call?.callId && call.callType === "video") {
+      socket.emit("call:camera", { callId: call.callId, off: state.cameraOff });
+    }
+  }, [state.cameraOff, socket]);
 
   // Ring while an incoming call waits, and play ringback while ours rings.
   useEffect(() => {
@@ -342,6 +358,10 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     const fail = (callId: string) => {
       socket.emit("call:end", { callId });
       finish("failed");
+    };
+
+    const announceCamera = (callId: string) => {
+      if (stateRef.current.cameraOff) socket.emit("call:camera", { callId, off: true });
     };
 
     const onInvite = (data: InvitePayload) => {
@@ -368,12 +388,14 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     const onInitiated = (data: { callId: string }) => {
       if (stateRef.current.status !== "outgoing" || stateRef.current.call?.callId) return;
       dispatch({ type: "initiated", callId: data.callId });
+      announceCamera(data.callId);
     };
 
     // We joined: connect to everyone already in the call by sending each an offer.
     const onJoined = (data: { callId: string; participants: PersonPayload[] }) => {
       if (!matches(data.callId)) return;
       dispatch({ type: "joined", participants: data.participants.map(person) });
+      announceCamera(data.callId);
       for (const other of data.participants) {
         ensureLink(other.userId)
           ?.createOffer()
@@ -384,6 +406,10 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     // Someone else joined; they will send us an offer.
     const onPeerJoined = (data: { callId: string; user: PersonPayload }) => {
       if (matches(data.callId)) dispatch({ type: "peerJoined", user: person(data.user) });
+    };
+
+    const onPeerCamera = (data: { callId: string; userId: string; off: boolean }) => {
+      if (matches(data.callId)) dispatch({ type: "peerCamera", userId: data.userId, off: data.off });
     };
 
     const onPeerLeft = (data: { callId: string; userId: string }) => {
@@ -473,6 +499,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     socket.on("call:joined", onJoined);
     socket.on("call:peer-joined", onPeerJoined);
     socket.on("call:peer-left", onPeerLeft);
+    socket.on("call:camera", onPeerCamera);
     socket.on("webrtc:offer", onOffer);
     socket.on("webrtc:answer", onAnswer);
     socket.on("webrtc:candidate", onCandidate);
@@ -486,6 +513,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       socket.off("call:joined", onJoined);
       socket.off("call:peer-joined", onPeerJoined);
       socket.off("call:peer-left", onPeerLeft);
+      socket.off("call:camera", onPeerCamera);
       socket.off("webrtc:offer", onOffer);
       socket.off("webrtc:answer", onAnswer);
       socket.off("webrtc:candidate", onCandidate);
@@ -535,6 +563,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       toggleMute,
       toggleCamera,
       setMinimized,
+      focusFeed,
       cameraId,
       outputId,
       switchCamera,
@@ -553,6 +582,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       toggleMute,
       toggleCamera,
       setMinimized,
+      focusFeed,
       cameraId,
       outputId,
       switchCamera,

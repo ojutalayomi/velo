@@ -18,6 +18,16 @@ const call: ActiveCallInfo = {
 const ayo = { userId: "u2", name: "Ayo" };
 
 describe("callReducer", () => {
+  it("knows whose camera is off, also for people already in the call", () => {
+    let s = callReducer(initialCallState, { type: "incoming", call });
+    s = callReducer(s, { type: "accepting" });
+    s = callReducer(s, { type: "joined", participants: [{ ...ayo, cameraOff: true }] });
+    expect(s.participants.u2.cameraOff).toBe(true);
+    s = callReducer(s, { type: "peerCamera", userId: "u2", off: false });
+    expect(s.participants.u2.cameraOff).toBe(false);
+    expect(callReducer(s, { type: "peerCamera", userId: "gone", off: true })).toBe(s);
+  });
+
   it("walks an outgoing call from ringing to connected to ended", () => {
     let s = callReducer(initialCallState, { type: "outgoing", call });
     expect(s.status).toBe("outgoing");

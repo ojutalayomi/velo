@@ -31,6 +31,8 @@ export interface CallParticipant {
   avatar?: string;
   /** Media connection to this person is up. */
   connected: boolean;
+  /** They turned their camera off (their video track is still there, but black). */
+  cameraOff?: boolean;
 }
 
 export interface ActiveCallInfo {
@@ -50,6 +52,8 @@ export interface CallState {
   muted: boolean;
   cameraOff: boolean;
   minimized: boolean;
+  /** The feed the user made the main picture (a user id or SELF_FEED); null = the default view. */
+  focusedFeed: string | null;
   /** When the media connection came up, for the duration timer. */
   connectedAt: number | null;
   endReason: CallEndReason | null;
@@ -62,6 +66,7 @@ export const initialCallState: CallState = {
   muted: false,
   cameraOff: false,
   minimized: false,
+  focusedFeed: null,
   connectedAt: null,
   endReason: null,
 };
@@ -73,20 +78,27 @@ export type CallAction =
   /** We pressed accept / join and are getting media ready. */
   | { type: "accepting" }
   /** The server confirmed we joined; `participants` are the people already there. */
-  | { type: "joined"; participants: { userId: string; name: string; avatar?: string }[] }
+  | { type: "joined"; participants: { userId: string; name: string; avatar?: string; cameraOff?: boolean }[] }
   | { type: "peerJoined"; user: { userId: string; name: string; avatar?: string } }
   | { type: "peerLeft"; userId: string }
+  | { type: "peerCamera"; userId: string; off: boolean }
   | { type: "peerConnected"; userId: string; at: number }
   | { type: "ended"; reason: CallEndReason }
   | { type: "reset" }
   | { type: "toggleMute" }
   | { type: "toggleCamera" }
-  | { type: "setMinimized"; value: boolean };
+  | { type: "setMinimized"; value: boolean }
+  | { type: "focusFeed"; id: string | null };
 
-const toParticipant = (user: { name: string; avatar?: string }): CallParticipant => ({
+const toParticipant = (user: {
+  name: string;
+  avatar?: string;
+  cameraOff?: boolean;
+}): CallParticipant => ({
   name: user.name,
   avatar: user.avatar,
   connected: false,
+  cameraOff: user.cameraOff,
 });
 
 export function callReducer(state: CallState, action: CallAction): CallState {
@@ -125,7 +137,19 @@ export function callReducer(state: CallState, action: CallAction): CallState {
       if (!(action.userId in state.participants)) return state;
       const { [action.userId]: _left, ...rest } = state.participants;
       void _left;
-      return { ...state, participants: rest };
+      return {
+        ...state,
+        participants: rest,
+        focusedFeed: state.focusedFeed === action.userId ? null : state.focusedFeed,
+      };
+    }
+    case "peerCamera": {
+      const person = state.participants[action.userId];
+      if (!person) return state;
+      return {
+        ...state,
+        participants: { ...state.participants, [action.userId]: { ...person, cameraOff: action.off } },
+      };
     }
     case "peerConnected": {
       const person = state.participants[action.userId];
@@ -149,6 +173,8 @@ export function callReducer(state: CallState, action: CallAction): CallState {
       return state.call?.callType === "video" ? { ...state, cameraOff: !state.cameraOff } : state;
     case "setMinimized":
       return { ...state, minimized: action.value };
+    case "focusFeed":
+      return { ...state, focusedFeed: action.id };
   }
 }
 

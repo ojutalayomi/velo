@@ -3,6 +3,7 @@
 import {
   Check,
   ChevronDown,
+  LayoutGrid,
   Mic,
   MicOff,
   Phone,
@@ -11,58 +12,16 @@ import {
   Video,
   VideoOff,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  endReasonLabel,
-  formatDuration,
-  type CallParticipant,
-  type CallState,
-} from "@/lib/call/callState";
+import { buildFeeds, pickMainFeed, SELF_FEED, type CallFeed } from "@/lib/call/callFeeds";
+import { endReasonLabel, formatDuration, type CallState } from "@/lib/call/callState";
 import { canPickSpeaker, useMediaDevices } from "@/hooks/useMediaDevices";
 import { cn } from "@/lib/utils";
 
 import { useCall } from "./callContext";
-
-function StreamElement({
-  stream,
-  kind,
-  muted = false,
-  className,
-  sinkId,
-}: {
-  stream: MediaStream | null;
-  kind: "audio" | "video";
-  muted?: boolean;
-  className?: string;
-  /** Speaker to play through ("" = default). Only meaningful for audio. */
-  sinkId?: string;
-}) {
-  const ref = useRef<HTMLMediaElement>(null);
-  useEffect(() => {
-    const el = ref.current as (HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> }) | null;
-    if (el?.setSinkId && sinkId !== undefined) el.setSinkId(sinkId).catch(() => undefined);
-  }, [sinkId]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.srcObject = stream;
-    if (stream) el.play().catch(() => undefined); // autoplay can be blocked until interaction
-  }, [stream]);
-
-  return kind === "video" ? (
-    <video
-      ref={ref as React.RefObject<HTMLVideoElement>}
-      autoPlay
-      playsInline
-      muted={muted}
-      className={className}
-    />
-  ) : (
-    <audio ref={ref as React.RefObject<HTMLAudioElement>} autoPlay muted={muted} />
-  );
-}
+import { FeedTile, FeedView, MinimizedVideoCard, StreamElement } from "./CallFeeds";
 
 function PeerAvatar({
   name,
@@ -174,46 +133,6 @@ function statusText(state: CallState, seconds: number) {
   }
 }
 
-/** One participant in a group call: their video (or avatar) and name. */
-function ParticipantTile({
-  participant,
-  stream,
-  isVideo,
-}: {
-  participant: CallParticipant;
-  stream: MediaStream | null;
-  isVideo: boolean;
-}) {
-  const hasVideo = isVideo && !!stream && stream.getVideoTracks().length > 0;
-  return (
-    <div className="relative flex min-h-0 items-center justify-center overflow-hidden rounded-2xl bg-zinc-800/90">
-      {hasVideo ? (
-        <StreamElement
-          stream={stream}
-          kind="video"
-          muted
-          className="absolute inset-0 size-full object-cover"
-        />
-      ) : (
-        <Avatar className="size-20 border-2 border-white/10 sm:size-24">
-          <AvatarImage src={participant.avatar} alt="" className="object-cover" />
-          <AvatarFallback className="bg-zinc-700 text-xl font-semibold text-white">
-            {participant.name.slice(0, 2).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
-      )}
-      <span className="absolute bottom-2 left-2 max-w-[80%] truncate rounded-full bg-black/55 px-2.5 py-1 text-xs">
-        {participant.name}
-      </span>
-      {!participant.connected && (
-        <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white/80">
-          Connecting…
-        </span>
-      )}
-    </div>
-  );
-}
-
 function useElapsedSeconds(connectedAt: number | null) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -237,6 +156,7 @@ export default function CallOverlay() {
     toggleMute,
     toggleCamera,
     setMinimized,
+    focusFeed,
     cameraId,
     outputId,
     switchCamera,
@@ -255,9 +175,17 @@ export default function CallOverlay() {
   const kindLabel = isVideo ? "video call" : "voice call";
   const where = call.chatType === "Group" ? " · Group" : "";
 
-  const participantIds = Object.keys(state.participants);
   const isGroup = call.chatType === "Group";
-  const firstRemote = participantIds.length ? (remoteStreams[participantIds[0]] ?? null) : null;
+  const feeds = buildFeeds({
+    participants: state.participants,
+    remoteStreams,
+    localStream,
+    cameraOff: state.cameraOff,
+    isVideo,
+  });
+  const selfFeed = feeds.find((feed) => feed.id === SELF_FEED);
+  const others = feeds.filter((feed) => feed !== selfFeed);
+  const focused = feeds.find((feed) => feed.id === state.focusedFeed);
 
   // Remote audio keeps playing whatever the UI is showing (full screen, minimized, or ended).
   const remoteAudio = (
@@ -314,6 +242,22 @@ export default function CallOverlay() {
     );
   }
 
+  const minimizedFeed = isVideo ? pickMainFeed(feeds, state.focusedFeed) : null;
+  if (state.minimized && minimizedFeed) {
+    return (
+      <>
+        {remoteAudio}
+        <MinimizedVideoCard
+          feed={minimizedFeed}
+          title={call.peer.name}
+          status={statusText(state, seconds)}
+          onExpand={() => setMinimized(false)}
+          onEnd={endCall}
+        />
+      </>
+    );
+  }
+
   if (state.minimized) {
     return (
       <>
@@ -351,12 +295,25 @@ export default function CallOverlay() {
     );
   }
 
-  const showGrid = isGroup && participantIds.length > 0;
-  const showRemoteVideo = !showGrid && isVideo && !!firstRemote;
+  // A group shows everyone in a grid until one feed is picked; that one then fills the space and the
+  // rest move to a strip. Otherwise one feed fills the screen and the other sits in the corner.
+  const showGroup = isGroup && others.length > 0;
+  const groupFocus = showGroup ? focused : undefined;
+  const selfIsMain = !showGroup && !!selfFeed && focused === selfFeed;
+  const peerFeed: CallFeed = others[0] ?? {
+    id: "",
+    name: call.peer.name,
+    avatar: call.peer.avatar,
+    stream: null,
+    hasVideo: false,
+    connected: true, // still ringing: the header says so
+  };
+  const mainFeed = showGroup ? undefined : selfIsMain ? selfFeed : peerFeed;
+  const cornerFeed = groupFocus ? undefined : selfIsMain ? peerFeed : selfFeed;
   const gridCols =
-    participantIds.length <= 1
+    others.length <= 1
       ? "grid-cols-1"
-      : participantIds.length <= 3
+      : others.length <= 3
         ? "grid-cols-1 sm:grid-cols-2"
         : "grid-cols-2 sm:grid-cols-3";
 
@@ -368,14 +325,7 @@ export default function CallOverlay() {
       className="fixed inset-0 z-100 flex flex-col bg-zinc-950 text-white"
     >
       {remoteAudio}
-      {showRemoteVideo && (
-        <StreamElement
-          stream={firstRemote}
-          kind="video"
-          muted
-          className="absolute inset-0 size-full object-cover"
-        />
-      )}
+      {mainFeed?.hasVideo && <FeedView feed={mainFeed} />}
       <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-black/60 via-transparent to-black/70" />
 
       {/* Header */}
@@ -394,47 +344,69 @@ export default function CallOverlay() {
             {statusText(state, seconds)}
           </p>
         </div>
-        <span className="size-10" aria-hidden />
+        {groupFocus ? (
+          <button
+            type="button"
+            onClick={() => focusFeed(null)}
+            aria-label="Show everyone"
+            className="rounded-full bg-white/10 p-2 hover:bg-white/20"
+          >
+            <LayoutGrid size={22} />
+          </button>
+        ) : (
+          <span className="size-10" aria-hidden />
+        )}
       </div>
 
       {/* Body */}
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
-        {showGrid ? (
+        {groupFocus ? (
+          <div className="flex size-full min-h-0 flex-col gap-2 p-3">
+            <FeedTile feed={groupFocus} className="flex-1" avatarClassName="size-28" />
+            <div className="flex shrink-0 gap-2 overflow-x-auto" role="group" aria-label="Other people">
+              {feeds
+                .filter((feed) => feed !== groupFocus)
+                .map((feed) => (
+                  <FeedTile
+                    key={feed.id}
+                    feed={feed}
+                    onFocus={() => focusFeed(feed.id)}
+                    className="h-32 w-24 shrink-0"
+                  />
+                ))}
+            </div>
+          </div>
+        ) : showGroup ? (
           <div className={cn("grid size-full auto-rows-fr gap-2 p-3", gridCols)}>
-            {participantIds.map((id) => (
-              <ParticipantTile
-                key={id}
-                participant={state.participants[id]}
-                stream={remoteStreams[id] ?? null}
-                isVideo={isVideo}
+            {others.map((feed) => (
+              <FeedTile
+                key={feed.id}
+                feed={feed}
+                onFocus={isVideo ? () => focusFeed(feed.id) : undefined}
+                avatarClassName="size-20 sm:size-24"
               />
             ))}
           </div>
         ) : (
-          !showRemoteVideo && (
+          !mainFeed?.hasVideo &&
+          (selfIsMain ? (
+            <VideoOff size={48} className="text-white/60" aria-label="Your camera is off" />
+          ) : (
             <PeerAvatar
               name={call.peer.name}
               src={call.peer.avatar}
               className="size-36"
               ring={status === "outgoing"}
             />
-          )
+          ))
         )}
-        {isVideo && localStream && (
-          <div className="absolute right-4 top-4 h-40 w-28 overflow-hidden rounded-2xl border border-white/20 bg-zinc-800 shadow-lg sm:h-48 sm:w-36">
-            {state.cameraOff ? (
-              <div className="flex size-full items-center justify-center text-white/60">
-                <VideoOff size={24} />
-              </div>
-            ) : (
-              <StreamElement
-                stream={localStream}
-                kind="video"
-                muted
-                className="size-full -scale-x-100 object-cover"
-              />
-            )}
-          </div>
+        {cornerFeed && (
+          <FeedTile
+            feed={cornerFeed}
+            showName={false}
+            onFocus={() => focusFeed(selfIsMain ? null : SELF_FEED)}
+            className="absolute right-4 top-4 h-40 w-28 border border-white/20 bg-zinc-800 shadow-lg sm:h-48 sm:w-36"
+          />
         )}
       </div>
 

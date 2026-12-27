@@ -41,6 +41,8 @@ export interface CallContextValue {
   toggleMute: () => void;
   toggleCamera: () => void;
   setMinimized: (value: boolean) => void;
+  /** Make a feed the main picture (a user id or SELF_FEED), or null for the default view. */
+  focusFeed: (id: string | null) => void;
   /** Id of the camera in use ("" until known). */
   cameraId: string;
   /** Chosen speaker ("" = the system default). */

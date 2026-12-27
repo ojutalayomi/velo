@@ -47,6 +47,7 @@
     "migration": "node ./playground/play.js",
     "check:chat-composer": "node qa/chat-composer/check.mjs",
     "check:message-list": "node qa/message-list/check.mjs",
+    "check:call-feeds": "node qa/call-feeds/check.mjs",
     "check:mini-player": "node qa/mini-player/check.mjs",
     "check:accounts": "node qa/accounts/check.mjs",
     "check:overlay-back": "node qa/overlay-back/check.mjs",

@@ -4,6 +4,7 @@ import SwiperCore from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import "@/app/fontAwesomeLibrary";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useUser } from "@/app/providers/UserProvider";
 import { useSelector } from "react-redux";
@@ -20,6 +21,7 @@ import {
   LockKeyholeOpen,
   LockKeyhole,
   MessageCirclePlus,
+  Phone,
   Search,
 } from "lucide-react";
 import { trackKeyboard } from "@/lib/keyboardViewport";
@@ -125,11 +127,24 @@ export default function App({ children }: Readonly<{ children: React.ReactNode }
           >
             {ayo ? <LockKeyholeOpen size={21} /> : <LockKeyhole size={21} />}
           </button>
-          <MessageCirclePlus
-            size={21}
+          <Link
+            href="/chats/calls"
+            aria-label="Calls"
+            title="Calls"
+            className="text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 transition-colors duration-300 ease-in-out"
+          >
+            <Phone size={21} />
+          </Link>
+          {/* Phones have the floating button for this. */}
+          <button
+            type="button"
             onClick={() => router.push("/chats/compose")}
-            className="text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer transition-colors duration-300 ease-in-out"
-          />
+            aria-label="New chat"
+            title="New chat"
+            className="hidden tablets:block text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 cursor-pointer transition-colors duration-300 ease-in-out"
+          >
+            <MessageCirclePlus size={21} />
+          </button>
         </div>
         {/* Search: opens a full-screen search over the list (chats by name, messages by text). */}
         <div className="dark:text-slate-200 flex gap-2 items-center justify-between w-full py-2 px-3">

@@ -22,6 +22,8 @@ export const PERFORMANCE_INDEXES: WantedIndex[] = [
   { collection: "Chat_Reactions", key: { messageId: 1 }, name: "perf_reactions_message" },
   { collection: "Chat_Read_Receipts", key: { messageId: 1 }, name: "perf_receipts_message" },
   { collection: "Chat_Read_Receipts", key: { chatId: 1, readAt: 1 }, name: "perf_receipts_chat_read" },
+  // Call history: one person's calls, newest first
+  { collection: "Calls", key: { people: 1, endedAt: -1, _id: -1 }, name: "perf_calls_person_time" },
   { collection: "Files", key: { key: 1 }, name: "perf_files_key" },
 
   // Posts and the interaction flags on every post list

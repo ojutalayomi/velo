@@ -49,6 +49,7 @@ import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import { BUCKETNAME, S3UploadBody, s3ObjectUrl } from "@/lib/types/s3";
 import { PostLocation, ClientPostSchema } from "@/lib/types/type";
 import { FILE_VALIDATION_CONFIG, formatFileSize, generateObjectId, validateFile } from "@/lib/utils";
+import { uploadVideoThumbnail, videoThumbnail } from "@/lib/videoThumbnail";
 import { updateLiveTime } from "@/templates/PostProps";
 import ThreadsSlide from "@/templates/ThreadSlides";
 
@@ -257,7 +258,10 @@ function PostMakerClient({
     }
 
     if (validFiles.length > 0) {
-      setFiles([...files, ...validFiles]);
+      const next = [...files, ...validFiles];
+      setFiles(next);
+      // Explore shows a post's first item, so that is the one that needs a picture. Start on it now.
+      if (type !== "comment") void videoThumbnail(next[0]);
     }
   }
 
@@ -333,6 +337,8 @@ function PostMakerClient({
           }
         : undefined;
       let media: string[] = [];
+      // Goes up beside the video. It never fails the post: at worst there is no thumbnail.
+      const thumbnailUpload = type === "comment" ? undefined : uploadVideoThumbnail(files[0]);
       if (files.length > 0) {
         media = await Promise.all(
           files.map(async (file) => {
@@ -374,12 +380,15 @@ function PostMakerClient({
         );
       }
 
+      const thumbnail = await thumbnailUpload;
+
       if (type === "quote") {
         if (!post) return;
         const quote: Partial<ClientPostSchema> = {
           ...audience,
           Caption: text,
           Image: media,
+          ...(thumbnail ? { Thumbnail: thumbnail } : {}),
           Code: "",
           ...(gifPayload ? { Gif: gifPayload } : {}),
           OriginalPostId: post.PostID,
@@ -402,6 +411,7 @@ function PostMakerClient({
           Visibility: audience.Visibility,
           Caption: text,
           Image: media,
+          ...(thumbnail ? { Thumbnail: thumbnail } : {}),
           IsFollowing: false,
           NoOfLikes: 0,
           Liked: false,

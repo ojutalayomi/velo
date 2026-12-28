@@ -61,6 +61,12 @@ jest.mock("@/components/chat/ExpressionPicker", () => ({
 }));
 jest.mock("@/components/chat/GifMessage", () => ({ GifMessage: () => <div data-testid="gif-preview" /> }));
 
+const mockThumbnail = jest.fn();
+jest.mock("@/lib/videoThumbnail", () => ({
+  videoThumbnail: jest.fn().mockResolvedValue(null),
+  uploadVideoThumbnail: (...a: unknown[]) => mockThumbnail(...a),
+}));
+
 beforeAll(() => {
   class Observer {
     observe() {}
@@ -79,6 +85,7 @@ beforeEach(() => {
   localStorage.clear();
   mockEmit.mockClear();
   mockReportShare.mockClear();
+  mockThumbnail.mockReset().mockResolvedValue(undefined);
 });
 
 const open = (props: Partial<React.ComponentProps<typeof PostMaker>> = {}) =>
@@ -158,5 +165,55 @@ describe("PostMaker", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove GIF or sticker" }));
     expect(screen.queryByTestId("gif-preview")).toBeNull();
     expect(screen.getByRole("button", { name: "Add audio" })).toBeEnabled();
+  });
+
+  describe("with a video", () => {
+    const realFetch = global.fetch;
+    afterEach(() => {
+      global.fetch = realFetch;
+    });
+
+    const postVideo = async (props: Partial<React.ComponentProps<typeof PostMaker>> = {}, action = "Post") => {
+      URL.createObjectURL = jest.fn(() => "blob:x");
+      global.fetch = jest.fn(async (url: string) =>
+        url === "/api/upload"
+          ? { ok: true, json: async () => ({ url: "https://post-s.s3.amazonaws.com/", fields: { key: "clip.mp4" } }) }
+          : { ok: true }
+      ) as never;
+      open(props);
+      const input = document.getElementById("mediaInput") as HTMLInputElement;
+      await userEvent.upload(input, new File(["x"], "clip.mp4", { type: "video/mp4" }));
+      await userEvent.click(screen.getByRole("button", { name: action }));
+      await waitFor(() => expect(mockEmit).toHaveBeenCalled());
+    };
+    const quoted = { PostID: "p1", Username: "ayo", NameOfPoster: "Ayo", Image: [], Caption: "", TimeOfPost: "" } as never;
+
+    it("sends the thumbnail's link with the post", async () => {
+      mockThumbnail.mockResolvedValue("https://post-s.s3.amazonaws.com/t.jpg");
+      await postVideo();
+      expect(posted()).toMatchObject({
+        Image: ["https://post-s.s3.amazonaws.com/clip.mp4"],
+        Thumbnail: "https://post-s.s3.amazonaws.com/t.jpg",
+      });
+    });
+
+    it("still posts when there is no thumbnail", async () => {
+      await postVideo();
+      expect(posted().Image).toEqual(["https://post-s.s3.amazonaws.com/clip.mp4"]);
+      expect(posted()).not.toHaveProperty("Thumbnail");
+    });
+
+    it("sends it with a quote too", async () => {
+      mockThumbnail.mockResolvedValue("https://post-s.s3.amazonaws.com/t.jpg");
+      await postVideo({ type: "quote", post: quoted }, "Repost");
+      const [event, payload] = mockEmit.mock.calls[0];
+      expect(event).toBe("reactToPost(share)");
+      expect(payload.post.Thumbnail).toBe("https://post-s.s3.amazonaws.com/t.jpg");
+    });
+
+    it("makes none for a reply, which explore never shows", async () => {
+      await postVideo({ type: "comment", post: quoted }, "Reply");
+      expect(mockThumbnail).not.toHaveBeenCalled();
+    });
   });
 });

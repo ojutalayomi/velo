@@ -565,6 +565,8 @@ export interface PostSchema {
   Visibility: "everyone" | "friends" | "me" | "none";
   Caption: string;
   Image: string[];
+  /** A small JPEG of the first item in `Image` when that is a video. Absent on older posts and when it couldn't be made. */
+  Thumbnail?: string;
   IsFollowing: boolean;
   NoOfLikes: number;
   Liked: boolean;

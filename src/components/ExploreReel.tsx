@@ -70,6 +70,7 @@ function ActionBtn({
 function ReelSlide({
   post,
   isActive,
+  loadVideo,
   muted,
   onToggleMute,
   currentUserId,
@@ -82,6 +83,8 @@ function ReelSlide({
 }: {
   post: ClientPostSchema;
   isActive: boolean;
+  /** Only the slide on screen and its neighbours hold real videos; the rest keep their place, empty. */
+  loadVideo: boolean;
   muted: boolean;
   onToggleMute: () => void;
   currentUserId?: string;
@@ -203,19 +206,20 @@ function ReelSlide({
             >
               {isImg ? (
                 <img src={media} alt="" className="absolute inset-0 size-full object-contain" />
-              ) : (
+              ) : loadVideo ? (
                 <video
                   ref={(el) => {
                     videoRefs.current[i] = el;
                   }}
                   src={media}
+                  poster={i === 0 ? post.Thumbnail : undefined}
                   className="absolute inset-0 size-full object-contain"
                   loop
                   playsInline
                   muted={muted}
                   preload="metadata"
                 />
-              )}
+              ) : null}
             </div>
           );
         })}
@@ -645,6 +649,7 @@ export default function ExploreReel() {
             <ReelSlide
               post={post}
               isActive={activeIndex === i}
+              loadVideo={Math.abs(activeIndex - i) <= 1}
               muted={muted}
               onToggleMute={() => setMuted((m) => !m)}
               currentUserId={userdata._id}

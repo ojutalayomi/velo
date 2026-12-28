@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 
 import ExploreReel from "@/components/ExploreReel";
 import { clearExplorePostsCache } from "@/lib/explorePostsCache";
@@ -62,6 +62,60 @@ beforeEach(() => {
   (fetchExplorePosts as jest.Mock).mockResolvedValue({
     data: [reel("a", "First in feed"), reel("b", "Second in feed")],
     pagination: { skip: 0, limit: 2, hasMore: false },
+  });
+});
+
+describe("ExploreReel and its videos", () => {
+  let realObserver: typeof IntersectionObserver;
+  beforeEach(() => {
+    realObserver = window.IntersectionObserver;
+  });
+  afterEach(() => {
+    window.IntersectionObserver = realObserver;
+  });
+
+  it("loads only the video on screen and the ones beside it", async () => {
+    const watching = new Map<Element, IntersectionObserverCallback>();
+    window.IntersectionObserver = class {
+      constructor(private cb: IntersectionObserverCallback) {}
+      observe(el: Element) {
+        watching.set(el, this.cb);
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return [];
+      }
+    } as unknown as typeof IntersectionObserver;
+    const ids = ["v0", "v1", "v2", "v3", "v4", "v5"];
+    (fetchExplorePosts as jest.Mock).mockResolvedValue({
+      data: ids.map((id) =>
+        reel(id, `Caption ${id}`, { Image: [`https://cdn.test/${id}.mp4`], Thumbnail: `https://cdn.test/${id}.jpg` })
+      ),
+      pagination: { skip: 0, limit: 6, hasMore: false },
+    });
+    const { container } = render(<ExploreReel />);
+    await screen.findByText("Caption v5");
+    const loaded = () =>
+      [...container.querySelectorAll("video")].map((v) => v.getAttribute("src")!.match(/v\d/)![0]);
+    const goTo = (id: string) => {
+      const slide = screen.getByText(`Caption ${id}`).closest(".snap-start")!;
+      act(() => watching.get(slide)!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+    };
+
+    expect(loaded()).toEqual(["v0", "v1"]);
+    goTo("v1");
+    expect(loaded()).toEqual(["v0", "v1", "v2"]);
+
+    // A jump lands on a slide that had no video a moment ago: it must still start.
+    const play = HTMLMediaElement.prototype.play as jest.Mock;
+    play.mockClear();
+    goTo("v4");
+    expect(loaded()).toEqual(["v3", "v4", "v5"]);
+    expect(play.mock.instances.map((v) => (v as unknown as HTMLVideoElement).getAttribute("src"))).toEqual([
+      "https://cdn.test/v4.mp4",
+    ]);
+    expect(container.querySelector("video")).toHaveAttribute("poster", "https://cdn.test/v3.jpg");
   });
 });
 

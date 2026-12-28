@@ -111,10 +111,16 @@ export function LazyVideo({ src }: { src: string }) {
   );
 }
 
-function Media({ src }: { src: string }) {
-  return isImageUrl(src) ? (
+/** A tile's picture. A video shows its thumbnail; without one (older posts, or it won't load) it is a video. */
+export function Media({ src, thumbnail }: { src: string; thumbnail?: string }) {
+  const [brokenThumbnail, setBrokenThumbnail] = useState<string | null>(null);
+  const isImage = isImageUrl(src);
+  const picture = isImage ? src : thumbnail !== brokenThumbnail ? thumbnail : undefined;
+
+  return picture ? (
     <img
-      src={src}
+      src={picture}
+      onError={isImage ? undefined : () => setBrokenThumbnail(picture)}
       alt=""
       className="absolute inset-0 h-full w-full object-cover"
       loading="lazy"
@@ -176,7 +182,7 @@ function HotCard({ post, onClick }: { post: ClientPostSchema; onClick: (id: stri
       aria-label={`Open post by ${post.NameOfPoster}`}
       className="border group relative aspect-3/4 w-36 shrink-0 snap-start overflow-hidden rounded-2xl bg-zinc-100 dark:bg-zinc-950 tablets:w-44"
     >
-      <Media src={first} />
+      <Media src={first} thumbnail={post.Thumbnail} />
       <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/10 to-transparent" />
       {!isImageUrl(first) && (
         <Play className="absolute right-2 top-2 text-white drop-shadow-sm" size={18} fill="white" />
@@ -217,7 +223,7 @@ function ExploreCell({
       onClick={() => onClick(post.PostID ?? post._id)}
       aria-label="Open post"
     >
-      <Media src={firstMedia} />
+      <Media src={firstMedia} thumbnail={post.Thumbnail} />
       <span className="absolute right-1.5 top-1.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
         {!isImage && <Play className="text-white" size={18} fill="white" />}
         {isImage && hasMultiple && <Layers className="text-white" size={18} />}

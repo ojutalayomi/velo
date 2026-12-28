@@ -15,6 +15,13 @@ export function isImageUrl(url: string): boolean {
   return IMAGE_URL_RE.test(url);
 }
 
+const AUDIO_EXTENSIONS = /\.(mp3|wav|ogg|oga|m4a|aac|flac)$/i;
+
+/** True for a link to an audio file, judged by its extension (posts store no media type). */
+export function isAudioUrl(url: string): boolean {
+  return AUDIO_EXTENSIONS.test(url.split("?")[0].split("#")[0]);
+}
+
 export type MediaKind = "image" | "video";
 
 /**

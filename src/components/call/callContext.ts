@@ -68,10 +68,12 @@ export interface CallContextValue {
   focusFeed: (id: string | null) => void;
   /** Id of the camera in use ("" until known). */
   cameraId: string;
-  /** Chosen speaker ("" = the system default). */
+  /** Where the sound goes ("" = the system default): a speaker, or on Android the microphone it follows. */
   outputId: string;
   switchCamera: (deviceId: string) => Promise<void>;
   setOutputDevice: (deviceId: string) => void;
+  /** The chosen speaker could not be used. */
+  onOutputError: () => void;
 }
 
 export const CallContext = createContext<CallContextValue | null>(null);

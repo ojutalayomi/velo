@@ -8,10 +8,11 @@ import {
   MicOff,
   Phone,
   PhoneOff,
-  Settings2,
+  SwitchCamera,
   UserPlus,
   Video,
   VideoOff,
+  Volume2,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -27,7 +28,7 @@ import {
   MAX_CALL_PEOPLE,
   type CallState,
 } from "@/lib/call/callState";
-import { canPickSpeaker, useMediaDevices } from "@/hooks/useMediaDevices";
+import { useMediaDevices } from "@/hooks/useMediaDevices";
 import { cn } from "@/lib/utils";
 
 import AskingBanner from "./AskingBanner";
@@ -176,14 +177,17 @@ export default function CallOverlay() {
     outputId,
     switchCamera,
     setOutputDevice,
+    onOutputError,
   } = useCall();
   const seconds = useElapsedSeconds(state.connectedAt);
   const { status, call } = state;
-  const [devicesOpen, setDevicesOpen] = useState(false);
+  const [picking, setPicking] = useState<"camera" | "output" | null>(null);
   /** The call the "add people" panel was opened in, so it never carries over to the next one. */
   const [addingTo, setAddingTo] = useState<string | null>(null);
-  const { cameras, speakers } = useMediaDevices(status !== "idle");
-  const speakerPicker = canPickSpeaker() && speakers.length > 0;
+  const { cameras, outputs } = useMediaDevices(status !== "idle", localStream);
+  const outputPicker = outputs.length > 1;
+  // A speaker that was unplugged is gone from the list: fall back to the system's.
+  const output = outputs.some((d) => d.deviceId === outputId) ? outputId : "";
   const cameraPicker = call?.callType === "video" && cameras.length > 1;
 
   if (status === "idle" || !call) return null;
@@ -216,7 +220,7 @@ export default function CallOverlay() {
   const remoteAudio = (
     <>
       {Object.entries(remoteStreams).map(([id, stream]) => (
-        <StreamElement key={id} stream={stream} kind="audio" sinkId={outputId} />
+        <StreamElement key={id} stream={stream} kind="audio" sinkId={output} onSinkError={onOutputError} />
       ))}
     </>
   );
@@ -352,7 +356,7 @@ export default function CallOverlay() {
       className="fixed inset-0 z-100 flex flex-col bg-zinc-950 text-white"
     >
       {remoteAudio}
-      {mainFeed?.hasVideo && <FeedView feed={mainFeed} />}
+      {mainFeed?.hasVideo && <FeedView feed={mainFeed} large />}
       <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-black/60 via-transparent to-black/70" />
 
       {/* Header */}
@@ -401,7 +405,7 @@ export default function CallOverlay() {
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
         {groupFocus ? (
           <div className="flex size-full min-h-0 flex-col gap-2 p-3">
-            <FeedTile feed={groupFocus} className="flex-1" avatarClassName="size-28" />
+            <FeedTile feed={groupFocus} large className="flex-1" avatarClassName="size-28" />
             <div className="flex shrink-0 gap-2 overflow-x-auto" role="group" aria-label="Other people">
               {feeds
                 .filter((feed) => feed !== groupFocus)
@@ -421,6 +425,7 @@ export default function CallOverlay() {
               <FeedTile
                 key={feed.id}
                 feed={feed}
+                large
                 onFocus={isVideo ? () => focusFeed(feed.id) : undefined}
                 avatarClassName="size-20 sm:size-24"
               />
@@ -454,7 +459,7 @@ export default function CallOverlay() {
       </div>
 
       {/* Controls */}
-      <div className="relative flex items-start justify-center gap-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
+      <div className="relative flex items-start justify-center gap-3 px-2 sm:gap-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
         <RoundButton
           label={state.muted ? "Unmute" : "Mute"}
           active={state.muted}
@@ -471,9 +476,14 @@ export default function CallOverlay() {
             {state.cameraOff ? <VideoOff size={22} /> : <Video size={22} />}
           </RoundButton>
         )}
-        {(cameraPicker || speakerPicker) && (
-          <RoundButton label="Devices" active={devicesOpen} onClick={() => setDevicesOpen((v) => !v)}>
-            <Settings2 size={22} />
+        {cameraPicker && (
+          <RoundButton label="Cameras" active={picking === "camera"} onClick={() => setPicking("camera")}>
+            <SwitchCamera size={22} />
+          </RoundButton>
+        )}
+        {outputPicker && (
+          <RoundButton label="Sound" active={picking === "output"} onClick={() => setPicking("output")}>
+            <Volume2 size={22} />
           </RoundButton>
         )}
         <RoundButton label="End" danger onClick={endCall}>
@@ -524,15 +534,15 @@ export default function CallOverlay() {
 
       <AskingBanner />
 
-      {devicesOpen && (cameraPicker || speakerPicker) && (
-        <div className="absolute inset-0 z-10 flex items-end bg-black/50" onClick={() => setDevicesOpen(false)}>
+      {((picking === "camera" && cameraPicker) || (picking === "output" && outputPicker)) && (
+        <div className="absolute inset-0 z-10 flex items-end bg-black/50" onClick={() => setPicking(null)}>
           <div
             role="group"
-            aria-label="Call devices"
+            aria-label={picking === "camera" ? "Choose a camera" : "Choose where to hear the call"}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[75dvh] w-full overflow-y-auto rounded-t-3xl bg-zinc-900 px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 ring-1 ring-white/10 sm:mx-auto sm:max-w-md"
           >
-            {cameraPicker && (
+            {picking === "camera" ? (
               <div role="radiogroup" aria-label="Camera" className="mb-2">
                 <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-white/50">Camera</p>
                 {cameras.map((d, i) => (
@@ -544,15 +554,14 @@ export default function CallOverlay() {
                   />
                 ))}
               </div>
-            )}
-            {speakerPicker && (
-              <div role="radiogroup" aria-label="Speaker">
-                <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-white/50">Speaker</p>
-                {speakers.map((d, i) => (
+            ) : (
+              <div role="radiogroup" aria-label="Hear the call on">
+                <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-white/50">Hear the call on</p>
+                {outputs.map((d, i) => (
                   <DeviceOption
                     key={d.deviceId || i}
                     label={d.label || (d.deviceId === "default" ? "Default" : `Speaker ${i + 1}`)}
-                    selected={d.deviceId === (outputId || "default")}
+                    selected={d.deviceId === (output || "default")}
                     onSelect={() => setOutputDevice(d.deviceId)}
                   />
                 ))}
@@ -560,7 +569,7 @@ export default function CallOverlay() {
             )}
             <button
               type="button"
-              onClick={() => setDevicesOpen(false)}
+              onClick={() => setPicking(null)}
               className="mt-3 w-full rounded-xl bg-white/10 py-3 text-sm font-medium hover:bg-white/20"
             >
               Done

@@ -9,6 +9,7 @@ import {
   CallMediaError,
   CallPermissionError,
   describeMediaError,
+  openMicrophone,
   getIceServers,
   PeerLink,
 } from "@/lib/call/callPeer";
@@ -27,6 +28,7 @@ import { callAlertsOn, loadCallAlerts } from "@/lib/call/callAlerts";
 import { startRingtone, stopRingtone } from "@/lib/call/ringtone";
 import { playChime } from "@/hooks/usePushSound";
 import { useCallWindow } from "@/hooks/useCallWindow";
+import { canPickSpeaker } from "@/hooks/useMediaDevices";
 
 import CallOverlay from "./CallOverlay";
 import { CallContext, CallContextValue, CallLinkInfo, GroupCallInfo, StartCallInput, StartPeopleCallInput } from "./callContext";
@@ -78,6 +80,8 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
 
   const [cameraId, setCameraId] = useState("");
   const [outputId, setOutputId] = useState("");
+  const [micId, setMicId] = useState("");
+  const switchingMicRef = useRef(false);
 
   const stateRef = useRef(state);
   const localRef = useRef<MediaStream | null>(null);
@@ -191,6 +195,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         iceRef.current = ice;
         setLocalStream(media);
         setCameraId(media.getVideoTracks()[0]?.getSettings().deviceId ?? "");
+        setMicId(media.getAudioTracks()[0]?.getSettings().deviceId ?? "");
       } catch (error) {
         if (error instanceof CallPermissionError || error instanceof CallMediaError) {
           toast.error(error.message, { duration: 8000 });
@@ -279,6 +284,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         iceRef.current = ice;
         setLocalStream(media);
         setCameraId(media.getVideoTracks()[0]?.getSettings().deviceId ?? "");
+        setMicId(media.getAudioTracks()[0]?.getSettings().deviceId ?? "");
       } catch (error) {
         socket.emit("call:answer", { callId, accepted: false });
         if (error instanceof CallPermissionError || error instanceof CallMediaError) {
@@ -400,12 +406,64 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     if (failure) toast.error("Couldn't switch to that camera.");
     track.enabled = !stateRef.current.cameraOff;
     local.addTrack(track);
-    await Promise.all([...linksRef.current.values()].map((link) => link.replaceVideoTrack(track)));
+    await Promise.all([...linksRef.current.values()].map((link) => link.replaceTrack(track)));
     setCameraId(track.getSettings().deviceId ?? deviceId);
     setLocalStream(new MediaStream(local.getTracks()));
   }, []);
 
-  const setOutputDevice = useCallback((deviceId: string) => setOutputId(deviceId), []);
+  /** Sound follows the microphone on Android (see `audioOutputs`), so choosing an output there means switching it. */
+  const switchMicrophone = useCallback(async (deviceId: string) => {
+    const local = localRef.current;
+    if (!local || switchingMicRef.current || !navigator.mediaDevices?.getUserMedia) return;
+    switchingMicRef.current = true; // a second tap meanwhile would open two
+    const previousId = local.getAudioTracks()[0]?.getSettings().deviceId;
+    // Release the old one first: a phone only has one of these open at a time.
+    local.getAudioTracks().forEach((track) => {
+      local.removeTrack(track);
+      track.stop();
+    });
+    let track: MediaStreamTrack | undefined;
+    let failure: unknown;
+    // The last try takes any microphone: the call must not go silent over this.
+    for (const id of [deviceId, previousId, undefined]) {
+      try {
+        track = await openMicrophone(id);
+        break;
+      } catch (error) {
+        failure ??= error;
+      }
+    }
+    switchingMicRef.current = false;
+    if (localRef.current !== local) {
+      track?.stop(); // the call ended while we were switching
+      return;
+    }
+    if (!track) {
+      toast.error(describeMediaError(failure, "microphone").message);
+      return;
+    }
+    if (failure) toast.error("Couldn't switch the sound to that device.");
+    track.enabled = !stateRef.current.muted;
+    local.addTrack(track);
+    await Promise.all([...linksRef.current.values()].map((link) => link.replaceTrack(track)));
+    setMicId(track.getSettings().deviceId ?? deviceId);
+    setLocalStream(new MediaStream(local.getTracks()));
+  }, []);
+
+  const setOutputDevice = useCallback(
+    (deviceId: string) => {
+      if (canPickSpeaker()) setOutputId(deviceId);
+      else void switchMicrophone(deviceId);
+    },
+    [switchMicrophone]
+  );
+
+  /** The chosen speaker can't be used: back to the system's, so the call stays audible. */
+  const onOutputError = useCallback(() => {
+    setOutputId("");
+    toast.error("Couldn't switch the sound to that device.");
+  }, []);
+
 
   // Apply mute / camera toggles to the live tracks, including media that only arrives after a toggle.
   useEffect(() => {
@@ -719,9 +777,10 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       setMinimized,
       focusFeed,
       cameraId,
-      outputId,
+      outputId: canPickSpeaker() ? outputId : micId,
       switchCamera,
       setOutputDevice,
+      onOutputError,
     }),
     [
       state,
@@ -744,8 +803,10 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       focusFeed,
       cameraId,
       outputId,
+      micId,
       switchCamera,
       setOutputDevice,
+      onOutputError,
     ]
   );
 

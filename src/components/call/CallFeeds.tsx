@@ -1,11 +1,11 @@
 "use client";
 
 import { Maximize2, PhoneOff, VideoOff } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useDraggable } from "@/hooks/useDraggable";
-import { SELF_FEED, type CallFeed } from "@/lib/call/callFeeds";
+import { SELF_FEED, showsWhole, type CallFeed } from "@/lib/call/callFeeds";
 import { passedThreshold, type Point } from "@/lib/floatingPlacement";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,7 @@ export function StreamElement({
   muted = false,
   className,
   sinkId,
+  onSinkError,
 }: {
   stream: MediaStream | null;
   kind: "audio" | "video";
@@ -24,12 +25,20 @@ export function StreamElement({
   className?: string;
   /** Speaker to play through ("" = default). Only meaningful for audio. */
   sinkId?: string;
+  onSinkError?: () => void;
 }) {
   const ref = useRef<HTMLMediaElement>(null);
   useEffect(() => {
     const el = ref.current as (HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> }) | null;
-    if (el?.setSinkId && sinkId !== undefined) el.setSinkId(sinkId).catch(() => undefined);
-  }, [sinkId]);
+    if (!el?.setSinkId || sinkId === undefined) return;
+    let stale = false;
+    el.setSinkId(sinkId).catch(() => {
+      if (!stale && sinkId) onSinkError?.();
+    });
+    return () => {
+      stale = true;
+    };
+  }, [sinkId, onSinkError]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -50,11 +59,64 @@ export function StreamElement({
   );
 }
 
+/** A large picture: fills its parent, unless that would crop too much of it (`showsWhole`). */
+function LargeVideo({ stream, className }: { stream: MediaStream | null; className?: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [whole, setWhole] = useState(false);
+  useEffect(() => {
+    const box = boxRef.current;
+    const video = box?.querySelector("video");
+    if (!box || !video) return;
+    const measure = () =>
+      setWhole(
+        showsWhole(
+          { width: video.videoWidth, height: video.videoHeight },
+          { width: box.clientWidth, height: box.clientHeight }
+        )
+      );
+    video.addEventListener("resize", measure); // the picture's own shape: first frame, or the phone was turned
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(box);
+    return () => {
+      video.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={boxRef} className="absolute inset-0">
+      <StreamElement
+        stream={stream}
+        kind="video"
+        muted
+        className={cn("size-full", whole ? "object-contain" : "object-cover", className)}
+      />
+    </div>
+  );
+}
+
 /**
  * Fills its (positioned) parent with a feed: the video, or who it is when there is no video.
  * Always silent; the call's sound is played separately. Our own picture is mirrored.
+ * `large` is for the main picture and the grid; small tiles always fill.
  */
-export function FeedView({ feed, avatarClassName }: { feed: CallFeed; avatarClassName?: string }) {
+export function FeedView({
+  feed,
+  large = false,
+  avatarClassName,
+}: {
+  feed: CallFeed;
+  large?: boolean;
+  avatarClassName?: string;
+}) {
+  if (feed.hasVideo && large) {
+    return (
+      <LargeVideo
+        key={feed.id}
+        stream={feed.stream}
+        className={feed.id === SELF_FEED ? "-scale-x-100" : undefined}
+      />
+    );
+  }
   if (feed.hasVideo) {
     return (
       <StreamElement
@@ -89,12 +151,14 @@ export function FeedView({ feed, avatarClassName }: { feed: CallFeed; avatarClas
 export function FeedTile({
   feed,
   onFocus,
+  large,
   showName = true,
   className,
   avatarClassName,
 }: {
   feed: CallFeed;
   onFocus?: () => void;
+  large?: boolean;
   showName?: boolean;
   className?: string;
   avatarClassName?: string;
@@ -102,7 +166,7 @@ export function FeedTile({
   const classes = cn("relative min-h-0 overflow-hidden rounded-2xl bg-zinc-800/90", className);
   const content = (
     <>
-      <FeedView feed={feed} avatarClassName={avatarClassName} />
+      <FeedView feed={feed} large={large} avatarClassName={avatarClassName} />
       {showName && (
         <span className="absolute bottom-2 left-2 max-w-[80%] truncate rounded-full bg-black/55 px-2.5 py-1 text-xs">
           {feed.name}

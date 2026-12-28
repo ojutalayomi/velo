@@ -95,7 +95,7 @@ const feeds = (page) =>
     [...document.querySelectorAll("video")]
       .map((v) => {
         const r = v.getBoundingClientRect();
-        return { color: v.srcObject.color, area: r.width * r.height, inside: r.left >= 0 && r.right <= innerWidth + 1 };
+        return { fit: getComputedStyle(v).objectFit, color: v.srcObject.color, area: r.width * r.height, inside: r.left >= 0 && r.right <= innerWidth + 1 };
       })
       .sort((a, b) => b.area - a.area)
   );
@@ -125,6 +125,40 @@ try {
     const page = await open(viewport);
     let f = await feeds(page);
     check(`${name}: the other person fills the screen`, f[0].color === BLUE && near(f[0].area, viewport.width * viewport.height, 50));
+    // Tall pictures (from phones) fit a phone; a computer's window would crop them to a strip, and the reverse.
+    check(`${name}: a phone's picture ${touch ? "fills the screen" : "is shown whole"}`, f[0].fit === (touch ? "cover" : "contain") && f[1].fit === "cover", f[0].fit);
+    for (const query of ["?landscape", "?landscape&group", "?group"]) {
+      const s = await open(viewport, query);
+      await wait(150);
+      await shot(s, `${name}-shape${query.replace(/\W/g, "-")}`);
+      if (query === "?landscape") {
+        const [main] = await feeds(s);
+        check(`${name}: a computer's picture ${touch ? "is shown whole" : "fills the screen"}`, main.fit === (touch ? "contain" : "cover"), main.fit);
+        await s.setViewport(touch ? { ...viewport, width: 844, height: 390 } : { width: 500, height: 900 });
+        await wait(200);
+        const [turned] = await feeds(s);
+        check(`${name}: it follows when the ${touch ? "phone is turned" : "window is reshaped"}`, turned.fit === (touch ? "cover" : "contain"), turned.fit);
+      }
+      await s.close();
+    }
+    for (const [kind, query, pick] of [["speakers", "", "Headphones"], ["Android routes", "?android", "Speakerphone"]]) {
+      const s = await open(touch ? { ...viewport, width: 360 } : viewport, query);
+      await s.waitForSelector('[aria-label="Sound"]');
+      const ends = await s.$$eval("[aria-label=Mute],[aria-label='Camera off'],[aria-label=Cameras],[aria-label=Sound],[aria-label=End]", (all) =>
+        all.map((e) => e.parentElement.getBoundingClientRect()).map((r) => [r.left, r.right])
+      );
+      check(`${name}, ${kind}: all five buttons fit side by side`, ends.length === 5 && ends[0][0] >= 0 && ends[4][1] <= (touch ? 360 : viewport.width) && ends.every((e, i) => !i || e[0] >= ends[i - 1][1]));
+      await tap(s, "Sound", touch);
+      const choose = `::-p-xpath(//button[@role='radio'][contains(., '${pick}')])`;
+      const options = await s.$$eval("[role=radio]", (all) => all.length);
+      await (touch ? s.tap(choose) : s.click(choose));
+      await wait(150);
+      const picked = await s.$$eval("[role=radio][aria-checked=true]", (all) => all.map((e) => e.textContent).join());
+      const sink = await s.evaluate(() => window.sinks?.at(-1));
+      check(`${name}, ${kind}: the sound can be moved`, options === 2 && picked === pick && (kind !== "speakers" || sink === "hp"), `${options} ${picked} ${sink}`);
+      await shot(s, `${name}-sound-${query ? "android" : "speakers"}`);
+      await s.close();
+    }
     await tap(page, "Focus on your video", touch);
     await playing(page);
     f = await feeds(page);

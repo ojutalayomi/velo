@@ -73,3 +73,18 @@ export function pickMainFeed(feeds: CallFeed[], focusedId: string | null): CallF
     null
   );
 }
+
+export interface Size {
+  width: number;
+  height: number;
+}
+
+/** Filling a box crops the picture; below this visible share it is shown whole, with bars, instead. */
+const MIN_VISIBLE = 0.6;
+
+/** Whether filling `box` would crop too much of `picture`: a phone's tall picture in a wide window, or the reverse. */
+export function showsWhole(picture: Size, box: Size): boolean {
+  if (!picture.width || !picture.height || !box.width || !box.height) return false;
+  const ratio = picture.width / picture.height / (box.width / box.height);
+  return Math.min(ratio, 1 / ratio) < MIN_VISIBLE;
+}

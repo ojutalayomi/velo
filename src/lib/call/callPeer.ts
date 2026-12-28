@@ -84,12 +84,19 @@ async function failingDevice(): Promise<MediaDevice> {
   }
 }
 
+const audio = { echoCancellation: true, noiseSuppression: true };
+
+/** One particular microphone, or any when no id is given. */
+export async function openMicrophone(deviceId?: string): Promise<MediaStreamTrack> {
+  const constraints = deviceId ? { ...audio, deviceId: { exact: deviceId } } : audio;
+  return (await navigator.mediaDevices.getUserMedia({ audio: constraints })).getAudioTracks()[0];
+}
+
 /** Audio calls only ever request the microphone; the camera is requested for video calls alone. */
 export async function acquireLocalMedia(callType: CallType): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new CallPermissionError("Calls need a secure (https) page and a browser that supports them.");
   }
-  const audio = { echoCancellation: true, noiseSuppression: true };
   const attempts: MediaStreamConstraints[] =
     callType === "video"
       ? [
@@ -205,9 +212,9 @@ export class PeerLink {
     await this.flushCandidates();
   }
 
-  /** Swap what we send as video without renegotiating (used when the camera is switched). */
-  async replaceVideoTrack(track: MediaStreamTrack) {
-    const sender = this.pc.getSenders().find((s) => s.track?.kind === "video");
+  /** Swap what we send as video or sound without renegotiating (when the camera or microphone is switched). */
+  async replaceTrack(track: MediaStreamTrack) {
+    const sender = this.pc.getSenders().find((s) => s.track?.kind === track.kind);
     if (sender) await sender.replaceTrack(track);
   }
 

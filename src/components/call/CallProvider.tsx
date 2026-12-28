@@ -15,6 +15,7 @@ import {
 import {
   ActiveCallInfo,
   callReducer,
+  canAddPeople,
   CallPerson,
   peopleTitle,
   CallChatType,
@@ -22,7 +23,10 @@ import {
   CallType,
   initialCallState,
 } from "@/lib/call/callState";
+import { callAlertsOn, loadCallAlerts } from "@/lib/call/callAlerts";
 import { startRingtone, stopRingtone } from "@/lib/call/ringtone";
+import { playChime } from "@/hooks/usePushSound";
+import { useCallWindow } from "@/hooks/useCallWindow";
 
 import CallOverlay from "./CallOverlay";
 import { CallContext, CallContextValue, CallLinkInfo, GroupCallInfo, StartCallInput, StartPeopleCallInput } from "./callContext";
@@ -236,7 +240,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
   const addPeople = useCallback(
     (people: CallPerson[]) => {
       const { call } = stateRef.current;
-      if (!call?.people || !call.callId || people.length === 0) return;
+      if (!call || !canAddPeople(stateRef.current) || people.length === 0) return;
       socket.emit("call:invite-people", { callId: call.callId, userIds: people.map((p) => p.id) });
     },
     [socket]
@@ -244,7 +248,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
 
   const createLink = useCallback(() => {
     const { call } = stateRef.current;
-    if (call?.people && call.callId) socket.emit("call:link", { callId: call.callId });
+    if (call && canAddPeople(stateRef.current)) socket.emit("call:link", { callId: call.callId });
   }, [socket]);
 
   const answerAsking = useCallback(
@@ -420,12 +424,15 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     }
   }, [state.cameraOff, socket]);
 
+  useCallWindow(state.status !== "idle" && state.status !== "ended");
+
   // Ring while an incoming call waits, and play ringback while ours rings (a link alone rings nobody).
   const ringsOut =
     state.status === "outgoing" && !!state.call?.callId && (!state.call.people || state.ringing.length > 0);
   useEffect(() => {
-    if (state.status === "incoming") startRingtone("incoming");
-    else if (ringsOut) startRingtone("outgoing");
+    if (state.status === "incoming") {
+      if (callAlertsOn()) startRingtone("incoming");
+    } else if (ringsOut) startRingtone("outgoing");
     else stopRingtone();
     return stopRingtone;
   }, [state.status, state.call?.callId, ringsOut]);
@@ -501,16 +508,25 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       });
     };
 
+    const onPeople = (data: { callId: string }) => {
+      if (matches(data.callId)) dispatch({ type: "people" });
+    };
+
     const onLink = (data: { callId: string; token: string }) => {
       if (matches(data.callId)) dispatch({ type: "link", token: data.token });
     };
 
     const onAsking = (data: { callId: string; people: PersonPayload[] }) => {
       if (!matches(data.callId)) return;
-      dispatch({
-        type: "asking",
+      const known = new Set(stateRef.current.asking.map((p) => p.id));
+      if (callAlertsOn() && data.people.some((p) => !known.has(p.userId))) playChime().catch(() => {});
+      const action = {
+        type: "asking" as const,
         people: data.people.map(person).map(({ userId, name, avatar }) => ({ id: userId, name, avatar })),
-      });
+      };
+      // Straight away too, so the same person never chimes twice.
+      stateRef.current = callReducer(stateRef.current, action);
+      dispatch(action);
     };
 
     const onNotJoining = (data: { callId: string; name?: string; reason: string }) => {
@@ -607,13 +623,16 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
 
     // Back after a dropped connection: the server hangs us up unless we say we are still in the call.
     const onConnect = () => {
+      void loadCallAlerts();
       const { status, call } = stateRef.current;
       if (call?.callId && ["outgoing", "connecting", "connected"].includes(status)) {
         socket.emit("call:resume", { callId: call.callId });
       }
     };
 
+    if (socket.connected) void loadCallAlerts();
     socket.on("connect", onConnect);
+    socket.on("call:people", onPeople);
     socket.on("call:invite", onInvite);
     socket.on("call:initiated", onInitiated);
     socket.on("call:joined", onJoined);
@@ -633,6 +652,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     socket.on("call:group-state", onGroupState);
     return () => {
       socket.off("connect", onConnect);
+      socket.off("call:people", onPeople);
       socket.off("call:invite", onInvite);
       socket.off("call:initiated", onInitiated);
       socket.off("call:joined", onJoined);

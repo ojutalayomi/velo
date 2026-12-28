@@ -20,6 +20,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buildFeeds, pickMainFeed, SELF_FEED, type CallFeed } from "@/lib/call/callFeeds";
 import {
   callTitle,
+  canAddPeople,
   endReasonLabel,
   formatDuration,
   isWaitingOnLink,
@@ -373,7 +374,7 @@ export default function CallOverlay() {
           </p>
         </div>
         <div className="flex w-22 shrink-0 justify-end gap-2">
-          {call.people && call.callId && (
+          {canAddPeople(state) && (
             <button
               type="button"
               onClick={() => setAddingTo(call.callId)}
@@ -480,7 +481,7 @@ export default function CallOverlay() {
         </RoundButton>
       </div>
 
-      {call.people && call.callId && addingTo === call.callId && (
+      {canAddPeople(state) && addingTo === call.callId && (
         <div className="absolute inset-0 z-10 flex items-end bg-black/50 sm:items-center" onClick={() => setAddingTo(null)}>
           <div
             role="group"

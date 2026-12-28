@@ -10,7 +10,7 @@ import { parseCallRecord, type CallOutcome } from "@/lib/callRecord";
  */
 export interface CallHistoryDoc {
   _id: ObjectId;
-  /** Empty for a call between hand-picked people. */
+  /** For a call between hand-picked people: the DM it began in, or empty. */
   chatId: string;
   chatType: "DM" | "Group" | "People";
   callType: "audio" | "video";

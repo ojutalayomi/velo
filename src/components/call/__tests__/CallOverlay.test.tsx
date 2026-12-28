@@ -191,3 +191,18 @@ it.each([false, true])("lets the host answer people from the link, one at a time
   act(() => dispatch({ type: "asking", people: [] }));
   expect(screen.queryByText("Let in")).toBeNull();
 });
+
+it("offers adding people to a one-to-one call once it is answered, not to a group's call", () => {
+  const { unmount } = show("DM", "audio", { a: person("Ada") }, {});
+  fireEvent.click(screen.getByRole("button", { name: "Add people" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Bola/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Add to call" }));
+  expect(addPeople).toHaveBeenLastCalledWith([expect.objectContaining({ id: "b" })]);
+  // The server says it grew: the title follows, and the new person shows as ringing.
+  act(() => dispatch({ type: "people" }));
+  act(() => dispatch({ type: "ringing", people: [{ id: "b", name: "Bola" }] }));
+  expect(screen.getByText("Ada & Bola")).toBeTruthy();
+  unmount();
+  show("Group", "audio", { a: person("Ada") }, {});
+  expect(screen.queryByRole("button", { name: "Add people" })).toBeNull();
+});

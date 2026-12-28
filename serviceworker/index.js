@@ -62,8 +62,39 @@ async function viewingClients(url) {
   });
 }
 
-async function focusOrOpen(url) {
+/** The window a call is running in, if any: it answers "in-call?" (src/hooks/useCallWindow.ts). */
+async function callClient() {
+  const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (clientList.length === 0) return null;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 400);
+    clientList.forEach((client) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        clearTimeout(timer);
+        resolve(client);
+      };
+      client.postMessage({ type: "in-call?" }, [channel.port2]);
+    });
+  });
+}
+
+/** Someone asking to join a call: it is answered on the call itself, whatever page is behind it. */
+const isJoinRequest = (tag) => typeof tag === "string" && tag.startsWith("call-ask:");
+
+async function focusOrOpen(url, tag) {
   const targetUrl = new URL(safeUrl(url), self.location.origin).href;
+
+  // Loading a page in the window that has the call would hang up, so that window moves by itself.
+  const inCall = await callClient();
+  if (inCall) {
+    await inCall.focus();
+    if (!isJoinRequest(tag) && inCall.url !== targetUrl) {
+      inCall.postMessage({ type: "open-url", url: safeUrl(url) });
+    }
+    return;
+  }
+
   const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 
   for (const client of clientList) {
@@ -126,6 +157,9 @@ self.addEventListener("push", (event) => {
         return;
       }
 
+      // The call on screen shows the request and plays its own sound.
+      if (isJoinRequest(payload.tag) && (await callClient())?.visibilityState === "visible") return;
+
       // The in-app UI already shows what the user is looking at, so a system banner is noise.
       const viewers = await viewingClients(payload.url);
       if (viewers.length > 0) {
@@ -163,7 +197,7 @@ self.addEventListener("notificationclick", (event) => {
   if (event.action === "close") return;
 
   const notificationData = event.notification.data || {};
-  event.waitUntil(focusOrOpen(notificationData.url || DEFAULT_URL));
+  event.waitUntil(focusOrOpen(notificationData.url || DEFAULT_URL, event.notification.tag));
 });
 
 self.addEventListener("pushsubscriptionchange", (event) => {

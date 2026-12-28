@@ -61,6 +61,7 @@ function loadWorker(href = "https://app.test/sw.js?shell=1") {
     clearTimeout,
     console,
     TextEncoder,
+    MessageChannel,
   });
   vm.runInContext(readFileSync(join(process.cwd(), "serviceworker/index.js"), "utf8"), context);
   return { listeners, fetchMock, store, self };
@@ -549,5 +550,60 @@ describe("activate", () => {
       "velo-chat-media-v1",
       "velo-static-v1",
     ]);
+  });
+});
+
+describe("notifications while a call is running", () => {
+  const ask = { title: "Someone wants to join your call", body: "Zee", url: "/chats/calls", tag: "call-ask:c1" };
+  /** A window that says whether it has the call, like useCallWindow does. */
+  const client = (url: string, inCall: boolean, visibilityState = "visible") => ({
+    url: `https://app.test${url}`,
+    visibilityState,
+    focus: jest.fn(async () => {}),
+    navigate: jest.fn(async () => {}),
+    postMessage: jest.fn((data: { type: string }, ports?: MessagePort[]) => {
+      if (data.type === "in-call?" && inCall) ports?.[0].postMessage(true);
+      ports?.[0].close();
+    }),
+  });
+  type Client = ReturnType<typeof client>;
+  const run = async (type: string, clients: Client[], event: object) => {
+    const worker = loadWorker();
+    worker.self.clients.matchAll.mockResolvedValue(clients as never);
+    const waits: Promise<unknown>[] = [];
+    worker.listeners[type].forEach((l) => l({ ...event, waitUntil: (p: Promise<unknown>) => waits.push(p) }));
+    await Promise.all(waits);
+    return worker.self.registration.showNotification;
+  };
+  const push = (clients: Client[], payload: object) => run("push", clients, { data: { json: () => payload } });
+  const tap = (clients: Client[], { url, tag }: { url: string; tag: string }) =>
+    run("notificationclick", clients, { notification: { close: jest.fn(), tag, data: { url } } });
+
+  it("shows a join request only when the call is not on screen", async () => {
+    expect(await push([client("/home", true)], ask)).not.toHaveBeenCalled();
+    expect(await push([client("/home", true, "hidden")], ask)).toHaveBeenCalled();
+    expect(await push([client("/home", false)], ask)).toHaveBeenCalled(); // open, but the call is on another device
+  });
+
+  it("brings the call to the front for a join request, without moving it", async () => {
+    const [other, call] = [client("/chats/calls", false), client("/home", true)];
+    await tap([other, call], ask);
+    expect(call.focus).toHaveBeenCalled();
+    expect(other.focus).not.toHaveBeenCalled();
+    expect(call.navigate).not.toHaveBeenCalled();
+    expect(call.postMessage).toHaveBeenCalledTimes(1); // only the question
+  });
+
+  it("lets the call's window open any other notification by itself instead of reloading", async () => {
+    const call = client("/home", true);
+    await tap([call], { url: "/chats/c1", tag: "chat:c1" });
+    expect(call.navigate).not.toHaveBeenCalled();
+    expect(call.postMessage).toHaveBeenLastCalledWith({ type: "open-url", url: "/chats/c1" });
+  });
+
+  it("still loads the page when there is no call", async () => {
+    const page = client("/home", false);
+    await tap([page], { url: "/chats/c1", tag: "chat:c1" });
+    expect(page.navigate).toHaveBeenCalledWith("https://app.test/chats/c1");
   });
 });

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 let audioContext: AudioContext | null = null;
 
 /** Two short rising tones, synthesised so no audio asset needs to ship. */
-async function playChime(): Promise<void> {
+export async function playChime(): Promise<void> {
   const Ctor =
     window.AudioContext ??
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;

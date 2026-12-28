@@ -79,7 +79,7 @@ export async function GET(request: Request) {
           };
       return {
         id: String(doc._id),
-        chatId: doc.chatId,
+        chatId: people ? "" : doc.chatId, // such a call opens no chat, even when it began in a DM
         chatType: doc.chatType,
         callType: doc.callType,
         direction: callDirection(doc, userId),

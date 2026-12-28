@@ -99,6 +99,8 @@ export type CallAction =
   | { type: "outgoing"; call: ActiveCallInfo; ringing?: CallPerson[] }
   | { type: "ringing"; people: CallPerson[] }
   | { type: "link"; token: string }
+  /** A one-to-one call people can now be added to. */
+  | { type: "people" }
   | { type: "asking"; people: CallPerson[] }
   | { type: "initiated"; callId: string }
   | { type: "incoming"; call: ActiveCallInfo }
@@ -136,6 +138,10 @@ export function callReducer(state: CallState, action: CallAction): CallState {
       return state.status === "idle" || state.status === "ended" || state.status === "incoming"
         ? state
         : { ...state, ringing: action.people };
+    case "people":
+      return state.call && !state.call.people
+        ? { ...state, call: { ...state.call, people: true, chatType: "Group", roomId: "" } }
+        : state;
     case "link":
       return { ...state, link: action.token };
     case "asking":
@@ -212,6 +218,10 @@ export function callReducer(state: CallState, action: CallAction): CallState {
       return { ...state, focusedFeed: action.id };
   }
 }
+
+/** Whether people can be added: to a call between hand-picked people, or a one-to-one call that was answered. */
+export const canAddPeople = ({ call, status }: CallState) =>
+  !!call?.callId && (!!call.people || (call.chatType === "DM" && status === "connected"));
 
 /** Nobody else is here or being rung, but the link may still bring someone. */
 export const isWaitingOnLink = (state: CallState) =>

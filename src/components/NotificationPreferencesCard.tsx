@@ -3,13 +3,14 @@
 import { BellRing, Loader2, MessageSquare, MoonStar, Phone, ShieldCheck, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { setCallAlerts } from "@/lib/call/callAlerts";
 import type { DndWindow, NotificationPreferences } from "@/lib/types/type";
 
 const TYPE_OPTIONS = [
   { key: "messages", label: "Messages", description: "New direct and group messages", icon: MessageSquare },
   { key: "mentions", label: "Mentions", description: "When someone @mentions you", icon: BellRing },
   { key: "follows", label: "New followers", description: "When someone follows you", icon: UserPlus },
-  { key: "calls", label: "Calls", description: "Incoming audio and video calls", icon: Phone },
+  { key: "calls", label: "Calls", description: "Rings and notifications for calls, and for people asking to join yours", icon: Phone },
 ] as const;
 
 const FALLBACK_TIMEZONES = [
@@ -123,6 +124,7 @@ export default function NotificationPreferencesCard() {
         }
 
         setPreferences(body.preferences);
+        setCallAlerts(body.preferences.calls);
         setMessage({ tone: "ok", text: "Saved." });
       } catch (error) {
         setMessage({

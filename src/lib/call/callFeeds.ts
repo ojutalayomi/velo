@@ -1,4 +1,4 @@
-import type { CallParticipant } from "./callState";
+import type { CallParticipant, CallPerson } from "./callState";
 
 /** Id of our own camera feed, wherever a feed id is expected. Never a user id. */
 export const SELF_FEED = "self";
@@ -12,17 +12,21 @@ export interface CallFeed {
   hasVideo: boolean;
   /** Media connection is up (always true for ourselves). */
   connected: boolean;
+  /** Hasn't answered yet. */
+  ringing?: boolean;
 }
 
 /** Everyone else in the call, then ourselves when our camera is part of it. */
 export function buildFeeds({
   participants,
+  ringing = [],
   remoteStreams,
   localStream,
   cameraOff,
   isVideo,
 }: {
   participants: Record<string, CallParticipant>;
+  ringing?: CallPerson[];
   remoteStreams: Record<string, MediaStream>;
   localStream: MediaStream | null;
   cameraOff: boolean;
@@ -39,6 +43,10 @@ export function buildFeeds({
       connected: person.connected,
     };
   });
+  for (const person of ringing) {
+    if (person.id in participants) continue;
+    feeds.push({ ...person, stream: null, hasVideo: false, connected: false, ringing: true });
+  }
   if (isVideo && localStream) {
     feeds.push({
       id: SELF_FEED,

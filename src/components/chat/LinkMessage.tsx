@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Clapperboard, ExternalLink, FileText, Link2, MessageSquareText, Play, UserRound, Users } from "lucide-react";
+import { ArrowUpRight, Clapperboard, ExternalLink, FileText, Link2, MessageSquareText, Phone, Play, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
@@ -138,6 +138,8 @@ function InternalCard({ link, own }: { link: InternalLink; own: boolean }) {
   const fallback: Preview =
     link.target.kind === "reel"
       ? { title: "Reel", subtitle: "Open in OyaGist", action: "Watch reel", Icon: Clapperboard }
+      : link.target.kind === "call"
+        ? { title: "Call link", subtitle: "Works until the call ends", action: "Open", Icon: Phone }
       : { title: "OyaGist", subtitle: link.path, action: "Open", Icon: Link2 };
   const preview: Preview = remote ?? local ?? fallback;
   const { Icon } = preview;

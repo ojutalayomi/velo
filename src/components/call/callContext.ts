@@ -5,6 +5,7 @@ import { createContext, useContext } from "react";
 import type {
   CallChatType,
   CallPeerInfo,
+  CallPerson,
   CallState,
   CallType,
 } from "@/lib/call/callState";
@@ -26,6 +27,18 @@ export interface GroupCallInfo {
   max: number;
 }
 
+export type StartPeopleCallInput = {
+  callType: CallType;
+  people: CallPerson[];
+  /** Make a link too; then `people` may be empty. */
+  withLink?: boolean;
+  /** Called once the call is really under way (not when offline or already in a call). */
+  onStart?: () => void;
+};
+
+/** What a call link leads to. */
+export type CallLinkInfo = { callId: string; callType: CallType; host: { name: string; avatar?: string } };
+
 export interface CallContextValue {
   state: CallState;
   localStream: MediaStream | null;
@@ -35,6 +48,16 @@ export interface CallContextValue {
   groupCalls: Record<string, GroupCallInfo>;
   joinGroupCall: (input: { roomId: string; name: string; avatar?: string }) => Promise<void>;
   startCall: (input: StartCallInput) => Promise<void>;
+  /** Call people who need no chat in common. */
+  startPeopleCall: (input: StartPeopleCallInput) => Promise<void>;
+  /** Ring more people into the current call (only one started with `startPeopleCall`). */
+  addPeople: (people: CallPerson[]) => void;
+  /** Make the current call's link; it lands in `state.link`. */
+  createLink: () => void;
+  /** Let in (or turn away) someone who came from the link. */
+  answerAsking: (userId: string, accepted: boolean) => void;
+  /** Join from a link, once let in. */
+  joinFromLink: (info: CallLinkInfo) => Promise<void>;
   acceptCall: () => Promise<void>;
   declineCall: () => void;
   endCall: () => void;

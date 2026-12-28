@@ -16,6 +16,7 @@ describe("parseInternalLink", () => {
     expect(parse("https://velo.app/invite/tok")?.target).toEqual({ kind: "invite", token: "tok" });
     expect(parse("https://velo.app/chats/group/g1")?.target).toEqual({ kind: "group", id: "g1" });
     expect(parse("https://velo.app/chats/c1")?.target).toEqual({ kind: "chat", id: "c1" });
+    expect(parse("https://velo.app/chats/call/tok")?.target).toEqual({ kind: "call", token: "tok" });
   });
 
   it("recognises a reel link, and a reels page with nothing to start at is just a page", () => {
@@ -30,5 +31,6 @@ describe("parseInternalLink", () => {
   it("treats app pages as pages, not usernames, and keeps the query for navigation", () => {
     expect(parse("https://velo.app/explore?q=a")).toEqual({ path: "/explore?q=a", target: { kind: "page" } });
     expect(parse("https://velo.app/chats/new")?.target).toEqual({ kind: "page" });
+    expect(parse("https://velo.app/chats/calls")?.target).toEqual({ kind: "page" });
   });
 });

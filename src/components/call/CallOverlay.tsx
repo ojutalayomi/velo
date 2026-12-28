@@ -9,19 +9,31 @@ import {
   Phone,
   PhoneOff,
   Settings2,
+  UserPlus,
   Video,
   VideoOff,
+  X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buildFeeds, pickMainFeed, SELF_FEED, type CallFeed } from "@/lib/call/callFeeds";
-import { endReasonLabel, formatDuration, type CallState } from "@/lib/call/callState";
+import {
+  callTitle,
+  endReasonLabel,
+  formatDuration,
+  isWaitingOnLink,
+  MAX_CALL_PEOPLE,
+  type CallState,
+} from "@/lib/call/callState";
 import { canPickSpeaker, useMediaDevices } from "@/hooks/useMediaDevices";
 import { cn } from "@/lib/utils";
 
+import AskingBanner from "./AskingBanner";
 import { useCall } from "./callContext";
 import { FeedTile, FeedView, MinimizedVideoCard, StreamElement } from "./CallFeeds";
+import CallLinkShare from "./CallLinkShare";
+import PeoplePicker from "./PeoplePicker";
 
 function PeerAvatar({
   name,
@@ -119,6 +131,7 @@ function DeviceOption({
 
 function statusText(state: CallState, seconds: number) {
   const others = Object.keys(state.participants).length;
+  if (state.status !== "connecting" && isWaitingOnLink(state)) return "Waiting for people to join";
   switch (state.status) {
     case "outgoing":
       return state.call?.callId ? "Ringing…" : "Calling…";
@@ -157,6 +170,7 @@ export default function CallOverlay() {
     toggleCamera,
     setMinimized,
     focusFeed,
+    addPeople,
     cameraId,
     outputId,
     switchCamera,
@@ -165,6 +179,8 @@ export default function CallOverlay() {
   const seconds = useElapsedSeconds(state.connectedAt);
   const { status, call } = state;
   const [devicesOpen, setDevicesOpen] = useState(false);
+  /** The call the "add people" panel was opened in, so it never carries over to the next one. */
+  const [addingTo, setAddingTo] = useState<string | null>(null);
   const { cameras, speakers } = useMediaDevices(status !== "idle");
   const speakerPicker = canPickSpeaker() && speakers.length > 0;
   const cameraPicker = call?.callType === "video" && cameras.length > 1;
@@ -173,11 +189,19 @@ export default function CallOverlay() {
 
   const isVideo = call.callType === "video";
   const kindLabel = isVideo ? "video call" : "voice call";
-  const where = call.chatType === "Group" ? " · Group" : "";
+  const title = callTitle(state);
+  const where = call.people
+    ? call.others
+      ? ` · with ${call.others} other${call.others === 1 ? "" : "s"}`
+      : ""
+    : call.chatType === "Group"
+      ? " · Group"
+      : "";
 
   const isGroup = call.chatType === "Group";
   const feeds = buildFeeds({
     participants: state.participants,
+    ringing: state.ringing,
     remoteStreams,
     localStream,
     cameraOff: state.cameraOff,
@@ -247,9 +271,10 @@ export default function CallOverlay() {
     return (
       <>
         {remoteAudio}
+        <AskingBanner />
         <MinimizedVideoCard
           feed={minimizedFeed}
-          title={call.peer.name}
+          title={title}
           status={statusText(state, seconds)}
           onExpand={() => setMinimized(false)}
           onEnd={endCall}
@@ -262,6 +287,7 @@ export default function CallOverlay() {
     return (
       <>
         {remoteAudio}
+        <AskingBanner />
         <div className="fixed bottom-20 right-3 z-100 flex items-center gap-3 rounded-full bg-zinc-900 py-2 pl-2 pr-3 text-white shadow-xl ring-1 ring-white/10">
           <button
             type="button"
@@ -277,7 +303,7 @@ export default function CallOverlay() {
             </Avatar>
             <span className="leading-tight">
               <span className="block max-w-[120px] truncate text-sm font-medium">
-                {call.peer.name}
+                {title}
               </span>
               <span className="block text-xs text-green-400">{statusText(state, seconds)}</span>
             </span>
@@ -321,7 +347,7 @@ export default function CallOverlay() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${call.peer.name} ${kindLabel}`}
+      aria-label={`${title} ${kindLabel}`}
       className="fixed inset-0 z-100 flex flex-col bg-zinc-950 text-white"
     >
       {remoteAudio}
@@ -329,33 +355,45 @@ export default function CallOverlay() {
       <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-black/60 via-transparent to-black/70" />
 
       {/* Header */}
-      <div className="relative flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-        <button
-          type="button"
-          onClick={() => setMinimized(true)}
-          aria-label="Minimize call"
-          className="rounded-full bg-white/10 p-2 hover:bg-white/20"
-        >
-          <ChevronDown size={22} />
-        </button>
-        <div className="text-center">
-          <p className="max-w-[60vw] truncate text-base font-semibold">{call.peer.name}</p>
+      <div className="relative flex items-center justify-between gap-2 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
+        <div className="flex w-22 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMinimized(true)}
+            aria-label="Minimize call"
+            className="rounded-full bg-white/10 p-2 hover:bg-white/20"
+          >
+            <ChevronDown size={22} />
+          </button>
+        </div>
+        <div className="min-w-0 text-center">
+          <p className="truncate text-base font-semibold">{title}</p>
           <p className="text-sm text-white/70" aria-live="polite">
             {statusText(state, seconds)}
           </p>
         </div>
-        {groupFocus ? (
-          <button
-            type="button"
-            onClick={() => focusFeed(null)}
-            aria-label="Show everyone"
-            className="rounded-full bg-white/10 p-2 hover:bg-white/20"
-          >
-            <LayoutGrid size={22} />
-          </button>
-        ) : (
-          <span className="size-10" aria-hidden />
-        )}
+        <div className="flex w-22 shrink-0 justify-end gap-2">
+          {call.people && call.callId && (
+            <button
+              type="button"
+              onClick={() => setAddingTo(call.callId)}
+              aria-label="Add people"
+              className="rounded-full bg-white/10 p-2 hover:bg-white/20"
+            >
+              <UserPlus size={22} />
+            </button>
+          )}
+          {groupFocus && (
+            <button
+              type="button"
+              onClick={() => focusFeed(null)}
+              aria-label="Show everyone"
+              className="rounded-full bg-white/10 p-2 hover:bg-white/20"
+            >
+              <LayoutGrid size={22} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Body */}
@@ -386,6 +424,10 @@ export default function CallOverlay() {
                 avatarClassName="size-20 sm:size-24"
               />
             ))}
+          </div>
+        ) : isWaitingOnLink(state) && status !== "connecting" && !mainFeed?.hasVideo ? (
+          <div className="w-full max-w-sm px-6">
+            <CallLinkShare />
           </div>
         ) : (
           !mainFeed?.hasVideo &&
@@ -437,6 +479,49 @@ export default function CallOverlay() {
           <PhoneOff size={22} />
         </RoundButton>
       </div>
+
+      {call.people && call.callId && addingTo === call.callId && (
+        <div className="absolute inset-0 z-10 flex items-end bg-black/50 sm:items-center" onClick={() => setAddingTo(null)}>
+          <div
+            role="group"
+            aria-label="Add people"
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full flex-col gap-3 bg-zinc-900 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:mx-auto sm:h-[70dvh] sm:max-w-md sm:rounded-3xl sm:ring-1 sm:ring-white/10"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">Add people</h2>
+              <button
+                type="button"
+                onClick={() => setAddingTo(null)}
+                aria-label="Close"
+                className="rounded-full bg-white/10 p-2 hover:bg-white/20"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <CallLinkShare />
+            <PeoplePicker
+              max={MAX_CALL_PEOPLE - 1 - others.length}
+              exclude={others.map((feed) => feed.id)}
+              actions={(picked) => (
+                <button
+                  type="button"
+                  disabled={picked.length === 0}
+                  onClick={() => {
+                    addPeople(picked);
+                    setAddingTo(null);
+                  }}
+                  className="rounded-full bg-brand py-3 text-sm font-medium text-white hover:bg-tomatom disabled:opacity-40"
+                >
+                  Add to call
+                </button>
+              )}
+            />
+          </div>
+        </div>
+      )}
+
+      <AskingBanner />
 
       {devicesOpen && (cameraPicker || speakerPicker) && (
         <div className="absolute inset-0 z-10 flex items-end bg-black/50" onClick={() => setDevicesOpen(false)}>

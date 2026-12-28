@@ -12,6 +12,7 @@ import {
   parseCallCursor,
   type CallHistoryDoc,
 } from "@/lib/callHistory";
+import { peopleTitle } from "@/lib/call/callState";
 import type { CallHistoryItem } from "@/lib/callHistoryView";
 import { MongoDBClient } from "@/lib/mongodb";
 import { relatedUsers } from "@/lib/relatedUsers";
@@ -36,9 +37,9 @@ export async function GET(request: Request) {
       .toArray();
     const page = docs.slice(0, CALL_PAGE_SIZE);
 
-    const chatIds = [...new Set(page.map((doc) => doc.chatId))];
+    const chatIds = [...new Set(page.map((doc) => doc.chatId).filter(Boolean))];
     const groupIds = [...new Set(page.filter((doc) => doc.chatType === "Group").map((doc) => doc.chatId))];
-    const personIds = [...new Set(page.filter((doc) => doc.chatType === "DM").map((doc) => otherPerson(doc, userId)))];
+    const personIds = [...new Set(page.filter((doc) => doc.chatType !== "Group").flatMap((doc) => doc.people))].filter((id) => id !== userId);
     const [users, groups, memberships] = await Promise.all([
       relatedUsers(db, personIds.map((id) => ({ id, createdAt: "" }))),
       db
@@ -59,9 +60,23 @@ export async function GET(request: Request) {
 
     const calls: CallHistoryItem[] = page.map((doc) => {
       const isGroup = doc.chatType === "Group";
+      const people =
+        doc.chatType === "People"
+          ? doc.people.flatMap((id) => {
+              const person = userById.get(id);
+              return person ? [{ id, name: person.name, avatar: person.displayPicture }] : [];
+            })
+          : undefined;
       const personId = isGroup ? undefined : otherPerson(doc, userId);
       const user = personId ? userById.get(personId) : undefined;
       const group = isGroup ? groupById.get(doc.chatId) : undefined;
+      const peer = people
+        ? { name: peopleTitle(people.map((person) => person.name)) || "Deleted account", avatar: people[0]?.avatar ?? "" }
+        : {
+            id: personId,
+            name: isGroup ? group?.name?.group || "Group" : user?.name || "Deleted account",
+            avatar: (isGroup ? group?.groupDisplayPicture : user?.displayPicture) ?? "",
+          };
       return {
         id: String(doc._id),
         chatId: doc.chatId,
@@ -72,12 +87,9 @@ export async function GET(request: Request) {
         durationSec: doc.durationSec,
         participants: doc.participants,
         endedAt: doc.endedAt.toISOString(),
-        peer: {
-          id: personId,
-          name: isGroup ? group?.name?.group || "Group" : user?.name || "Deleted account",
-          avatar: (isGroup ? group?.groupDisplayPicture : user?.displayPicture) ?? "",
-        },
-        available: mine.has(doc.chatId) && Boolean(isGroup ? group : user),
+        peer,
+        ...(people ? { people } : {}),
+        available: people ? people.length > 0 : mine.has(doc.chatId) && Boolean(isGroup ? group : user),
       };
     });
     return NextResponse.json(

@@ -25,6 +25,7 @@ describe("callDirection", () => {
     expect(callDirection({ ...doc, joined: undefined }, "c")).toBe("incoming"); // old card: unknown
     expect(callDirection({ ...doc, outcome: "missed" }, "b")).toBe("missed");
     expect(callDirection({ ...doc, outcome: "declined" }, "b")).toBe("declined");
+    expect(callDirection({ ...doc, declined: ["c"] }, "c")).toBe("declined"); // others went on talking
   });
 });
 

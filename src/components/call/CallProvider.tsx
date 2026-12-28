@@ -15,6 +15,8 @@ import {
 import {
   ActiveCallInfo,
   callReducer,
+  CallPerson,
+  peopleTitle,
   CallChatType,
   CallEndReason,
   CallType,
@@ -23,7 +25,7 @@ import {
 import { startRingtone, stopRingtone } from "@/lib/call/ringtone";
 
 import CallOverlay from "./CallOverlay";
-import { CallContext, CallContextValue, GroupCallInfo, StartCallInput } from "./callContext";
+import { CallContext, CallContextValue, CallLinkInfo, GroupCallInfo, StartCallInput, StartPeopleCallInput } from "./callContext";
 
 const ENDED_SCREEN_MS = 2200;
 /** Group invites are dismissed after a while if nobody ends the call. */
@@ -37,6 +39,8 @@ interface InvitePayload {
   callerAvatar?: string;
   callType: CallType;
   chatType: CallChatType;
+  people?: boolean;
+  others?: number;
 }
 
 interface PersonPayload {
@@ -52,6 +56,15 @@ const person = (p: PersonPayload) => ({
   avatar: p.avatar,
   cameraOff: p.cameraOff,
 });
+
+/** Why someone who was rung isn't coming, in words. */
+const NOT_JOINING: Record<string, string> = {
+  declined: "declined",
+  busy: "is on another call",
+  "no-answer": "didn't answer",
+  unavailable: "can't be called",
+  full: "can't join: this call is full",
+};
 
 export function CallProvider({ children, socket }: { children: ReactNode; socket: Socket }) {
   const [state, dispatch] = useReducer(callReducer, initialCallState);
@@ -144,8 +157,9 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     [socket, dropPeer, finish]
   );
 
-  const startCall = useCallback(
-    async (input: StartCallInput) => {
+  /** Shows the calling screen and gets media ready; `ring` then tells the server who to call. */
+  const place = useCallback(
+    async (call: ActiveCallInfo, ring: () => void, ringing?: CallPerson[], onStart?: () => void) => {
       if (stateRef.current.status !== "idle") return;
       if (!socket.connected) {
         toast.error("You are offline. Reconnect to place a call.");
@@ -155,19 +169,14 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       sessionRef.current = session;
       dispatch({
         type: "outgoing",
-        call: {
-          callId: null,
-          roomId: input.roomId,
-          chatType: input.chatType,
-          callType: input.callType,
-          direction: "outgoing",
-          peer: input.peer,
-        },
+        call,
+        ringing,
       });
+      onStart?.();
       try {
         // Ask for the microphone (and camera for video) before ringing anyone.
         const [media, ice] = await Promise.all([
-          acquireLocalMedia(input.callType),
+          acquireLocalMedia(call.callType),
           getIceServers(),
         ]);
         if (sessionRef.current !== session) {
@@ -185,14 +194,63 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         finish(error instanceof CallPermissionError ? "permission-denied" : "failed");
         return;
       }
-      socket.emit("call:invite", {
-        roomId: input.roomId,
-        targetUserId: input.targetUserId,
-        callType: input.callType,
-        chatType: input.chatType,
-      });
+      ring();
     },
     [socket, finish]
+  );
+
+  const startCall = useCallback(
+    ({ roomId, targetUserId, callType, chatType, peer }: StartCallInput) =>
+      place({ callId: null, roomId, chatType, callType, direction: "outgoing", peer }, () =>
+        socket.emit("call:invite", { roomId, targetUserId, callType, chatType })
+      ),
+    [socket, place]
+  );
+
+  const startPeopleCall = useCallback(
+    async ({ callType, people, withLink, onStart }: StartPeopleCallInput) => {
+      if (people.length === 0 && !withLink) return;
+      await place(
+        {
+          callId: null,
+          roomId: "",
+          chatType: "Group",
+          callType,
+          direction: "outgoing",
+          peer: { name: peopleTitle(people.map((p) => p.name)) || "Your call", avatar: people[0]?.avatar },
+          people: true,
+        },
+        () =>
+          socket.emit("call:invite-people", {
+            callType,
+            userIds: people.map((p) => p.id),
+            link: withLink,
+          }),
+        people,
+        onStart
+      );
+    },
+    [socket, place]
+  );
+
+  const addPeople = useCallback(
+    (people: CallPerson[]) => {
+      const { call } = stateRef.current;
+      if (!call?.people || !call.callId || people.length === 0) return;
+      socket.emit("call:invite-people", { callId: call.callId, userIds: people.map((p) => p.id) });
+    },
+    [socket]
+  );
+
+  const createLink = useCallback(() => {
+    const { call } = stateRef.current;
+    if (call?.people && call.callId) socket.emit("call:link", { callId: call.callId });
+  }, [socket]);
+
+  const answerAsking = useCallback(
+    (userId: string, accepted: boolean) =>
+      void socket.emit("call:link-answer", { callId: stateRef.current.call?.callId, userId, accepted }),
+    [socket]
   );
 
   /** Answer a DM call or join a group call: get media ready first, then tell the server. */
@@ -256,6 +314,25 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       await accept(call);
     },
     [groupCalls, accept]
+  );
+
+  const joinFromLink = useCallback(
+    async ({ callId, callType, host }: CallLinkInfo) => {
+      if (stateRef.current.status !== "idle") return;
+      const call: ActiveCallInfo = {
+        callId,
+        roomId: "",
+        chatType: "Group",
+        callType,
+        direction: "incoming",
+        peer: host,
+        people: true,
+      };
+      dispatch({ type: "incoming", call });
+      // `accept` ignores the reducer's state, and "incoming" is never painted: both happen in one go.
+      await accept(call);
+    },
+    [accept]
   );
 
   const declineCall = useCallback(() => {
@@ -343,13 +420,15 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     }
   }, [state.cameraOff, socket]);
 
-  // Ring while an incoming call waits, and play ringback while ours rings.
+  // Ring while an incoming call waits, and play ringback while ours rings (a link alone rings nobody).
+  const ringsOut =
+    state.status === "outgoing" && !!state.call?.callId && (!state.call.people || state.ringing.length > 0);
   useEffect(() => {
     if (state.status === "incoming") startRingtone("incoming");
-    else if (state.status === "outgoing" && state.call?.callId) startRingtone("outgoing");
+    else if (ringsOut) startRingtone("outgoing");
     else stopRingtone();
     return stopRingtone;
-  }, [state.status, state.call?.callId]);
+  }, [state.status, state.call?.callId, ringsOut]);
 
   // Server events.
   useEffect(() => {
@@ -375,10 +454,13 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
           callType: data.callType,
           direction: "incoming",
           peer: { id: data.callerId, name: data.callerName || "Someone", avatar: data.callerAvatar },
+          people: data.people,
+          others: data.others,
         },
       });
       clearRingTimer();
-      if (data.chatType === "Group") {
+      // Someone picked by hand is told by the server when the ringing stops.
+      if (data.chatType === "Group" && !data.people) {
         ringTimerRef.current = setTimeout(() => {
           if (stateRef.current.status === "incoming") dispatch({ type: "reset" });
         }, GROUP_RING_MS);
@@ -387,7 +469,10 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
 
     const onInitiated = (data: { callId: string }) => {
       if (stateRef.current.status !== "outgoing" || stateRef.current.call?.callId) return;
-      dispatch({ type: "initiated", callId: data.callId });
+      const action = { type: "initiated", callId: data.callId } as const;
+      // Straight away too: what follows (`call:link`) can arrive before React has caught up.
+      stateRef.current = callReducer(stateRef.current, action);
+      dispatch(action);
       announceCamera(data.callId);
     };
 
@@ -406,6 +491,30 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     // Someone else joined; they will send us an offer.
     const onPeerJoined = (data: { callId: string; user: PersonPayload }) => {
       if (matches(data.callId)) dispatch({ type: "peerJoined", user: person(data.user) });
+    };
+
+    const onRinging = (data: { callId: string; people: PersonPayload[] }) => {
+      if (!matches(data.callId)) return;
+      dispatch({
+        type: "ringing",
+        people: data.people.map(person).map(({ userId, name, avatar }) => ({ id: userId, name, avatar })),
+      });
+    };
+
+    const onLink = (data: { callId: string; token: string }) => {
+      if (matches(data.callId)) dispatch({ type: "link", token: data.token });
+    };
+
+    const onAsking = (data: { callId: string; people: PersonPayload[] }) => {
+      if (!matches(data.callId)) return;
+      dispatch({
+        type: "asking",
+        people: data.people.map(person).map(({ userId, name, avatar }) => ({ id: userId, name, avatar })),
+      });
+    };
+
+    const onNotJoining = (data: { callId: string; name?: string; reason: string }) => {
+      if (matches(data.callId)) toast(`${data.name || "Someone"} ${NOT_JOINING[data.reason] ?? "isn't joining"}`);
     };
 
     const onPeerCamera = (data: { callId: string; userId: string; off: boolean }) => {
@@ -450,6 +559,8 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         "full",
         "group-call-active",
         "already-in-call",
+        "declined",
+        "unavailable",
       ];
       const reason = known.find((r) => r === data.reason) ?? "hangup";
       if (status === "incoming" && reason === "hangup") {
@@ -494,12 +605,25 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       });
     };
 
+    // Back after a dropped connection: the server hangs us up unless we say we are still in the call.
+    const onConnect = () => {
+      const { status, call } = stateRef.current;
+      if (call?.callId && ["outgoing", "connecting", "connected"].includes(status)) {
+        socket.emit("call:resume", { callId: call.callId });
+      }
+    };
+
+    socket.on("connect", onConnect);
     socket.on("call:invite", onInvite);
     socket.on("call:initiated", onInitiated);
     socket.on("call:joined", onJoined);
     socket.on("call:peer-joined", onPeerJoined);
     socket.on("call:peer-left", onPeerLeft);
     socket.on("call:camera", onPeerCamera);
+    socket.on("call:ringing", onRinging);
+    socket.on("call:not-joining", onNotJoining);
+    socket.on("call:link", onLink);
+    socket.on("call:asking", onAsking);
     socket.on("webrtc:offer", onOffer);
     socket.on("webrtc:answer", onAnswer);
     socket.on("webrtc:candidate", onCandidate);
@@ -508,12 +632,17 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     socket.on("call:handled", onHandled);
     socket.on("call:group-state", onGroupState);
     return () => {
+      socket.off("connect", onConnect);
       socket.off("call:invite", onInvite);
       socket.off("call:initiated", onInitiated);
       socket.off("call:joined", onJoined);
       socket.off("call:peer-joined", onPeerJoined);
       socket.off("call:peer-left", onPeerLeft);
       socket.off("call:camera", onPeerCamera);
+      socket.off("call:ringing", onRinging);
+      socket.off("call:not-joining", onNotJoining);
+      socket.off("call:link", onLink);
+      socket.off("call:asking", onAsking);
       socket.off("webrtc:offer", onOffer);
       socket.off("webrtc:answer", onAnswer);
       socket.off("webrtc:candidate", onCandidate);
@@ -557,6 +686,11 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       groupCalls,
       joinGroupCall,
       startCall,
+      startPeopleCall,
+      addPeople,
+      createLink,
+      answerAsking,
+      joinFromLink,
       acceptCall,
       declineCall,
       endCall,
@@ -576,6 +710,11 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       groupCalls,
       joinGroupCall,
       startCall,
+      startPeopleCall,
+      addPeople,
+      createLink,
+      answerAsking,
+      joinFromLink,
       acceptCall,
       declineCall,
       endCall,

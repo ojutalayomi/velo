@@ -1,3 +1,4 @@
+import type { CallPerson } from "@/lib/call/callState";
 import { formatCallDuration, type CallOutcome } from "@/lib/callRecord";
 import { formatChatTime } from "@/lib/chatTime";
 
@@ -5,7 +6,7 @@ import { formatChatTime } from "@/lib/chatTime";
 export interface CallHistoryItem {
   id: string;
   chatId: string;
-  chatType: "DM" | "Group";
+  chatType: "DM" | "Group" | "People";
   callType: "audio" | "video";
   /** From the viewer's side. */
   direction: "outgoing" | "incoming" | "missed" | "declined";
@@ -15,7 +16,9 @@ export interface CallHistoryItem {
   endedAt: string;
   /** The other person, or the group. */
   peer: { id?: string; name: string; avatar: string };
-  /** The viewer is still in that chat, so it can be opened and called. */
+  /** Everyone else in a call between hand-picked people, to ring them again. */
+  people?: CallPerson[];
+  /** It can be called again (for a chat: the viewer is still in it). */
   available: boolean;
 }
 
@@ -25,7 +28,7 @@ export function callHistoryLabel(item: CallHistoryItem): string {
   if (item.direction === "declined") return "You declined";
   if (item.outcome === "missed") return "No answer";
   if (item.outcome === "declined") return "Declined";
-  const people = item.chatType === "Group" ? ` · ${item.participants} people` : "";
+  const people = item.chatType !== "DM" ? ` · ${item.participants} people` : "";
   return `${item.direction === "outgoing" ? "Outgoing" : "Incoming"} · ${formatCallDuration(item.durationSec)}${people}`;
 }
 

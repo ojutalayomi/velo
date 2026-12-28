@@ -10,8 +10,9 @@ import { parseCallRecord, type CallOutcome } from "@/lib/callRecord";
  */
 export interface CallHistoryDoc {
   _id: ObjectId;
+  /** Empty for a call between hand-picked people. */
   chatId: string;
-  chatType: "DM" | "Group";
+  chatType: "DM" | "Group" | "People";
   callType: "audio" | "video";
   outcome: CallOutcome;
   callerId: string;
@@ -19,6 +20,8 @@ export interface CallHistoryDoc {
   people: string[];
   /** Who was in the call at any point. Missing on copied group calls: old cards only kept a count. */
   joined?: string[];
+  /** Who turned it down (calls between hand-picked people). */
+  declined?: string[];
   participants: number;
   durationSec: number;
   startedAt?: Date;
@@ -46,6 +49,7 @@ export function callHistoryFilter(
   if (missed) {
     and.push({
       callerId: { $ne: userId },
+      declined: { $ne: userId },
       $or: [
         { outcome: "missed" },
         { outcome: "completed", $and: [{ joined: { $exists: true } }, { joined: { $ne: userId } }] },
@@ -62,13 +66,14 @@ export function callHistoryFilter(
 
 /** How the call went for the person looking at it. The rule behind `missed` above, row by row. */
 export function callDirection(
-  doc: Pick<CallHistoryDoc, "callerId" | "outcome" | "joined">,
+  doc: Pick<CallHistoryDoc, "callerId" | "outcome" | "joined" | "declined">,
   viewerId: string
 ): CallHistoryItem["direction"] {
   if (doc.callerId === viewerId) return "outgoing";
-  if (doc.outcome === "declined") return "declined";
+  if (doc.outcome === "completed" && doc.joined?.includes(viewerId)) return "incoming";
+  if (doc.outcome === "declined" || doc.declined?.includes(viewerId)) return "declined";
   if (doc.outcome === "missed") return "missed";
-  return doc.joined && !doc.joined.includes(viewerId) ? "missed" : "incoming";
+  return doc.joined ? "missed" : "incoming";
 }
 
 /** The other person of a DM call. */

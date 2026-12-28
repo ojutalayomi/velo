@@ -16,12 +16,23 @@ export type CallEndReason =
   | "busy"
   | "full"
   | "group-call-active"
+  | "unavailable"
   | "already-in-call"
   | "failed"
   | "permission-denied";
 
 export interface CallPeerInfo {
   id?: string;
+  name: string;
+  avatar?: string;
+}
+
+/** Everyone is connected to everyone else, so calls are small. The socket server enforces it. */
+export const MAX_CALL_PEOPLE = 6;
+
+/** Someone who can be rung. */
+export interface CallPerson {
+  id: string;
   name: string;
   avatar?: string;
 }
@@ -42,6 +53,10 @@ export interface ActiveCallInfo {
   callType: CallType;
   direction: "outgoing" | "incoming";
   peer: CallPeerInfo;
+  /** Between hand-picked people: no chat behind it (`roomId` is empty) and more can be added. */
+  people?: boolean;
+  /** An incoming one: how many others are in it or being rung, besides the caller. */
+  others?: number;
 }
 
 export interface CallState {
@@ -49,6 +64,12 @@ export interface CallState {
   call: ActiveCallInfo | null;
   /** Everyone else in the call, by user id. */
   participants: Record<string, CallParticipant>;
+  /** People still being rung (calls between hand-picked people). */
+  ringing: CallPerson[];
+  /** The secret part of this call's link, once someone made one. */
+  link: string | null;
+  /** People who opened the link and wait for us to let them in (only the host is told). */
+  asking: CallPerson[];
   muted: boolean;
   cameraOff: boolean;
   minimized: boolean;
@@ -63,6 +84,9 @@ export const initialCallState: CallState = {
   status: "idle",
   call: null,
   participants: {},
+  ringing: [],
+  link: null,
+  asking: [],
   muted: false,
   cameraOff: false,
   minimized: false,
@@ -72,7 +96,10 @@ export const initialCallState: CallState = {
 };
 
 export type CallAction =
-  | { type: "outgoing"; call: ActiveCallInfo }
+  | { type: "outgoing"; call: ActiveCallInfo; ringing?: CallPerson[] }
+  | { type: "ringing"; people: CallPerson[] }
+  | { type: "link"; token: string }
+  | { type: "asking"; people: CallPerson[] }
   | { type: "initiated"; callId: string }
   | { type: "incoming"; call: ActiveCallInfo }
   /** We pressed accept / join and are getting media ready. */
@@ -104,7 +131,15 @@ const toParticipant = (user: {
 export function callReducer(state: CallState, action: CallAction): CallState {
   switch (action.type) {
     case "outgoing":
-      return { ...initialCallState, status: "outgoing", call: action.call };
+      return { ...initialCallState, status: "outgoing", call: action.call, ringing: action.ringing ?? [] };
+    case "ringing":
+      return state.status === "idle" || state.status === "ended" || state.status === "incoming"
+        ? state
+        : { ...state, ringing: action.people };
+    case "link":
+      return { ...state, link: action.token };
+    case "asking":
+      return { ...state, asking: action.people };
     case "incoming":
       return { ...initialCallState, status: "incoming", call: action.call };
     case "initiated":
@@ -178,6 +213,26 @@ export function callReducer(state: CallState, action: CallAction): CallState {
   }
 }
 
+/** Nobody else is here or being rung, but the link may still bring someone. */
+export const isWaitingOnLink = (state: CallState) =>
+  !!state.call?.people && !!state.link && !Object.keys(state.participants).length && !state.ringing.length;
+
+/** The page a call link opens. It is under /chats, so it needs an account. */
+export const callLinkPath = (token: string) => `/chats/call/${token}`;
+
+/** What to call a call: the chat's name, or the names of the people in it. */
+export function callTitle(state: CallState): string {
+  const { call } = state;
+  if (!call?.people) return call?.peer.name ?? "";
+  const names = [...Object.values(state.participants), ...state.ringing].map((person) => person.name);
+  if (names.length === 0) return state.link ? "Your call" : call.peer.name;
+  return peopleTitle(names);
+}
+
+/** "Ada", "Ada & Bola", "Ada, Bola +2". */
+export const peopleTitle = (names: string[]) =>
+  names.length <= 2 ? names.join(" & ") : `${names[0]}, ${names[1]} +${names.length - 2}`;
+
 export function endReasonLabel(reason: CallEndReason | null, direction?: "outgoing" | "incoming") {
   switch (reason) {
     case "declined":
@@ -186,6 +241,8 @@ export function endReasonLabel(reason: CallEndReason | null, direction?: "outgoi
       return direction === "incoming" ? "Missed call" : "No answer";
     case "busy":
       return "User is busy";
+    case "unavailable":
+      return "They can't be called right now";
     case "full":
       return "This call is full";
     case "group-call-active":

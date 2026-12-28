@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, Loader2, Phone, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Video } from "lucide-react";
+import { ArrowLeft, Loader2, Phone, PhoneIncoming, PhoneMissed, PhoneOff, PhoneOutgoing, Plus, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useOptionalCall } from "@/components/call/callContext";
+import NewCallDialog from "@/components/call/NewCallDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { callHistoryLabel, callTime, type CallHistoryItem } from "@/lib/callHistoryView";
 import { toast } from "@/lib/toast";
@@ -60,9 +61,21 @@ function CallRow({ item }: { item: CallHistoryItem }) {
   );
   const rowClass = "flex min-w-0 flex-1 items-center gap-3 rounded-xl py-2 pl-2";
 
+  const callAgain = () => {
+    if (item.people) return void call?.startPeopleCall({ callType: item.callType, people: item.people });
+    if (item.chatType === "People") return;
+    void call?.startCall({
+      roomId: item.chatId,
+      targetUserId: isGroup ? undefined : item.peer.id,
+      callType: item.callType,
+      chatType: item.chatType,
+      peer: item.peer,
+    });
+  };
+
   return (
     <li className="flex items-center gap-1 rounded-xl pr-1 hover:bg-gray-100 dark:hover:bg-zinc-900">
-      {item.available ? (
+      {item.available && item.chatId ? (
         <Link href={isGroup ? `/chats/group/${item.chatId}` : `/chats/${item.chatId}`} className={rowClass}>
           {details}
         </Link>
@@ -72,15 +85,7 @@ function CallRow({ item }: { item: CallHistoryItem }) {
       <button
         type="button"
         disabled={!item.available || !call || call.state.status !== "idle"}
-        onClick={() =>
-          void call?.startCall({
-            roomId: item.chatId,
-            targetUserId: isGroup ? undefined : item.peer.id,
-            callType: item.callType,
-            chatType: item.chatType,
-            peer: item.peer,
-          })
-        }
+        onClick={callAgain}
         aria-label={`${kindLabel} ${item.peer.name}`}
         title={item.available ? kindLabel : "You can no longer call here"}
         className="flex size-11 shrink-0 items-center justify-center rounded-full text-brand transition-colors hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-40"
@@ -99,6 +104,7 @@ export default function CallHistory() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [newCall, setNewCall] = useState(false);
   const inCall = !!call && call.state.status !== "idle";
   /** Goes up with every first-page load, so an older page never lands on a newer list. */
   const version = useRef(0);
@@ -148,7 +154,16 @@ export default function CallHistory() {
         >
           <ArrowLeft size={21} />
         </button>
-        <h1 className="text-base font-semibold">Calls</h1>
+        <h1 className="flex-1 text-base font-semibold">Calls</h1>
+        <button
+          type="button"
+          onClick={() => setNewCall(true)}
+          className="flex items-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-sm font-medium text-white hover:bg-tomatom"
+        >
+          <Plus size={16} aria-hidden />
+          New call
+        </button>
+        <NewCallDialog open={newCall} onOpenChange={setNewCall} />
       </header>
       <div role="group" aria-label="Filter calls" className="flex gap-2 px-3 py-3">
         {TABS.map((tab) => (
@@ -194,7 +209,7 @@ export default function CallHistory() {
             <Phone className="size-10 text-gray-400" aria-hidden />
             <p className="font-medium">{filter === "missed" ? "No missed calls" : "No calls yet"}</p>
             {filter === "all" && (
-              <p className="text-sm text-gray-500">Open a chat and tap the phone icon to call someone.</p>
+              <p className="text-sm text-gray-500">Tap New call to ring one person or several.</p>
             )}
           </div>
         ) : failed ? (

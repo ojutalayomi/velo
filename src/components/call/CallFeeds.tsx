@@ -109,13 +109,13 @@ export function FeedTile({
         </span>
       )}
       {!feed.connected && (
-        <span className="absolute right-2 top-2 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white/80">
-          Connecting…
+        <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2.5 py-1 text-xs text-white/80">
+          {feed.ringing ? "Ringing…" : "Connecting…"}
         </span>
       )}
     </>
   );
-  if (!onFocus) return <div className={classes}>{content}</div>;
+  if (!onFocus || feed.ringing) return <div className={classes}>{content}</div>;
   return (
     <button
       type="button"

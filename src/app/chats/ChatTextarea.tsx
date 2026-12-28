@@ -201,8 +201,10 @@ const ChatTextarea = ({
 
   // On phones emoji, GIFs and attachments open under the input, where the keyboard was, so the
   // conversation stays in view. Larger screens keep their popovers.
-  const isMobile = useMediaQuery(MOBILE_QUERY);
-  const isTouch = useMediaQuery(TOUCH_QUERY);
+  // Part of the page the server renders, which can't know the device: start from its answer (no) and
+  // correct it before the first paint, or React throws the server's page away.
+  const isMobile = useMediaQuery(MOBILE_QUERY, { initializeWithValue: false });
+  const isTouch = useMediaQuery(TOUCH_QUERY, { initializeWithValue: false });
   const [panel, setPanel] = useState<"emoji" | "attach" | null>(null);
   const panelOpen = isMobile && panel !== null;
   const stopWaitingRef = useRef<(() => void) | null>(null);

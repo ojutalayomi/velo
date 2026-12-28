@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { GroupedVirtuoso, GroupedVirtuosoHandle } from "react-virtuoso";
 
@@ -97,6 +98,8 @@ const TopItemList = ({ style, children }: { style?: CSSProperties; children?: Re
   <div style={{ ...style, pointerEvents: "none" }}>{children}</div>
 );
 
+const noSubscription = () => () => {};
+
 const COMPONENTS = { Header, Footer, TopItemList };
 
 /**
@@ -134,6 +137,9 @@ export default function MessageList({
   style?: CSSProperties;
 }) {
   const virtuoso = useRef<GroupedVirtuosoHandle>(null);
+  // Virtuoso scrolls to the newest message while it renders, with requestAnimationFrame, which does
+  // not exist on the server: it threw there and took the whole page's server render with it.
+  const inBrowser = useSyncExternalStore(noSubscription, () => true, () => false);
   // Saved file links expire; replace the stale ones of this chat's messages.
   useFreshAttachmentLinks(messages);
   const { rows, days, groupCounts } = useMemo(() => buildRows(messages), [messages]);
@@ -230,29 +236,33 @@ export default function MessageList({
   return (
     <div data-testid="message-list" className="relative min-h-0 flex-1">
       <div className="absolute inset-0">
-        <GroupedVirtuoso
-          key={chatKey}
-          ref={virtuoso}
-          className="overflow-x-hidden overscroll-contain"
-          style={{ height: "100%", ...style }}
-          groupCounts={groupCounts}
-          firstItemIndex={firstItemIndex}
-          initialTopMostItemIndex={{ index: "LAST", align: "end" }}
-          itemContent={itemContent}
-          groupContent={groupContent}
-          computeItemKey={itemKey}
-          components={COMPONENTS}
-          context={context}
-          defaultItemHeight={64}
-          increaseViewportBy={{ top: 600, bottom: 400 }}
-          atBottomThreshold={100}
-          atBottomStateChange={(atBottom) => latest.current.onAtBottomChange(atBottom)}
-          followOutput={(atBottom) => (atBottom ? "smooth" : false)}
-          startReached={() => latest.current.onLoadOlder()}
-          rangeChanged={(range) => {
-            visibleEnd.current = range.endIndex;
-          }}
-        />
+        {inBrowser ? (
+          <GroupedVirtuoso
+            key={chatKey}
+            ref={virtuoso}
+            className="overflow-x-hidden overscroll-contain"
+            style={{ height: "100%", ...style }}
+            groupCounts={groupCounts}
+            firstItemIndex={firstItemIndex}
+            initialTopMostItemIndex={{ index: "LAST", align: "end" }}
+            itemContent={itemContent}
+            groupContent={groupContent}
+            computeItemKey={itemKey}
+            components={COMPONENTS}
+            context={context}
+            defaultItemHeight={64}
+            increaseViewportBy={{ top: 600, bottom: 400 }}
+            atBottomThreshold={100}
+            atBottomStateChange={(atBottom) => latest.current.onAtBottomChange(atBottom)}
+            followOutput={(atBottom) => (atBottom ? "smooth" : false)}
+            startReached={() => latest.current.onLoadOlder()}
+            rangeChanged={(range) => {
+              visibleEnd.current = range.endIndex;
+            }}
+          />
+        ) : (
+          <Header context={context} />
+        )}
       </div>
     </div>
   );

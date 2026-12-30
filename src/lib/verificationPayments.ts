@@ -43,6 +43,7 @@ export async function checkout(userId: string, autoRenew: boolean, callbackUrl: 
   ]);
   const pkg = request && (await all.packages.findOne({ _id: request.packageId }));
   if (!request || !pkg) return { ok: false, status: 409, message: "Your application has not been approved yet." };
+  if (status.nameCheck) return { ok: false, status: 409, message: "Your new name has to be approved first." };
   if (!status.canCheckout) {
     return pkg.price > 0 && !status.paymentsAvailable
       ? { ok: false, status: 503, message: "Payments aren't available right now. Try again later." }
@@ -215,7 +216,8 @@ async function renewOne(row: VerificationDoc & { autoRenew: AutoRenew; expiresAt
 async function renewDue(now: Date): Promise<number> {
   const { verifications } = await verificationCollections();
   const due = await verifications
-    .find({ active: true, autoRenew: { $exists: true }, expiresAt: { $ne: null, $lte: new Date(now.getTime() + AUTO_RENEW_WINDOW_MS) } })
+    // No charge while a new name waits for an admin: the badge does not show.
+    .find({ active: true, nameCheck: { $exists: false }, autoRenew: { $exists: true }, expiresAt: { $ne: null, $lte: new Date(now.getTime() + AUTO_RENEW_WINDOW_MS) } })
     .sort({ expiresAt: 1 })
     .limit(50)
     .toArray();
@@ -234,7 +236,7 @@ async function renewDue(now: Date): Promise<number> {
 async function remind(now: Date): Promise<number> {
   const { verifications } = await verificationCollections();
   const soon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const rows = await verifications.find({ active: true, expiresAt: { $ne: null, $gt: now, $lte: soon } }).limit(500).toArray();
+  const rows = await verifications.find({ active: true, nameCheck: { $exists: false }, expiresAt: { $ne: null, $gt: now, $lte: soon } }).limit(500).toArray();
   let sent = 0;
   for (const row of rows) {
     const expiresAt = row.expiresAt as Date;

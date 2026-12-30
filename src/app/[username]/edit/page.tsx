@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { toast } from "@/lib/toast";
 
 import { LocationPicker } from "@/components/LocationPicker";
+import { useRenameWarning } from "@/components/settings/useRenameWarning";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ export default function EditProfile() {
   const router = useRouter();
   const navigate = useNavigateWithHistory();
   const [isLoading, setIsLoading] = useState(false);
+  const { confirmRename, renameWarning } = useRenameWarning(userdata);
   const [locationOpen, setLocationOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -137,6 +139,7 @@ export default function EditProfile() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!(await confirmRename(formData))) return;
     setIsLoading(true);
 
     try {
@@ -417,6 +420,7 @@ export default function EditProfile() {
           </div>
         </div>
       </form>
+      {renameWarning}
     </div>
   );
 }

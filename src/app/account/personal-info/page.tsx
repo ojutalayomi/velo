@@ -8,6 +8,7 @@ import { useUser } from "@/app/providers/UserProvider";
 import { LocationPicker } from "@/components/LocationPicker";
 import { EmailChangeSetting } from "@/components/settings/EmailChangeSetting";
 import { SettingsGroup, SettingsHeader, SettingsRow } from "@/components/settings/SettingsUI";
+import { useRenameWarning } from "@/components/settings/useRenameWarning";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +24,7 @@ const PersonalInfoPage = () => {
   const [locationOpen, setLocationOpen] = useState(false);
   const [saved, setSaved] = useState<FormState>(EMPTY);
   const [saving, setSaving] = useState(false);
+  const { confirmRename, renameWarning } = useRenameWarning(userdata);
 
   // Fill the form from the signed-in user once it loads.
   useEffect(() => {
@@ -49,7 +51,7 @@ const PersonalInfoPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!changed.length) return;
+    if (!changed.length || !(await confirmRename(form))) return;
     setSaving(true);
     try {
       // Only send what actually changed.
@@ -182,6 +184,7 @@ const PersonalInfoPage = () => {
           />
         </SettingsGroup>
       </main>
+      {renameWarning}
     </div>
   );
 };

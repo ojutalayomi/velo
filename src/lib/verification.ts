@@ -4,9 +4,12 @@ import { MongoDBClient } from "@/lib/mongodb";
 import { isPaystackConfigured, type SavedCard } from "@/lib/paystack";
 import { sendVerificationMail } from "@/lib/verificationMail";
 import {
+  accountNames,
   canRenew,
   nextExpiry,
   REAPPLY_AFTER_MS,
+  sameNames,
+  type AccountNames,
   type ApplicationInput,
   type PackageInput,
   type RequestStatus,
@@ -19,7 +22,12 @@ import {
  * Who is verified, why and until when. `Users.verified` is still what every badge reads; this file
  * is the only place that sets it, from the person's row in `Verifications`. Someone verified before
  * this existed has no row: they count as verified by an admin, with no end.
+ *
+ * The badge vouches for a name. `approvedName` is the one an admin agreed to; while the account is
+ * called something else there is no badge, though the period keeps running.
  */
+export type NameCheck = AccountNames & { status: "waiting" | "refused"; note?: string; at: Date };
+
 export type PackageDoc = PackageInput & { _id: ObjectId; createdAt: Date; updatedAt: Date };
 
 export type RequestDoc = ApplicationInput & {
@@ -53,6 +61,9 @@ export type VerificationDoc = {
   reminded?: string[];
   autoRenew?: AutoRenew;
   endedAt?: Date;
+  approvedName?: AccountNames;
+  /** The new name an admin has to look at, or has refused. */
+  nameCheck?: NameCheck;
 };
 
 export type PaymentDoc = {
@@ -126,25 +137,128 @@ export const publicPackage = (doc: PackageDoc): VerificationPackage => ({
 
 /** Makes the badge match the person's row. */
 async function syncBadge({ verifications, users }: VerificationCollections, userId: string) {
-  const row = await verifications.findOne({ userId });
-  if (!row || !ObjectId.isValid(userId)) return;
-  await users.updateOne(
-    { _id: new ObjectId(userId) },
-    row.active
-      ? { $set: { verified: true, verifiedKind: row.kind } }
-      : { $set: { verified: false }, $unset: { verifiedKind: "" } }
+  if (!ObjectId.isValid(userId)) return;
+  const _id = new ObjectId(userId);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await verifications.findOne({ userId });
+    const user = row && (await users.findOne({ _id }, { projection: NAME_FIELDS }));
+    if (!row || !user) return;
+    if (!row.active || (row.approvedName && !sameNames(row.approvedName, accountNames(user)))) {
+      await users.updateOne({ _id }, NO_BADGE);
+      return;
+    }
+    // Only for the name just checked: a rename in between must not end up with the badge.
+    const result = await users.updateOne(
+      { _id, name: user.name ?? null, username: user.username ?? null },
+      { $set: { verified: true, verifiedKind: row.kind } }
+    );
+    if (result.matchedCount) return;
+  }
+  throw new Error("Could not update the badge: the name kept changing");
+}
+
+const NAME_FIELDS = { name: 1, firstname: 1, lastname: 1, username: 1 };
+const NO_BADGE = { $set: { verified: false }, $unset: { verifiedKind: "" as const } };
+const BY_ADMIN = { source: "admin", kind: "individual", packageName: "Verified by OyaGist", expiresAt: null } as const;
+
+/** Writes to someone's row, making one that gives no badge by itself when there is none. */
+async function setOnRow({ verifications }: VerificationCollections, userId: string, set: Partial<VerificationDoc>, unset: "nameCheck"[] = []) {
+  const active = set.active === undefined ? { active: false } : {};
+  const update = {
+    $set: set,
+    $setOnInsert: { ...BY_ADMIN, ...active, startedAt: new Date(), references: [] },
+    ...(unset.length ? { $unset: { nameCheck: "" as const } } : {}),
+  };
+  try {
+    await verifications.updateOne({ userId }, update, { upsert: true });
+  } catch (error) {
+    if (!isDuplicateKey(error)) throw error; // made by another request at the same moment
+    await verifications.updateOne({ userId }, update, { upsert: true });
+  }
+}
+
+const readNames = async ({ users }: VerificationCollections, userId: string): Promise<AccountNames> =>
+  accountNames((await users.findOne({ _id: new ObjectId(userId) }, { projection: NAME_FIELDS })) ?? {});
+
+/**
+ * Before a new name is saved. Says whether the badge has to come off, in the same write as the name,
+ * so there is no moment with both. `watched` means `settleNames` must run after the write.
+ */
+export async function checkNameChange(
+  userId: string,
+  user: { verified?: unknown } & Record<string, unknown>,
+  next: AccountNames
+): Promise<{ watched: boolean; removeBadge: boolean }> {
+  const all = await verificationCollections();
+  const [row, approved] = await Promise.all([
+    all.verifications.findOne({ userId }),
+    all.requests.findOne({ userId, status: "approved" }),
+  ]);
+  if (!row?.active && !approved && user.verified !== true) return { watched: false, removeBadge: false };
+  let agreed = row?.approvedName;
+  if (!agreed) {
+    // Verified or approved before names were kept: the name they have now is the one that counts.
+    agreed = accountNames(user);
+    if (row) await all.verifications.updateOne({ userId, approvedName: { $exists: false } }, { $set: { approvedName: agreed } });
+    else await setOnRow(all, userId, { active: user.verified === true, approvedName: agreed });
+  }
+  return { watched: true, removeBadge: !sameNames(agreed, next) };
+}
+
+/** After a name was saved: asks an admin to look at it, or gives the badge back if it is the approved one. */
+export async function settleNames(userId: string): Promise<void> {
+  const all = await verificationCollections();
+  const [row, names] = [await all.verifications.findOne({ userId }), await readNames(all, userId)];
+  if (!row?.approvedName) return;
+  if (sameNames(row.approvedName, names)) {
+    await all.verifications.updateOne({ userId }, { $unset: { nameCheck: "" } });
+  } else if (!row.nameCheck || !sameNames(row.nameCheck, names)) {
+    await all.verifications.updateOne({ userId }, { $set: { nameCheck: { ...names, status: "waiting", at: new Date() } } });
+  }
+  await syncBadge(all, userId);
+}
+
+/** Going back to the approved username is allowed at any time, or a refusal would last 30 days. */
+export async function isApprovedUsername(userId: string, username: string): Promise<boolean> {
+  const { verifications } = await verificationCollections();
+  const row = await verifications.findOne({ userId, nameCheck: { $exists: true } });
+  return row?.approvedName?.username.toLowerCase() === username.toLowerCase();
+}
+
+/** An admin's answer to a new name. `seen` is what was on their screen: nothing else is approved. */
+export async function reviewNames(userId: string, approve: boolean, note: string, seen: AccountNames): Promise<Outcome> {
+  const all = await verificationCollections();
+  if (!ObjectId.isValid(userId)) return refuse(404, "Account not found.");
+  const now = await readNames(all, userId);
+  const reviewed =
+    now.name === seen.name &&
+    now.username === seen.username &&
+    (await all.verifications.updateOne(
+      { userId, "nameCheck.status": "waiting" },
+      approve
+        ? { $set: { approvedName: seen }, $unset: { nameCheck: "" } }
+        : { $set: { nameCheck: { ...seen, status: "refused", note, at: new Date() } } }
+    ));
+  if (!reviewed || !reviewed.matchedCount) return refuse(409, "The name changed again or was already decided. Check it once more.");
+  await settleNames(userId); // also catches a rename at this very moment
+  const row = await all.verifications.findOne({ userId });
+  await sendVerificationMail(
+    userId,
+    approve ? { kind: "name_approved", name: seen.name, badge: row?.active === true } : { kind: "name_refused", name: seen.name, note }
   );
+  return { ok: true };
 }
 
 /** An admin verifies someone by hand, with no end date. */
 export async function grantByAdmin(userId: string): Promise<void> {
   const all = await verificationCollections();
+  const approvedName = await readNames(all, userId);
   await all.verifications.updateOne(
     { userId },
     {
-      $set: { active: true, source: "admin", kind: "individual", packageName: "Verified by OyaGist", startedAt: new Date(), expiresAt: null },
+      $set: { ...BY_ADMIN, active: true, startedAt: new Date(), approvedName },
       $setOnInsert: { references: [] },
-      $unset: { autoRenew: "", endedAt: "", packageId: "" },
+      $unset: { autoRenew: "", endedAt: "", packageId: "", nameCheck: "" },
     },
     { upsert: true }
   );
@@ -159,8 +273,8 @@ export async function revokeByAdmin(userId: string): Promise<void> {
     { userId },
     {
       $set: { active: false, endedAt: new Date() },
-      $setOnInsert: { source: "admin", kind: "individual", packageName: "Verified by OyaGist", startedAt: new Date(), expiresAt: null, references: [] },
-      $unset: { autoRenew: "" },
+      $setOnInsert: { ...BY_ADMIN, startedAt: new Date(), references: [] },
+      $unset: { autoRenew: "", nameCheck: "", approvedName: "" },
     },
     { upsert: true }
   );
@@ -274,7 +388,8 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
   const verified = user?.verified === true;
   const current = row?.active ? row : null;
   const reapplyAt = reapplyDate(request);
-  const noEnd = verified && (!current || current.expiresAt === null);
+  const noEnd = current ? current.expiresAt === null : verified;
+  const nameCheck = row?.approvedName && row.nameCheck;
   return {
     verified,
     paymentsAvailable,
@@ -297,8 +412,10 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
       package: requested ? publicPackage(requested) : null,
       canReapplyAt: reapplyAt && reapplyAt > now ? reapplyAt.toISOString() : null,
     },
+    nameCheck: nameCheck ? { status: nameCheck.status, note: nameCheck.note ?? "", approved: row.approvedName! } : null,
     canCheckout:
       request?.status === "approved" &&
+      !nameCheck && // nobody pays for a badge that would not show
       requested !== null &&
       !noEnd &&
       (!current || canRenew(current.expiresAt, requested.months, now)) &&
@@ -345,20 +462,30 @@ export async function cancelApplication(userId: string): Promise<Outcome> {
     return refuse(409, "Your verification is running. You can choose another package when it ends.");
   }
   const result = await all.requests.updateOne({ userId, open: true }, { $set: { status: "cancelled" }, $unset: { open: "" } });
-  return result.matchedCount ? { ok: true } : refuse(404, "There is no application to cancel.");
+  if (!result.matchedCount) return refuse(404, "There is no application to cancel.");
+  await all.verifications.updateOne({ userId, active: false }, { $unset: { nameCheck: "", approvedName: "" } });
+  return { ok: true };
 }
 
-/** An admin's decision. A free package starts at once; a paid one waits for the payment. */
+/**
+ * An admin's decision. A free package starts at once; a paid one waits for the payment. `seen` is
+ * the account's name as the admin saw it, so a rename while they were reading is not approved.
+ */
 export async function reviewApplication(
   id: ObjectId,
   adminId: string,
   approve: boolean,
-  note: string
+  note: string,
+  seen?: AccountNames
 ): Promise<Outcome & { userId?: string }> {
   const all = await verificationCollections();
   const request = await all.requests.findOne({ _id: id });
   const pkg = request && (await all.packages.findOne({ _id: request.packageId }));
   if (!request || !pkg) return refuse(404, "Application not found.");
+  const names = await readNames(all, request.userId);
+  if (approve && seen && (seen.name !== names.name || seen.username !== names.username)) {
+    return refuse(409, "This person changed their name while you were reading. Check it once more.");
+  }
   const reviewed = await all.requests.updateOne(
     { _id: id, status: "pending" },
     approve
@@ -369,7 +496,9 @@ export async function reviewApplication(
   if (!approve) {
     await sendVerificationMail(request.userId, { kind: "rejected", note });
   } else {
+    await setOnRow(all, request.userId, { approvedName: names }, ["nameCheck"]);
     if (pkg.price === 0) await startFree(request, pkg);
+    await settleNames(request.userId); // a rename since the name was read
     await sendVerificationMail(request.userId, { kind: "approved", paid: pkg.price > 0, packageName: pkg.name });
   }
   return { ok: true, userId: request.userId };

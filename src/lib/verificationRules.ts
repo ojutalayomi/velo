@@ -92,6 +92,23 @@ export function parseApplication(input: unknown, kind: VerificationKind): Parsed
   return { ok: true, value: { fullName, organization: organization ?? "", reason, links: links as string[] } };
 }
 
+/** The two names a badge vouches for. */
+export type AccountNames = { name: string; username: string };
+
+type NamedAccount = { name?: unknown; firstname?: unknown; lastname?: unknown; username?: unknown };
+const words = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+
+/** `user` is an account in any shape: a database row, or what a page holds. */
+export function accountNames(user: object): AccountNames {
+  const { name, firstname, lastname, username } = user as NamedAccount;
+  return { name: words(name) || `${words(firstname)} ${words(lastname)}`.trim(), username: words(username) };
+}
+
+const plain = (value: string) => value.trim().replace(/\s+/g, " ").toLowerCase();
+/** Capitals and extra spaces don't make it another name. */
+export const sameNames = (a: AccountNames, b: AccountNames): boolean =>
+  plain(a.name) === plain(b.name) && plain(a.username) === plain(b.username);
+
 /** The same day `months` later, or the last day of that month when it is shorter (31 Jan + 1 = 28 Feb). */
 export function addMonths(from: Date, months: number): Date {
   const result = new Date(from);
@@ -149,6 +166,8 @@ export type VerificationStatus = {
     /** Set after a refusal: when a new application may be sent. */
     canReapplyAt: string | null;
   } | null;
+  /** The name or username changed: no badge until an admin approves the new one, or the old one is back. */
+  nameCheck: { status: "waiting" | "refused"; note: string; approved: AccountNames } | null;
   /** The approved package can be started, paid for or extended now. */
   canCheckout: boolean;
   canApply: boolean;

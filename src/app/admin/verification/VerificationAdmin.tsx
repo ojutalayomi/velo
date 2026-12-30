@@ -25,7 +25,17 @@ type Application = {
   note: string;
   createdAt: string;
 };
+type Renamed = {
+  userId: string;
+  name: string;
+  username: string;
+  displayPicture: string;
+  approved: { name: string; username: string };
+  appliedAs: string;
+  at: string;
+};
 type Listing = {
+  renamed: Renamed[];
   data: Application[];
   total: number;
   pageSize: number;
@@ -145,11 +155,12 @@ export default function VerificationAdmin() {
             </AdminList>
           )}
         </>
-      ) : listing.data.length === 0 ? (
+      ) : listing.data.length === 0 && !(tab === "pending" && listing.renamed.length > 0) ? (
         <AdminEmpty>{tab === "pending" ? "No one is waiting for a decision." : "Nothing here."}</AdminEmpty>
       ) : (
         <>
           <ul className="space-y-3">
+            {tab === "pending" && listing.renamed.map((r) => <NameCard key={`${r.userId}:${r.at}`} renamed={r} onDecided={load} />)}
             {listing.data.map((a) => (
               <ApplicationCard key={a._id} application={a} waiting={tab === "pending"} onDecided={load} />
             ))}
@@ -170,29 +181,6 @@ function ApplicationCard({
   waiting: boolean;
   onDecided: () => Promise<void>;
 }) {
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const decide = async (approve: boolean) => {
-    if (!approve && !confirm(`Refuse @${a.username}? They'll be emailed and can apply again in 7 days.`)) return;
-    setBusy(true);
-    try {
-      const res = await fetch("/api/admin/verification", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: a._id, approve, note }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) toast.error(json?.message || "Action failed");
-      else toast.success(approve ? "Approved" : "Refused");
-      await onDecided();
-    } catch {
-      toast.error("Action failed");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <li className={`${adminCard} space-y-3 p-4 text-sm`}>
       <div className="flex items-start gap-3">
@@ -237,23 +225,111 @@ function ApplicationCard({
         )}
       </dl>
       {waiting && (
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            aria-label={`Note to @${a.username}`}
-            className={`${adminField} min-w-[12rem] flex-1`}
-            placeholder="Note (sent if you refuse)"
-            maxLength={500}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Button size="sm" disabled={busy} onClick={() => decide(true)}>
-            Approve
-          </Button>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(false)}>
-            Refuse
-          </Button>
-        </div>
+        <Decision
+          username={a.username}
+          target={{ id: a._id, seen: { name: a.name, username: a.username } }}
+          warning={`Refuse @${a.username}? They'll be emailed and can apply again in 7 days.`}
+          onDecided={onDecided}
+        />
       )}
     </li>
+  );
+}
+
+/** A verified person who changed their name: the badge is hidden until this is decided. */
+function NameCard({ renamed: r, onDecided }: { renamed: Renamed; onDecided: () => Promise<void> }) {
+  return (
+    <li className={`${adminCard} space-y-3 p-4 text-sm`}>
+      <div className="flex items-start gap-3">
+        <Avatar className="size-10">
+          <AvatarImage src={r.displayPicture} alt="" />
+          <AvatarFallback>{r.username.charAt(0).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <Link href={`/${r.username}`} className="font-medium wrap-break-word hover:underline">
+            {r.name || r.username}
+          </Link>
+          <p className={adminMuted}>
+            @{r.username} · {timeAgo(r.at)}
+          </p>
+        </div>
+        <Badge tone="brand">New name</Badge>
+      </div>
+      <dl className="space-y-2">
+        <div>
+          <dt className={adminMuted}>Approved name</dt>
+          <dd className="wrap-break-word">
+            {r.approved.name} (@{r.approved.username})
+          </dd>
+        </div>
+        {r.appliedAs && (
+          <div>
+            <dt className={adminMuted}>Applied as</dt>
+            <dd className="wrap-break-word">{r.appliedAs}</dd>
+          </div>
+        )}
+      </dl>
+      <Decision
+        username={r.username}
+        target={{ nameOf: r.userId, seen: { name: r.name, username: r.username } }}
+        warning={`Refuse the new name of @${r.username}? Their badge stays hidden until they change back or choose another name.`}
+        onDecided={onDecided}
+      />
+    </li>
+  );
+}
+
+/** Note, Approve and Refuse. `seen` goes along so only the name on this screen can be approved. */
+function Decision({
+  username,
+  target,
+  warning,
+  onDecided,
+}: {
+  username: string;
+  target: Record<string, unknown>;
+  warning: string;
+  onDecided: () => Promise<void>;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const decide = async (approve: boolean) => {
+    if (!approve && !confirm(warning)) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/verification", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...target, approve, note }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) toast.error(json?.message || "Action failed");
+      else toast.success(approve ? "Approved" : "Refused");
+      await onDecided();
+    } catch {
+      toast.error("Action failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input
+        aria-label={`Note to @${username}`}
+        className={`${adminField} min-w-[12rem] flex-1`}
+        placeholder="Note (sent if you refuse)"
+        maxLength={500}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <Button size="sm" disabled={busy} onClick={() => decide(true)}>
+        Approve
+      </Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(false)}>
+        Refuse
+      </Button>
+    </div>
   );
 }

@@ -3,15 +3,22 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { isPaystackConfigured } from "@/lib/paystack";
-import { publicPackage, reviewApplication, verificationCollections } from "@/lib/verification";
-import { parsePackage } from "@/lib/verificationRules";
+import { publicPackage, reviewApplication, reviewNames, verificationCollections } from "@/lib/verification";
+import { accountNames, parsePackage, type AccountNames } from "@/lib/verificationRules";
 
 const PAGE_SIZE = 20;
 const STATUSES = ["pending", "approved", "rejected"];
 
+const seenNames = (value: unknown): AccountNames | null => {
+  const { name, username } = (value ?? {}) as Record<string, unknown>;
+  return typeof name === "string" && typeof username === "string" ? { name, username } : null;
+};
+
 /**
  * Verification for admins. GET `?status=&page=` lists applications, with every package and any
- * payment that has to be returned. PATCH `{ id, approve, note? }` decides an application.
+ * payment that has to be returned, and new names of verified people that wait for a look.
+ * PATCH `{ id, approve, note?, seen }` decides an application, `{ nameOf: userId, ... }` a new name;
+ * `seen` is the `{ name, username }` that was on the screen.
  * POST `{ package }` adds a package, PUT `{ id, package }` changes one (packages are switched off,
  * never deleted: people may still be on them).
  */
@@ -26,7 +33,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       const status = STATUSES.includes(String(req.query.status)) ? String(req.query.status) : "pending";
       const page = Math.max(1, parseInt(String(req.query.page || "1"), 10) || 1);
       const filter = { status: status as "pending" };
-      const [rows, total, packages, refunds] = await Promise.all([
+      const [rows, total, packages, refunds, renamed] = await Promise.all([
         all.requests
           .find(filter)
           .sort({ createdAt: status === "pending" ? 1 : -1 })
@@ -36,10 +43,15 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         all.requests.countDocuments(filter),
         all.packages.find().sort({ active: -1, price: 1, _id: 1 }).toArray(),
         all.payments.find({ needsRefund: true }).sort({ createdAt: -1 }).limit(50).toArray(),
+        all.verifications.find({ "nameCheck.status": "waiting" }).sort({ "nameCheck.at": 1 }).limit(50).toArray(),
       ]);
-      const ids = [...new Set([...rows, ...refunds].map((r) => r.userId))].filter((id) => ObjectId.isValid(id));
+      const applied = await all.requests
+        .find({ userId: { $in: renamed.map((r) => r.userId) }, status: "approved" }, { projection: { userId: 1, fullName: 1, organization: 1 } })
+        .toArray();
+      const appliedAs = new Map(applied.map((r) => [r.userId, [r.organization, r.fullName].filter(Boolean).join(", ")]));
+      const ids = [...new Set([...rows, ...refunds, ...renamed].map((r) => r.userId))].filter((id) => ObjectId.isValid(id));
       const users = await all.users
-        .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { username: 1, name: 1, displayPicture: 1, time: 1 } })
+        .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { username: 1, name: 1, firstname: 1, lastname: 1, displayPicture: 1, time: 1 } })
         .toArray();
       const byId = new Map(users.map((u) => [String(u._id), u]));
       const names = new Map(packages.map((p) => [String(p._id), p.name]));
@@ -47,7 +59,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         data: rows.map((r) => ({
           _id: String(r._id),
           username: byId.get(r.userId)?.username ?? "",
-          name: byId.get(r.userId)?.name ?? "",
+          name: accountNames(byId.get(r.userId) ?? {}).name,
           displayPicture: byId.get(r.userId)?.displayPicture ?? "",
           packageName: names.get(String(r.packageId)) ?? "",
           kind: r.kind,
@@ -63,17 +75,38 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         pageSize: PAGE_SIZE,
         packages: packages.map(publicPackage),
         refunds: refunds.map((p) => ({ reference: p.reference, amount: p.amount, username: byId.get(p.userId)?.username ?? "" })),
+        renamed: renamed.map((r) => ({
+          userId: r.userId,
+          ...accountNames(byId.get(r.userId) ?? {}),
+          displayPicture: byId.get(r.userId)?.displayPicture ?? "",
+          approved: r.approvedName ?? { name: "", username: "" },
+          appliedAs: appliedAs.get(r.userId) ?? "",
+          at: r.nameCheck?.at,
+        })),
         paymentsAvailable: isPaystackConfigured(),
       });
     }
 
-    const { id, approve, note, package: input } = req.body || {};
+    const { id, nameOf, approve, note, seen: onScreen, package: input } = req.body || {};
     const _id = typeof id === "string" && ObjectId.isValid(id) ? new ObjectId(id) : null;
 
     if (req.method === "PATCH") {
-      if (!_id || typeof approve !== "boolean") return res.status(400).json({ message: "Invalid request" });
       const text = typeof note === "string" ? note.trim().slice(0, 500) : "";
-      const result = await reviewApplication(_id, admin._id, approve, text);
+      const seen = seenNames(onScreen);
+      if (typeof approve !== "boolean" || !seen) return res.status(400).json({ message: "Invalid request" });
+      if (typeof nameOf === "string") {
+        const result = await reviewNames(nameOf, approve, text, seen);
+        if (!result.ok) return res.status(result.status).json({ message: result.message });
+        await logAdminAction({
+          adminId: admin._id,
+          action: approve ? "verified_name_approved" : "verified_name_rejected",
+          targetId: nameOf,
+          details: { ...seen, ...(text ? { note: text } : {}) },
+        });
+        return res.status(200).json({ success: true });
+      }
+      if (!_id) return res.status(400).json({ message: "Invalid request" });
+      const result = await reviewApplication(_id, admin._id, approve, text, seen);
       if (!result.ok) return res.status(result.status).json({ message: result.message });
       await logAdminAction({
         adminId: admin._id,

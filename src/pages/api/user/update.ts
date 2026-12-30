@@ -10,6 +10,8 @@ import { isReservedUsername, USERNAME_REGEX, USERNAME_RULE_MESSAGE } from "@/lib
 import { isAllowedCoverPhoto, isAllowedProfilePicture } from "@/lib/signupRules";
 import { emitViaSocketServer } from "@/lib/socket";
 import { Payload } from "@/lib/types/type";
+import { checkNameChange, isApprovedUsername, settleNames } from "@/lib/verification";
+import { accountNames } from "@/lib/verificationRules";
 
 const USERNAME_COOLDOWN_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -128,7 +130,11 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         return res.status(400).json({ message: "That username is not available" });
       }
       const last = (currentUser as { usernameChangedAt?: string }).usernameChangedAt;
-      if (last && Date.now() - new Date(last).getTime() < USERNAME_COOLDOWN_MS) {
+      if (
+        last &&
+        Date.now() - new Date(last).getTime() < USERNAME_COOLDOWN_MS &&
+        !(await isApprovedUsername(payload._id, username))
+      ) {
         return res
           .status(429)
           .json({ message: "You can only change your username once every 30 days" });
@@ -149,12 +155,29 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const lastUpdate = currentUser.lastUpdate || [];
     lastUpdate.push(new Date().toISOString());
 
-    await users.updateOne(
-      { _id },
-      {
-        $set: { ...set, lastUpdate, noOfUpdates: (currentUser.noOfUpdates || 0) + 1 },
-      }
-    );
+    // The badge vouches for a name, so a new one takes it off until an admin has looked.
+    const names = accountNames(currentUser);
+    const next = accountNames({ ...currentUser, ...set });
+    const renamed = names.name !== next.name || names.username !== next.username;
+    const { watched, removeBadge } = renamed
+      ? await checkNameChange(payload._id, { ...currentUser }, next)
+      : { watched: false, removeBadge: false };
+
+    try {
+      await users.updateOne(
+        { _id },
+        {
+          $set: {
+            ...set,
+            ...(removeBadge ? { verified: false } : {}),
+            lastUpdate,
+            noOfUpdates: (currentUser.noOfUpdates || 0) + 1,
+          },
+        }
+      );
+    } finally {
+      if (watched) await settleNames(payload._id);
+    }
 
     // Going public leaves nothing to approve: whoever was waiting now follows.
     if (set.isPrivate === false && currentUser.isPrivate) {

@@ -131,6 +131,28 @@ function VerificationPage() {
 
   return (
     <>
+      {status.nameCheck && (
+        <section className={cn(CARD, "flex items-start gap-3")}>
+          <Clock className="mt-0.5 size-6 shrink-0 text-gray-500" />
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">
+              {status.nameCheck.status === "waiting" ? "We're checking your new name" : "Your new name wasn't approved"}
+            </h2>
+            {status.nameCheck.note && <p className="mt-1 whitespace-pre-wrap wrap-break-word text-sm">{status.nameCheck.note}</p>}
+            <p className={cn(MUTED, "mt-1")}>
+              {current ? "Your badge is hidden for now. " : "You can pay once your name is approved. "}
+              {status.nameCheck.status === "waiting" ? "We'll email you when there's a decision. " : "You can choose another name. "}
+              Or change back to {status.nameCheck.approved.name} (@{status.nameCheck.approved.username}) and
+              {current ? " your badge returns at once." : " carry on at once."}
+            </p>
+            {current?.expiresAt && <p className={cn(MUTED, "mt-1")}>Your current period still ends on {day(current.expiresAt)}.</p>}
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => router.push("/account/personal-info")}>
+              Change my name
+            </Button>
+          </div>
+        </section>
+      )}
+
       {status.verified && (
         <section className={cn(CARD, "flex items-start gap-3")}>
           <BadgeCheck className="mt-0.5 size-6 shrink-0 text-brand" />
@@ -218,7 +240,7 @@ function VerificationPage() {
         </section>
       )}
 
-      {application?.status === "approved" && !status.verified && !status.canCheckout && (
+      {application?.status === "approved" && !status.verified && !status.canCheckout && !status.nameCheck && (
         <section className={CARD}>
           <h2 className="font-semibold">You&apos;re approved</h2>
           <p className={MUTED}>Payments aren&apos;t available right now. Please check back later.</p>

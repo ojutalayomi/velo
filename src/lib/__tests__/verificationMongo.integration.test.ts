@@ -13,14 +13,20 @@ import {
   getVerificationStatus,
   grantByAdmin,
   reviewApplication,
+  reviewNames,
   revokeByAdmin,
   stopAutoRenew,
   verificationCollections,
   type PackageDoc,
 } from "../verification";
 import { checkout, settlePayment, sweepVerifications } from "../verificationPayments";
+import adminVerification from "@/pages/api/admin/verification";
+import updateProfile from "@/pages/api/user/update";
 
-const mockHarness: { db?: Db } = {};
+const mockHarness: { db?: Db; userId?: string } = {};
+jest.mock("../auth", () => ({ verifyToken: async () => ({ _id: mockHarness.userId }) }));
+jest.mock("../admin", () => ({ requireAdmin: async () => ({ _id: "admin" }), logAdminAction: jest.fn() }));
+jest.mock("../socket", () => ({ emitViaSocketServer: jest.fn() }));
 jest.mock("../mongodb", () => ({
   MongoDBClient: class {
     async init() {
@@ -91,7 +97,8 @@ describeDb("verification on a real database", () => {
     mockMail.mockReset();
     const _id = new ObjectId();
     userId = String(_id);
-    await all.users.insertOne({ _id, email: "ada@x.test", verified: false });
+    mockHarness.userId = userId;
+    await all.users.insertOne({ _id, email: "ada@x.test", verified: false, name: "Ada Obi", username: "ada" });
   });
 
   const addPackage = async (price: number, months: number | null, kind: "individual" | "organization" = "individual") => {
@@ -261,5 +268,137 @@ describeDb("verification on a real database", () => {
     expect((await user())!.verified).toBe(false);
     await grantByAdmin(userId);
     expect((await user())!.verified).toBe(true);
+  });
+
+  describe("changing the name", () => {
+    /** Saves the profile through the real route. */
+    const save = async (body: Record<string, unknown>) => {
+      const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+      await updateProfile({ method: "PUT", cookies: { velo_12: "t" }, body } as never, res as never);
+      return { status: res.status.mock.calls[0][0], user: res.json.mock.calls[0][0].data };
+    };
+    const badge = async () => (await user())!.verified;
+    const check = async () => (await getVerificationStatus(userId)).nameCheck;
+
+    it("hides the badge until the new name is approved, without ending the period", async () => {
+      await approved(await addPackage(250000, 6));
+      await settlePayment(await pay());
+      const end = (await row())!.expiresAt;
+      const saved = await save({ name: "Elon Musk" });
+      expect(saved).toMatchObject({ status: 200, user: { name: "Elon Musk", verified: false } });
+      expect(await check()).toMatchObject({ status: "waiting", approved: { name: "Ada Obi", username: "ada" } });
+      expect((await getVerificationStatus(userId)).canApply).toBe(false);
+
+      // Only the name the admin saw can be approved.
+      expect((await reviewNames(userId, true, "", { name: "Ada Obi-Eze", username: "ada" })).ok).toBe(false);
+      expect(await badge()).toBe(false);
+      expect((await reviewNames(userId, true, "", { name: "Elon Musk", username: "ada" })).ok).toBe(true);
+      expect(await badge()).toBe(true);
+      expect(await check()).toBeNull();
+      expect((await row())!.expiresAt).toEqual(end);
+      expect(mockMail).toHaveBeenCalledWith("Your new name was approved");
+    });
+
+    it("leaves the badge alone when the name is the same, or only its capitals change", async () => {
+      await grantByAdmin(userId);
+      await save({ name: "Ada Obi", username: "ada", bio: "hi" });
+      await save({ name: "ada  OBI" });
+      expect(await badge()).toBe(true);
+      expect(await check()).toBeNull();
+    });
+
+    it("gives the badge back when a refused person changes back, username included", async () => {
+      await grantByAdmin(userId);
+      await save({ username: "elonmusk" });
+      expect(await badge()).toBe(false);
+      expect((await reviewNames(userId, false, "Not you", { name: "Ada Obi", username: "elonmusk" })).ok).toBe(true);
+      expect(await check()).toMatchObject({ status: "refused", note: "Not you" });
+      expect(await badge()).toBe(false);
+      expect((await save({ username: "another" })).status).toBe(429); // the 30 day rule still holds
+      expect((await save({ username: "ada" })).status).toBe(200);
+      expect(await badge()).toBe(true);
+      expect((await save({ username: "elonmusk" })).status).toBe(429);
+    });
+
+    it("asks again when a refused person picks yet another name", async () => {
+      await grantByAdmin(userId);
+      await save({ name: "Elon Musk" });
+      await reviewNames(userId, false, "", { name: "Elon Musk", username: "ada" });
+      await save({ name: "Ada Eze" });
+      expect(await check()).toMatchObject({ status: "waiting" });
+    });
+
+    it("covers people verified before names were kept, and leaves everyone else alone", async () => {
+      await save({ name: "Someone Else" });
+      expect(await row()).toBeNull();
+      await (await verificationCollections()).users.updateOne({ _id: new ObjectId(userId) }, { $set: { verified: true } });
+      await save({ name: "Elon Musk" });
+      expect(await badge()).toBe(false);
+      await save({ name: "Someone Else" });
+      expect(await badge()).toBe(true);
+    });
+
+    it("can't be got round by renaming between approval and payment, or while paying", async () => {
+      await approved(await addPackage(250000, 1));
+      const reference = await pay();
+      await save({ name: "Elon Musk" });
+      expect(await checkout(userId, false, "https://app.test/back")).toMatchObject({ ok: false, status: 409 });
+      await settlePayment(reference);
+      expect((await row())!.active).toBe(true); // the payment counts
+      expect(await badge()).toBe(false);
+      await reviewNames(userId, true, "", { name: "Elon Musk", username: "ada" });
+      expect(await badge()).toBe(true);
+    });
+
+    it("does not approve an application under a name the admin did not see", async () => {
+      const pkg = await addPackage(0, null);
+      await applyForVerification(userId, pkg, form);
+      const { requests } = await verificationCollections();
+      const id = (await requests.findOne({ userId }))!._id;
+      await save({ name: "Elon Musk" });
+      expect((await reviewApplication(id, "admin", true, "", { name: "Ada Obi", username: "ada" })).ok).toBe(false);
+      expect((await reviewApplication(id, "admin", true, "", { name: "Elon Musk", username: "ada" })).ok).toBe(true);
+      expect(await badge()).toBe(true);
+    });
+
+    it("is listed for the admin, who can approve it there", async () => {
+      const call = async (req: Record<string, unknown>) => {
+        const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+        await adminVerification({ query: {}, ...req } as never, res as never);
+        return { status: res.status.mock.calls[0][0], body: res.json.mock.calls[0][0] };
+      };
+      await approved(await addPackage(0, null));
+      await save({ name: "Elon Musk" });
+      const { renamed } = (await call({ method: "GET" })).body;
+      expect(renamed).toMatchObject([
+        { userId, name: "Elon Musk", username: "ada", approved: { name: "Ada Obi", username: "ada" }, appliedAs: "Ada" },
+      ]);
+      const patch = { nameOf: userId, approve: true };
+      expect((await call({ method: "PATCH", body: patch })).status).toBe(400);
+      expect((await call({ method: "PATCH", body: { ...patch, seen: { name: "Elon Musk", username: "ada" } } })).status).toBe(200);
+      expect(await badge()).toBe(true);
+      expect((await call({ method: "GET" })).body.renamed).toEqual([]);
+    });
+
+    it("never charges a saved card while the name waits", async () => {
+      await approved(await addPackage(250000, 1));
+      await settlePayment(await pay(true));
+      await save({ name: "Elon Musk" });
+      await moveEnd(DAY / 2);
+      expect(await sweepVerifications()).toEqual({ renewed: 0, ended: 0, reminded: 0 });
+      expect(paystack.saved).toHaveLength(0);
+      await save({ name: "Ada Obi" });
+      await sweepVerifications();
+      expect(paystack.saved).toHaveLength(1);
+    });
+
+    it("never leaves a badge on another name when saves race", async () => {
+      await grantByAdmin(userId);
+      for (let i = 0; i < 10; i++) {
+        await Promise.all([save({ name: "Elon Musk" }), save({ name: "Ada Obi" }), save({ name: "Elon Musk" })]);
+        const now = (await user())!;
+        if (now.name !== "Ada Obi") expect(now.verified).toBe(false);
+      }
+    }, 30_000);
   });
 });

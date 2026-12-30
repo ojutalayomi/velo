@@ -26,7 +26,10 @@ export async function getAdminOverview(): Promise<AdminOverview> {
   const [openReports, verificationRequests, totalUsers, suspendedUsers, announcements, hiddenTrends, recent] =
     await Promise.all([
       raw.collection("Reports").countDocuments({ status: "open" }),
-      raw.collection("Verification_Requests").countDocuments({ status: "pending" }),
+      Promise.all([
+        raw.collection("Verification_Requests").countDocuments({ status: "pending" }),
+        raw.collection("Verifications").countDocuments({ "nameCheck.status": "waiting" }),
+      ]).then(([applications, names]) => applications + names),
       db.users().estimatedDocumentCount(),
       db.users().countDocuments({ suspended: true }),
       db

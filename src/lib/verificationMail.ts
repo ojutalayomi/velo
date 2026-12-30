@@ -11,6 +11,8 @@ export type VerificationMail =
   | { kind: "ending"; packageName: string; expiresAt: Date; autoRenew?: { amount: number; card: string } }
   | { kind: "ended"; packageName: string }
   | { kind: "renewal_failed"; packageName: string; expiresAt: Date }
+  | { kind: "name_approved"; name: string; badge: boolean }
+  | { kind: "name_refused"; name: string; note: string }
   | { kind: "terms_changed"; packageName: string; expiresAt: Date };
 
 const day = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -57,6 +59,19 @@ export function verificationMailText(mail: VerificationMail): { subject: string;
         message: `The card for ${mail.packageName} was declined. We'll try again before it ends on ${day(mail.expiresAt)}.`,
         more: "You can also pay yourself now, with a card, bank transfer or USSD.",
         button: "Pay now",
+      };
+    case "name_approved":
+      return {
+        subject: "Your new name was approved",
+        message: `We approved your new name, ${mail.name}.${mail.badge ? " Your badge is back on your profile." : ""}`,
+        button: "See your verification",
+      };
+    case "name_refused":
+      return {
+        subject: "Your new name wasn't approved",
+        message: `We can't verify your account under the name ${mail.name}, so your badge stays hidden.`,
+        more: `${mail.note ? `Note from the reviewer: ${mail.note} ` : ""}Change back to your approved name and username to get it back at once, or choose another name and we'll look at it.`,
+        button: "See details",
       };
     case "terms_changed":
       return {

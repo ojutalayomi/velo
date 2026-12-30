@@ -44,6 +44,7 @@ import { toast } from "@/lib/toast";
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
 import { renderTextWithLinks } from "@/components/RenderTextWithLinks";
+import { useCaptionLimit } from "@/hooks/useCaptionLimit";
 import { useGlobalFileStorage } from "@/hooks/useFileStorage";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import { BUCKETNAME, S3UploadBody, s3ObjectUrl } from "@/lib/types/s3";
@@ -124,7 +125,7 @@ function PostMakerClient({
   const [scheduledFor, setScheduledFor] = useState<string | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [scheduledListOpen, setScheduledListOpen] = useState(false);
-  const textLimit = userdata.verified ? 10000 : 1000; // 10000 for verified users, 1000 for others
+  const textLimit = useCaptionLimit(userdata.verified, open);
   const isButtonDisabled = text.length > textLimit || (!files.length && !text.length && !poll && !gif);
   const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
 

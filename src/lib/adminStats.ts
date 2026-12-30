@@ -11,6 +11,7 @@ export interface AuditEntry {
 
 export interface AdminOverview {
   openReports: number;
+  verificationRequests: number;
   totalUsers: number;
   suspendedUsers: number;
   liveAnnouncements: number;
@@ -22,9 +23,10 @@ export interface AdminOverview {
 export async function getAdminOverview(): Promise<AdminOverview> {
   const db = await new MongoDBClient().init();
   const raw = await db.getDb();
-  const [openReports, totalUsers, suspendedUsers, announcements, hiddenTrends, recent] =
+  const [openReports, verificationRequests, totalUsers, suspendedUsers, announcements, hiddenTrends, recent] =
     await Promise.all([
       raw.collection("Reports").countDocuments({ status: "open" }),
+      raw.collection("Verification_Requests").countDocuments({ status: "pending" }),
       db.users().estimatedDocumentCount(),
       db.users().countDocuments({ suspended: true }),
       db
@@ -43,6 +45,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
 
   return {
     openReports,
+    verificationRequests,
     totalUsers,
     suspendedUsers,
     liveAnnouncements: announcements.filter((a) => isAnnouncementLive(a)).length,

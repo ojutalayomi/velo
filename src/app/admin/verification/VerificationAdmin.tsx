@@ -1,0 +1,259 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { timeAgo } from "@/lib/adminFormat";
+import { toast } from "@/lib/toast";
+import { formatPeriod, formatPrice, type VerificationKind, type VerificationPackage } from "@/lib/verificationRules";
+
+import { adminCard, AdminEmpty, adminField, AdminList, AdminLoading, adminMuted, AdminRow, Badge, Pager, Segmented } from "../ui";
+import PackageForm from "./PackageForm";
+
+type Application = {
+  _id: string;
+  username: string;
+  name: string;
+  displayPicture: string;
+  packageName: string;
+  kind: VerificationKind;
+  fullName: string;
+  organization: string;
+  reason: string;
+  links: string[];
+  note: string;
+  createdAt: string;
+};
+type Listing = {
+  data: Application[];
+  total: number;
+  pageSize: number;
+  packages: VerificationPackage[];
+  refunds: { reference: string; amount: number; username: string }[];
+  paymentsAvailable: boolean;
+};
+type Tab = "pending" | "approved" | "rejected" | "packages";
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: "pending", label: "Waiting" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Refused" },
+  { value: "packages", label: "Packages" },
+];
+
+export default function VerificationAdmin() {
+  const [tab, setTab] = useState<Tab>("pending");
+  const [page, setPage] = useState(1);
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [editing, setEditing] = useState<VerificationPackage | "new" | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/admin/verification?status=${tab === "packages" ? "pending" : tab}&page=${page}`);
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.message || "Failed to load");
+      setListing(json);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to load");
+    }
+  }, [tab, page]);
+
+  useEffect(() => {
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
+  }, [load]);
+
+  const choose = (next: Tab) => {
+    if (next === tab) return;
+    setTab(next);
+    setPage(1);
+    setEditing(null);
+    setListing(null);
+  };
+
+  const pages = listing ? Math.max(1, Math.ceil(listing.total / listing.pageSize)) : 1;
+
+  return (
+    <div className="space-y-4">
+      <div className="no-scrollbar overflow-x-auto">
+        <Segmented options={TABS} value={tab} onChange={choose} label="Show" />
+      </div>
+
+      {listing && listing.refunds.length > 0 && (
+        <section className="rounded-2xl bg-amber-50 p-4 text-sm ring-1 ring-amber-200 dark:bg-amber-950/40 dark:ring-amber-900">
+          <h2 className="font-semibold">Payments to check for a refund</h2>
+          <p className={adminMuted}>
+            These arrived after the approval was withdrawn, or for the wrong amount. Refund them in the Paystack dashboard.
+          </p>
+          <ul className="mt-2 space-y-1">
+            {listing.refunds.map((r) => (
+              <li key={r.reference} className="wrap-break-word">
+                @{r.username} · {formatPrice(r.amount)} · <code className="text-xs">{r.reference}</code>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!listing ? (
+        <AdminLoading />
+      ) : tab === "packages" ? (
+        <>
+          {!listing.paymentsAvailable && (
+            <p className={`${adminCard} p-4 text-sm`}>
+              Payments aren&apos;t set up, so only free packages can be switched on. Add <code>PAYSTACK_SECRET_KEY</code> to the
+              web app to sell packages.
+            </p>
+          )}
+          {editing ? (
+            <PackageForm
+              key={editing === "new" ? "new" : editing._id}
+              initial={editing === "new" ? null : editing}
+              onCancel={() => setEditing(null)}
+              onSaved={() => {
+                setEditing(null);
+                void load();
+              }}
+            />
+          ) : (
+            <Button size="sm" onClick={() => setEditing("new")}>
+              Add a package
+            </Button>
+          )}
+          {listing.packages.length === 0 ? (
+            <AdminEmpty>No packages yet. People can apply once there is one.</AdminEmpty>
+          ) : (
+            <AdminList>
+              {listing.packages.map((p) => (
+                <AdminRow key={p._id}>
+                  <div className="min-w-[12rem] flex-1">
+                    <p className="font-medium">
+                      {p.name}
+                      {p.kind === "organization" && <Badge>organization</Badge>}
+                      <Badge tone={p.active ? "green" : "gray"}>{p.active ? "on" : "off"}</Badge>
+                    </p>
+                    <p className={adminMuted}>
+                      {formatPrice(p.price)} · {formatPeriod(p.months)}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
+                    Edit
+                  </Button>
+                </AdminRow>
+              ))}
+            </AdminList>
+          )}
+        </>
+      ) : listing.data.length === 0 ? (
+        <AdminEmpty>{tab === "pending" ? "No one is waiting for a decision." : "Nothing here."}</AdminEmpty>
+      ) : (
+        <>
+          <ul className="space-y-3">
+            {listing.data.map((a) => (
+              <ApplicationCard key={a._id} application={a} waiting={tab === "pending"} onDecided={load} />
+            ))}
+          </ul>
+          <Pager page={page} pages={pages} onPage={setPage} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function ApplicationCard({
+  application: a,
+  waiting,
+  onDecided,
+}: {
+  application: Application;
+  waiting: boolean;
+  onDecided: () => Promise<void>;
+}) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const decide = async (approve: boolean) => {
+    if (!approve && !confirm(`Refuse @${a.username}? They'll be emailed and can apply again in 7 days.`)) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/verification", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: a._id, approve, note }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) toast.error(json?.message || "Action failed");
+      else toast.success(approve ? "Approved" : "Refused");
+      await onDecided();
+    } catch {
+      toast.error("Action failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <li className={`${adminCard} space-y-3 p-4 text-sm`}>
+      <div className="flex items-start gap-3">
+        <Avatar className="size-10">
+          <AvatarImage src={a.displayPicture} alt="" />
+          <AvatarFallback>{a.username.charAt(0).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <Link href={`/${a.username}`} className="font-medium hover:underline">
+            {a.name || a.username}
+          </Link>
+          <p className={adminMuted}>
+            @{a.username} · {timeAgo(a.createdAt)}
+          </p>
+        </div>
+        <Badge tone="brand">{a.packageName}</Badge>
+      </div>
+      <dl className="space-y-2">
+        <div>
+          <dt className={adminMuted}>{a.organization ? "Organization and contact" : "Full name"}</dt>
+          <dd>{a.organization ? `${a.organization}, ${a.fullName}` : a.fullName}</dd>
+        </div>
+        <div>
+          <dt className={adminMuted}>Reason</dt>
+          <dd className="whitespace-pre-wrap wrap-break-word">{a.reason}</dd>
+        </div>
+        <div>
+          <dt className={adminMuted}>Links</dt>
+          {a.links.map((link) => (
+            <dd key={link} className="truncate">
+              <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="text-brand hover:underline">
+                {link}
+              </a>
+            </dd>
+          ))}
+        </div>
+        {a.note && (
+          <div>
+            <dt className={adminMuted}>Note</dt>
+            <dd className="whitespace-pre-wrap wrap-break-word">{a.note}</dd>
+          </div>
+        )}
+      </dl>
+      {waiting && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            aria-label={`Note to @${a.username}`}
+            className={`${adminField} min-w-[12rem] flex-1`}
+            placeholder="Note (sent if you refuse)"
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <Button size="sm" disabled={busy} onClick={() => decide(true)}>
+            Approve
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => decide(false)}>
+            Refuse
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}

@@ -589,6 +589,8 @@ export interface PostSchema {
   AllowStatusShare?: boolean;
   Poll?: PollData;
   Location?: PostLocation;
+  /** When the author last changed the caption; absent when it never changed. */
+  EditedAt?: string;
   /** Set while the post waits for its publish time (author's list only). */
   scheduledFor?: string;
   /** A GIF or sticker picked from KLIPY. It stays a link to KLIPY (its terms forbid copies). */

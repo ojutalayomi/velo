@@ -193,20 +193,10 @@ export default function Profile({
 
     socket.on("followNotification", handleFollowNotification);
     socket.on("deletePost", onDeleted);
-    socket.on(
-      "updatePost",
-      (data: {
-        excludeUserId: string;
-        postId: string;
-        update: Partial<ClientPostSchema>;
-        type: string;
-      }) => {
-        console.info(data);
-        setPostCards((prev) => {
-          return prev.map((p) => (p.PostID === data.postId ? { ...p, ...data.update } : p));
-        });
-      }
-    );
+    const onUpdated = (data: { postId: string; update: Partial<ClientPostSchema> }) => {
+      setPostCards((prev) => prev.map((p) => (p.PostID === data.postId ? { ...p, ...data.update } : p)));
+    };
+    socket.on("updatePost", onUpdated);
     const onNew = (data: { excludeUser: string; blog: ClientPostSchema }) => {
       // Only this profile's own items belong in its list (the event goes to everyone).
       if (String(data.blog?.UserId) !== String(pd._id)) return;
@@ -219,6 +209,7 @@ export default function Profile({
     return () => {
       socket.off("followNotification", handleFollowNotification);
       socket.off("deletePost", onDeleted);
+      socket.off("updatePost", onUpdated);
       socket.off("newPost", onNew);
     };
   }, [socket, userdata._id, viewedProfileKey, pd._id, pd.isPrivate, onDeleted, refreshAccess]);

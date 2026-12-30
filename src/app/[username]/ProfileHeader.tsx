@@ -249,6 +249,11 @@ export default function ProfileHeader({
             <div className="flex items-center gap-1">
               <h1 className="truncate text-xl font-bold dark:text-white">{profileData.name}</h1>
               {profileData.verified && <Statuser className="size-4 shrink-0" />}
+              {profileData.verified && profileData.verifiedKind === "organization" && (
+                <span className="ml-1 shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
+                  Organization
+                </span>
+              )}
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400">@{profileData.username}</p>
           </div>

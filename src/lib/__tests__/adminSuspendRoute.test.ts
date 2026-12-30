@@ -31,6 +31,12 @@ jest.mock("@/lib/socket", () => ({
   emitViaSocketServer: (...a: unknown[]) => emit(...a),
   closeUserSockets: (...a: unknown[]) => closeSockets(...a),
 }));
+const grant = jest.fn();
+const revoke = jest.fn();
+jest.mock("@/lib/verification", () => ({
+  grantByAdmin: (...a: unknown[]) => grant(...a),
+  revokeByAdmin: (...a: unknown[]) => revoke(...a),
+}));
 jest.mock("@/lib/readOnlyState", () => ({ clearReadOnlyCache: (...a: unknown[]) => clearCache(...a) }));
 jest.mock("@/lib/suspension", () => ({ clearSuspensionCache: (...a: unknown[]) => clearCache(...a) }));
 
@@ -96,4 +102,12 @@ describe("admin read-only (account)", () => {
     expect(res.status).toHaveBeenCalledWith(400);
     expect(updateOne).not.toHaveBeenCalled();
   });
+});
+
+it("verifies and unverifies through the verification record, not by setting the flag", async () => {
+  await call("verify");
+  expect(grant).toHaveBeenCalledWith(target);
+  await call("unverify");
+  expect(revoke).toHaveBeenCalledWith(target);
+  expect(updateOne).not.toHaveBeenCalled();
 });

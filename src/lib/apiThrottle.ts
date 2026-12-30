@@ -27,8 +27,8 @@ export const INVITE_LIMIT_PER_MINUTE = 20;
  */
 export const SEARCH_LIMIT_PER_MINUTE = 30;
 
-/** Server-to-server calls (the socket server pushes from one address, with a shared secret). */
-const EXEMPT_PREFIXES = ["/api/push/send"];
+/** Server-to-server calls, each with its own proof of who is calling: the socket server, Paystack. */
+const EXEMPT_PREFIXES = ["/api/push/send", "/api/webhooks/paystack"];
 
 export function isThrottledApiPath(pathname: string): boolean {
   if (pathname !== "/api" && !pathname.startsWith("/api/")) return false;

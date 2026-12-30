@@ -48,6 +48,10 @@ const EXEMPT_PREFIXES = [
   "/api/mutes",
   "/api/blocks",
   "/api/support-tickets",
+  // Someone who has paid must get their badge, and must always be able to stop being charged.
+  "/api/webhooks",
+  "/api/verification/confirm",
+  "/api/verification/auto-renew",
 ];
 
 /** Whether this request would create or change something, and so must stop in read-only mode. */

@@ -76,6 +76,8 @@ export interface User {
   username: string;
   usernameChangedAt?: string;
   verified: boolean;
+  /** Who the badge is for; only set while verified. */
+  verifiedKind?: "individual" | "organization";
   website?: string;
   accountType: AccountType;
   passkeys?: PasskeyCredential[]; // WebAuthn credentials

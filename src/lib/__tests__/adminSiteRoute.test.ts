@@ -55,7 +55,7 @@ describe("admin site read-only", () => {
   it("reads the switch", async () => {
     findOne.mockResolvedValue({ readOnly: true, readOnlyMessage: "Back at 5" });
     const res = await call("GET");
-    expect(res.json).toHaveBeenCalledWith({ data: { readOnly: true, message: "Back at 5", since: null, allowEmailChange: true } });
+    expect(res.json).toHaveBeenCalledWith({ data: { readOnly: true, message: "Back at 5", since: null, allowEmailChange: true, postLimits: { standard: 1000, verified: 10000 } } });
   });
 
   it("turns it on with a message, clears the cache and logs it", async () => {
@@ -78,6 +78,29 @@ describe("admin site read-only", () => {
   it("rejects a non-boolean", async () => {
     const res = await call("PATCH", { readOnly: "yes" });
     expect(res.status).toHaveBeenCalledWith(400);
+    expect(updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("admin site caption limits", () => {
+  it("reads the stored pair", async () => {
+    findOne.mockResolvedValue({ postLimits: { standard: 500, verified: 12000 } });
+    const res = await call("GET");
+    expect(res.json).toHaveBeenCalledWith({ data: expect.objectContaining({ postLimits: { standard: 500, verified: 12000 } }) });
+  });
+
+  it("saves a valid pair, only those two numbers, and logs it", async () => {
+    const res = await call("PATCH", { postLimits: { standard: 500, verified: 12000, extra: 1 } });
+    expect(updateOne.mock.calls[0][1]).toEqual({ $set: { postLimits: { standard: 500, verified: 12000 } } });
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ action: "site_caption_limits" }));
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it("refuses a pair that makes no sense", async () => {
+    for (const postLimits of [{ standard: 5, verified: 500 }, { standard: 900, verified: 800 }, { standard: "500", verified: 900 }, null]) {
+      const res = await call("PATCH", { postLimits });
+      expect(res.status).toHaveBeenCalledWith(400);
+    }
     expect(updateOne).not.toHaveBeenCalled();
   });
 });

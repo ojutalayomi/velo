@@ -1,5 +1,5 @@
 "use client";
-import { Bell, Clapperboard, PanelBottom, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserCheck, UserRound } from "lucide-react";
+import { BadgeCheck, Bell, Clapperboard, PanelBottom, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
@@ -96,6 +96,12 @@ const SettingsPage = () => {
             label="Privacy and security"
             description="Visibility, passkeys and signed-in devices"
             href="/account/privacy-security"
+          />
+          <SettingsRow
+            icon={<BadgeCheck size={20} />}
+            label="Verification"
+            description={userdata.verified ? "Your badge and when it ends" : "Apply for a verified badge"}
+            href="/account/verification"
           />
           {userdata.isPrivate && (
             <SettingsRow

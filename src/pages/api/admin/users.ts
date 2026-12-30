@@ -7,6 +7,7 @@ import { clearReadOnlyCache } from "@/lib/readOnlyState";
 import { revokeUserSessions } from "@/lib/sessions";
 import { emitViaSocketServer } from "@/lib/socket";
 import { clearSuspensionCache } from "@/lib/suspension";
+import { grantByAdmin, revokeByAdmin } from "@/lib/verification";
 
 const PAGE_SIZE = 20;
 const ACTIONS = {
@@ -71,7 +72,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       }
 
       const set = ACTIONS[action as keyof typeof ACTIONS];
-      await users.updateOne({ _id: target._id }, { $set: set });
+      // The badge has a record of why and until when behind it, so it goes through `verification.ts`.
+      if (action === "verify") await grantByAdmin(id);
+      else if (action === "unverify") await revokeByAdmin(id);
+      else await users.updateOne({ _id: target._id }, { $set: set });
 
       if (action === "readonly" || action === "unreadonly") clearReadOnlyCache();
       if (action === "suspend" || action === "unsuspend") {

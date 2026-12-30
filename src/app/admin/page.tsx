@@ -1,11 +1,13 @@
-import { AlertTriangle, ArrowUpRight, EyeOff, Megaphone, ScrollText, UserX, Users } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, BadgeCheck, EyeOff, Megaphone, ScrollText, UserX, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { describeAction, timeAgo } from "@/lib/adminFormat";
 import { getAdminOverview, getAllowEmailChange, getSiteReadOnly } from "@/lib/adminStats";
+import { getPostLimits } from "@/lib/postLimitsState";
 
 import EmailChangeToggle from "./EmailChangeToggle";
+import PostLimitsSetting from "./PostLimitsSetting";
 import ReadOnlyToggle from "./ReadOnlyToggle";
 
 export const metadata: Metadata = {
@@ -17,7 +19,12 @@ export const metadata: Metadata = {
 const fmt = (n: number) => n.toLocaleString("en");
 
 export default async function AdminOverviewPage() {
-  const [o, site, allowEmailChange] = await Promise.all([getAdminOverview(), getSiteReadOnly(), getAllowEmailChange()]);
+  const [o, site, allowEmailChange, postLimits] = await Promise.all([
+    getAdminOverview(),
+    getSiteReadOnly(),
+    getAllowEmailChange(),
+    getPostLimits(),
+  ]);
 
   const cards = [
     {
@@ -27,6 +34,14 @@ export default async function AdminOverviewPage() {
       icon: AlertTriangle,
       hint: o.openReports ? "Waiting for review" : "All clear",
       attention: o.openReports > 0,
+    },
+    {
+      href: "/admin/verification",
+      label: "Verification requests",
+      value: o.verificationRequests,
+      icon: BadgeCheck,
+      hint: o.verificationRequests ? "Waiting for review" : "All clear",
+      attention: o.verificationRequests > 0,
     },
     { href: "/admin/users", label: "Users", value: o.totalUsers, icon: Users, hint: "Registered accounts" },
     {
@@ -62,6 +77,8 @@ export default async function AdminOverviewPage() {
       <ReadOnlyToggle initialOn={site.on} initialMessage={site.message} />
 
       <EmailChangeToggle initialAllowed={allowEmailChange} />
+
+      <PostLimitsSetting initialLimits={postLimits} />
 
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {cards.map(({ href, label, value, icon: Icon, hint, attention }) => (

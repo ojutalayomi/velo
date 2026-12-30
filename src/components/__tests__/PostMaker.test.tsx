@@ -15,6 +15,7 @@ jest.mock("next/navigation", () => ({
 }));
 jest.mock("@/app/providers/SocketProvider", () => ({ useSocket: () => ({ emit: (...a: unknown[]) => mockEmit(...a) }) }));
 jest.mock("@/app/providers/UserProvider", () => ({ useUser: () => ({ userdata: { _id: "u1", verified: false, displayPicture: "" } }) }));
+jest.mock("@/hooks/useCaptionLimit", () => ({ useCaptionLimit: () => 1000 }));
 jest.mock("@/hooks/useNavigateWithHistory", () => ({ useNavigateWithHistory: () => jest.fn() }));
 jest.mock("@/hooks/useFileStorage", () => ({
   useGlobalFileStorage: () => {

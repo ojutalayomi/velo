@@ -2,12 +2,15 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { MongoDBClient } from "@/lib/mongodb";
+import { postLimitsProblem, readPostLimits } from "@/lib/postLimits";
+import { clearPostLimitsCache } from "@/lib/postLimitsState";
 import { cleanReadOnlyMessage, SITE_SETTINGS_ID } from "@/lib/readOnly";
 import { clearReadOnlyCache } from "@/lib/readOnlyState";
 
 /**
  * The site-wide switches. GET reads them; PATCH `{ readOnly, message? }` turns read-only mode on or off,
- * PATCH `{ allowEmailChange }` lets people change their email address or stops them.
+ * PATCH `{ allowEmailChange }` lets people change their email address or stops them,
+ * PATCH `{ postLimits: { standard, verified } }` sets how long a caption may be.
  */
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
   const admin = await requireAdmin(req, res);
@@ -25,12 +28,27 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
           message: doc?.readOnlyMessage ?? "",
           since: doc?.readOnlySince ?? null,
           allowEmailChange: doc?.allowEmailChange !== false,
+          postLimits: readPostLimits(doc?.postLimits),
         },
       });
     }
 
     if (req.method === "PATCH") {
-      const { readOnly, message, allowEmailChange } = req.body || {};
+      const { readOnly, message, allowEmailChange, postLimits } = req.body || {};
+      if (readOnly === undefined && postLimits !== undefined) {
+        const problem = postLimitsProblem(postLimits);
+        if (problem) return res.status(400).json({ message: problem });
+        const limits = readPostLimits(postLimits);
+        await settings.updateOne({ _id: SITE_SETTINGS_ID as never }, { $set: { postLimits: limits } }, { upsert: true });
+        clearPostLimitsCache();
+        await logAdminAction({
+          adminId: admin._id,
+          action: "site_caption_limits",
+          targetId: SITE_SETTINGS_ID,
+          details: limits,
+        });
+        return res.status(200).json({ data: { postLimits: limits } });
+      }
       // Whether people may change their email address. Its own switch: it does not touch read-only mode.
       if (readOnly === undefined && typeof allowEmailChange === "boolean") {
         await settings.updateOne({ _id: SITE_SETTINGS_ID as never }, { $set: { allowEmailChange } }, { upsert: true });

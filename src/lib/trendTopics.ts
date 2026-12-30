@@ -8,7 +8,7 @@ import { TREND_STOPWORDS } from "@/lib/trendStopwords";
  * JavaScript, because MongoDB's `$toLower` only handles ASCII: it turns "ÉCOLE" into "École".
  */
 
-/** Same limit the socket server enforces on a caption; bounds the work done for one post. */
+/** Only the start of a very long caption is read: this bounds the work done for one post. It is not the posting limit (`postLimits.ts`). */
 const MAX_CAPTION_CHARS = 5000;
 export const TOPIC_MIN_WORD_LENGTH = 3;
 export const TOPIC_MAX_WORD_LENGTH = 24;

@@ -87,6 +87,11 @@ export default function PrivacyPage() {
             behalf.
           </li>
           <li>
+            <strong>Paystack</strong>, if you pay for verification. You pay on their page and we send
+            them your email address and the amount. We never see your card number; if you choose
+            automatic renewal, we keep a token that lets us charge the same card again.
+          </li>
+          <li>
             <strong>Legal reasons:</strong> when required by law or to protect people&apos;s safety
             and our rights.
           </li>

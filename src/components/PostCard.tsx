@@ -2,7 +2,9 @@
 import { LinkPreview } from "@/components/LinkPreview";
 import { handOffPost } from "@/lib/postHandoff";
 import { captionLink } from "@/lib/postLinkPreview";
+import { EditPostDialog } from "@/components/post/EditPostDialog";
 import { PostGif } from "@/components/post/PostGif";
+import { editBlocker, type EditablePost } from "@/lib/postEdit";
 import { PollCard } from "@/components/PollCard";
 import {
   Bookmark,
@@ -15,6 +17,7 @@ import {
   MapPin,
   MessageCircleX,
   Minus,
+  Pencil,
   Repeat2,
   Share,
   ShieldX,
@@ -52,7 +55,7 @@ import { ClientPostSchema } from "@/lib/types/type";
 import { cn } from "@/lib/utils";
 import { useAppDispatch } from "@/redux/hooks";
 import { emitPostRemoved, emitPostRestored } from "@/lib/postEvents";
-import { removeFollowingPostsByAuthor } from "@/redux/followingFeedSlice";
+import { removeFollowingPostsByAuthor, updateFollowingFeedPosts } from "@/redux/followingFeedSlice";
 import { addPost, deletePost, removePostsByAuthor, updatePost } from "@/redux/postsSlice";
 import { setUserBlocked, setUserMuted } from "@/lib/userRelations";
 import {
@@ -315,6 +318,10 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
 
       if (updatesRenderedPost || updatesOriginalPost || updatesPassedPost) {
         dispatch(updatePost({ id: event.postId, updates: event.update }));
+        // New words must also survive this card being unmounted from the Following tab.
+        if (event.update.Caption !== undefined) {
+          dispatch(updateFollowingFeedPosts({ key: "PostID", value: event.postId, updates: event.update }));
+        }
       }
     };
 
@@ -370,6 +377,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
   }, [dispatch, socket]);
 
   const [reportOpen, setReportOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const relationBusyRef = useRef(false);
 
@@ -549,6 +557,9 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
         }
       },
     },
+    ...(!editBlocker(data as EditablePost, { id: userdata._id, verified: userdata.verified })
+      ? [{ icon: <Pencil size={18} />, text: "Edit post", onClick: () => setEditOpen(true) }]
+      : []),
     ...(userdata._id && data.UserId === userdata._id
       ? [
           {
@@ -665,6 +676,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
             <div className="truncate text-sm text-muted-foreground">
               @{data.Username}
               {!showMoreInfo && <span> · {time}</span>}
+              {data.EditedAt && <span> · Edited</span>}
             </div>
           </div>
 
@@ -890,6 +902,16 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {editOpen && (
+        <EditPostDialog
+          post={data}
+          onClose={() => setEditOpen(false)}
+          onSaved={(updates) => {
+            setData((prev) => ({ ...prev, ...updates }));
+            dispatch(updatePost({ id: data.PostID, updates }));
+          }}
+        />
+      )}
       <ReportDialog
         open={reportOpen}
         onOpenChange={setReportOpen}
@@ -939,6 +961,7 @@ function QuotedPostCard({
             {originalPost.Verified && <Statuser className="size-4 shrink-0" />}
             <span className="truncate text-muted-foreground">
               @{originalPost.Username} · {time1}
+              {originalPost.EditedAt && " · Edited"}
             </span>
           </div>
           {originalPost?.Caption ? (

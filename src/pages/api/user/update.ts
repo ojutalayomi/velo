@@ -8,7 +8,7 @@ import { MongoDBClient } from "@/lib/mongodb";
 import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
 import { isReservedUsername, USERNAME_REGEX, USERNAME_RULE_MESSAGE } from "@/lib/usernameRules";
 import { isAllowedCoverPhoto, isAllowedProfilePicture } from "@/lib/signupRules";
-import { emitViaSocketServer } from "@/lib/socket";
+import { announceProfileUpdate, emitViaSocketServer } from "@/lib/socket";
 import { Payload } from "@/lib/types/type";
 import { checkNameChange, isApprovedUsername, settleNames } from "@/lib/verification";
 import { accountNames } from "@/lib/verificationRules";
@@ -178,6 +178,10 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     } finally {
       if (watched) await settleNames(payload._id);
     }
+
+    // Chats already open on other people's screens still show the old name and picture.
+    const newPicture = set.displayPicture !== undefined && set.displayPicture !== (currentUser.displayPicture ?? "");
+    if (renamed || newPicture) await announceProfileUpdate(payload._id);
 
     // Going public leaves nothing to approve: whoever was waiting now follows.
     if (set.isPrivate === false && currentUser.isPrivate) {

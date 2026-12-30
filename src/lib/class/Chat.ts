@@ -49,7 +49,7 @@ export class Chat {
         this.chat.chatType === "DM"
           ? this.getName(uid)
           : this.chat.chatType === "Personal"
-            ? this.chat.name[uid]
+            ? profiles[uid]?.name || this.chat.name[uid]
             : this.chat.name.group,
       adminIds: this.chat.adminIds,
       onlyAdminsCanSend: this.chat.onlyAdminsCanSend ?? false,
@@ -75,7 +75,10 @@ export class Chat {
         this.chat.chatType === "DM" || this.chat.chatType === "Personal"
           ? ""
           : this.chat.groupDescription,
-      verified: this.chat.verified || false,
+      verified:
+        (this.chat.chatType === "DM" && Object.entries(profiles).some(([id, p]) => id !== uid && p.verified)) ||
+        this.chat.verified ||
+        false,
       favorite: participant?.favorite || false,
       pinned: participant?.pinned || false,
       deleted: participant?.deleted || false,

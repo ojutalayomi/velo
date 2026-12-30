@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useSelector, useStore } from "react-redux";
 
+import type { ChatProfile } from "@/lib/chatProfiles";
 import { convoPreviewUpdate } from "@/lib/chatPreview";
 import { deletedPreview, SENDER_DELETED_CONTENT } from "@/lib/messageDeletion";
 import type { PinnedMessage } from "@/lib/pinRules";
@@ -56,6 +57,7 @@ import {
   deleteConversation,
   updateMessage,
   updateMessageReactions,
+  applyProfile,
   fetchChats,
 } from "@/redux/chatSlice";
 import { updateFollowingFeedPosts } from "@/redux/followingFeedSlice";
@@ -409,6 +411,9 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
         );
       }
     );
+    socket.on("profileUpdated", (profile: ChatProfile) => {
+      if (profile?.userId) dispatch(applyProfile(profile));
+    });
     socket.on(
       "pinnedMessagesUpdated",
       (data: { chatId: string; pinnedMessages: PinnedMessage[] }) => {
@@ -647,6 +652,7 @@ const RootClientComponents = ({ children }: ClientComponentsProps) => {
       socket.off("chatError");
       socket.off("chatParticipantsUpdated");
       socket.off("chatDetailsUpdated");
+      socket.off("profileUpdated");
       socket.off("pinnedMessagesUpdated");
       socket.off("viewOnceUpdated");
       socket.off("chatRemoved");

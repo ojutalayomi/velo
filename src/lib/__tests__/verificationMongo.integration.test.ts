@@ -26,7 +26,7 @@ import updateProfile from "@/pages/api/user/update";
 const mockHarness: { db?: Db; userId?: string } = {};
 jest.mock("../auth", () => ({ verifyToken: async () => ({ _id: mockHarness.userId }) }));
 jest.mock("../admin", () => ({ requireAdmin: async () => ({ _id: "admin" }), logAdminAction: jest.fn() }));
-jest.mock("../socket", () => ({ emitViaSocketServer: jest.fn() }));
+jest.mock("../socket", () => ({ announceProfileUpdate: jest.fn(), emitViaSocketServer: jest.fn() }));
 jest.mock("../mongodb", () => ({
   MongoDBClient: class {
     async init() {

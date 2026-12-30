@@ -227,3 +227,25 @@ export async function closeUserSockets(
     return false;
   }
 }
+
+/**
+ * Asks the socket server to show a changed name, username or picture to everyone who shares a chat with
+ * this person. Best effort and never throws: the change is saved, and a reload shows it anyway.
+ */
+export async function announceProfileUpdate(userId: string, options?: { timeoutMs?: number }): Promise<boolean> {
+  try {
+    const baseUrl = getSocketServerUrl().replace(/^ws(s?):\/\//i, "http$1://");
+    const secret = process.env.SOCKET_BROADCAST_SECRET;
+    if (!baseUrl || !secret) return false;
+    const res = await fetch(`${baseUrl}/api/profiles/updated`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+      body: JSON.stringify({ userId }),
+      signal: AbortSignal.timeout(options?.timeoutMs ?? 3000),
+    });
+    return res.ok;
+  } catch (error) {
+    console.error("Could not announce a profile change:", error);
+    return false;
+  }
+}

@@ -6,6 +6,7 @@ import ChatRepository from "@/lib/class/ChatRepository";
 import ChatSystem from "@/lib/class/chatSystem";
 import { type ChatSnapshot, loadChatSnapshot, saveChatMeta } from "@/lib/chatCache";
 import { deltaOverflowed, lastMessagesMissing, mergeDelta, sinceForCache } from "@/lib/chatSync";
+import { type ChatProfile, withProfile } from "@/lib/chatProfiles";
 import { networkMonitor } from "@/lib/network";
 import {
   AllChats,
@@ -105,6 +106,10 @@ const chatSlice = createSlice({
             }
           : convo
       );
+    },
+    /** Someone's current name, picture and badge, in every chat they are in. */
+    applyProfile: (state, action: PayloadAction<ChatProfile>) => {
+      state.conversations = state.conversations.map((convo) => withProfile(convo, action.payload, state.userId));
     },
     setTypingUser: (
       state,
@@ -292,6 +297,7 @@ export const {
   setConversations,
   addConversation,
   updateConversation,
+  applyProfile,
   setTypingUser,
   removeTypingUser,
   updateMessageReactions,

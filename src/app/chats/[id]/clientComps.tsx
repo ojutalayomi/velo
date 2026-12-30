@@ -21,7 +21,8 @@ import ReportDialog from "@/components/ReportDialog";
 import WallpaperPicker from "@/components/chat/WallpaperPicker";
 import { wallpaperStyle } from "@/lib/chatWallpaper";
 import { saveChatSettings } from "@/lib/chatSettingsApi";
-import { patchChatSettings } from "@/redux/chatSlice";
+import { toChatProfile } from "@/lib/chatProfiles";
+import { applyProfile, patchChatSettings } from "@/redux/chatSlice";
 import { UserStatusAvatar } from "@/components/status/UserStatusAvatar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -113,7 +114,7 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   const [time, setTime] = useState("");
   const [load, setLoading] = useState<boolean>();
   const [err, setError] = useState<boolean>();
-  const [otherPerson, setOtherPerson] = useState<UserData>({} as UserData);
+  const [fetchedPerson, setOtherPerson] = useState<UserData>({} as UserData);
   const pid =
     params?.id === "me"
       ? (conversations.find((c) => c.type === "Personal")?.id as string)
@@ -132,6 +133,13 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   // `?message=<id>` (a tap on a search result) opens the chat at that message.
   useOpenAtMessage(convo?.id);
   const friendId = convo?.participants?.find((id: string) => id !== userdata._id) as string;
+
+  // The chat list is kept current as people change their profile, so its copy wins over a saved one.
+  const currentProfile = convo?.profiles?.[friendId ?? userdata._id];
+  const otherPerson = useMemo(
+    () => ({ ...fetchedPerson, ...currentProfile }) as UserData,
+    [fetchedPerson, currentProfile]
+  );
 
   // The conversation already carries the name, picture and verified flag, so show those at once
   // instead of waiting on the profile request (which only adds username and bio).
@@ -263,6 +271,8 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
         } else {
           const apiData = await fetchFromAPI(friendId);
           setOtherPerson(apiData);
+          const profile = toChatProfile(apiData);
+          if (profile) dispatch(applyProfile(profile));
         }
       } else {
         // If friendId is not available, try to fetch using pid

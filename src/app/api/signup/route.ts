@@ -32,6 +32,8 @@ export async function POST(request: NextRequest) {
     }
     const time = new Date().toISOString();
     const { firstname, lastname, username, password, displayPicture } = input;
+    const name = `${firstname} ${lastname}`.trim();
+    const accountType = input.accountType === "organization" ? AccountType.ORGANIZATION : AccountType.HUMAN;
     const email = normalizeEmail(input.email);
     const userId = uuidv4();
     const saltRounds = 10;
@@ -127,7 +129,8 @@ export async function POST(request: NextRequest) {
             firstname,
             lastname,
             username, // free, or already this account's (checked above)
-            name: `${firstname} ${lastname}`,
+            name,
+            accountType,
             password: hashedPassword,
             displayPicture,
             isEmailConfirmed: false,
@@ -144,7 +147,7 @@ export async function POST(request: NextRequest) {
         userId,
         firstname,
         lastname,
-        name: `${firstname} ${lastname}`,
+        name,
         email,
         username,
         password: hashedPassword,
@@ -163,7 +166,7 @@ export async function POST(request: NextRequest) {
         noOfUpdates: 0,
         website: "",
         providers: {},
-        accountType: AccountType.HUMAN,
+        accountType,
       });
       await user.storeInDB(db);
       await db.users().updateOne({ _id: user._id }, { $set: { signupNonceHash } });
@@ -172,7 +175,7 @@ export async function POST(request: NextRequest) {
 
     // No session yet: it is issued when the user confirms their email
     // (see app/accounts/confirm-email/[token]/route.ts).
-    sendLater(() => confirmationEmail(email, firstname, lastname, confirmationLink));
+    sendLater(() => confirmationEmail(email, firstname, lastname, confirmationLink, input.accountType === "organization"));
     return answer();
   } catch (error) {
     console.error("An error occurred:", error);

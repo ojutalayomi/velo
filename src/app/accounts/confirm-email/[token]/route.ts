@@ -101,7 +101,9 @@ export async function GET(request: Request) {
     );
 
     await sendConfirmationEmail(user.email, user.firstname, user.lastname, user.username);
-    const response = NextResponse.redirect(BaseUrl + "accounts/confirm-email/success");
+    const response = NextResponse.redirect(
+      BaseUrl + "accounts/confirm-email/success" + (user.accountType === "organization" ? "?for=organization" : "")
+    );
     response.cookies.set(SIGNUP_COOKIE, "", { path: SIGNUP_COOKIE_PATH, maxAge: 0 });
     return response;
   } catch (error) {

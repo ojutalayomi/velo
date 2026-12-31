@@ -83,6 +83,32 @@ describe("a new sign-up", () => {
     expect(confirmationEmail.mock.calls[0][3]).toMatch(/^https:\/\/velo\.test\/accounts\/confirm-email\/.+/);
   });
 
+  it("stores a person as a person", async () => {
+    await call(body());
+    expect(users.docs[0]).toMatchObject({ accountType: "human", name: "Ada L", verified: false });
+  });
+
+  it("stores an organization under one name, with no badge, and mentions verification in the email", async () => {
+    await call(body({ accountType: "organization", firstname: "Acme Foods", lastname: "" }));
+    await flush();
+    expect(users.docs[0]).toMatchObject({
+      accountType: "organization", name: "Acme Foods", firstname: "Acme Foods", lastname: "", verified: false,
+    });
+    expect(confirmationEmail.mock.calls[0][4]).toBe(true);
+  });
+
+  it("lets a retry change the kind of account", async () => {
+    await call(body());
+    await call(body({ accountType: "organization", firstname: "Acme Foods", lastname: "" }));
+    expect(users.docs).toHaveLength(1);
+    expect(users.docs[0]).toMatchObject({ accountType: "organization", name: "Acme Foods" });
+  });
+
+  it("refuses an account type nobody may choose", async () => {
+    expect((await call(body({ accountType: "bot" }))).status).toBe(400);
+    expect(users.docs).toHaveLength(0);
+  });
+
   it("ties the link to this browser: a secret cookie, and only its hash is stored", async () => {
     const out = await call(body());
     expect(out.cookie).toMatch(/^[A-Za-z0-9_-]{43}$/);

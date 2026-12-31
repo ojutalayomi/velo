@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useAppSelector } from "@/redux/hooks";
 import { formatPeriod, formatPrice, type VerificationPackage, type VerificationStatus } from "@/lib/verificationRules";
 
 const CARD = "rounded-2xl border bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950";
@@ -278,7 +279,7 @@ function VerificationPage() {
 }
 
 function ApplicationForm({
-  packages,
+  packages: offered,
   review,
   onApplied,
 }: {
@@ -287,9 +288,17 @@ function ApplicationForm({
   review: boolean;
   onApplied: (status: VerificationStatus) => void;
 }) {
+  // An account that signed up as an organization sees organization packages first, with its name filled in.
+  const account = useAppSelector((state) => state.user.userdata);
+  const signedUpAsOrganization = account.accountType === "organization";
+  const packages = signedUpAsOrganization
+    ? [...offered].sort((a, b) => Number(b.kind === "organization") - Number(a.kind === "organization"))
+    : offered;
   const [packageId, setPackageId] = useState(packages.length === 1 ? packages[0]._id : "");
   const [fullName, setFullName] = useState("");
-  const [organization, setOrganization] = useState("");
+  // `null` until typed in: the account may load after this form does.
+  const [typedOrganization, setOrganization] = useState<string | null>(null);
+  const organization = typedOrganization ?? (signedUpAsOrganization ? (account.name ?? "") : "");
   const [reason, setReason] = useState("");
   const [links, setLinks] = useState("");
   const [busy, setBusy] = useState(false);

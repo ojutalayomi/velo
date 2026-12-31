@@ -5,6 +5,7 @@ import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { verifyToken } from "@/lib/auth";
 import { SocialMediaUser, UserSchema } from "@/lib/class/User";
 import { blockedEitherWay, DISCOVERABLE_USERS, excludeUserIds } from "@/lib/discoverableUsers";
+import { hasRequest } from "@/lib/followRequests";
 import { MongoDBClient } from "@/lib/mongodb";
 import { redactPrivateRow } from "@/lib/privateAccounts";
 import { Payload } from "@/lib/types/type";
@@ -53,9 +54,14 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         return res.status(400).json({ error: "User not found" });
       }
 
-      const users = await addIsFollowing(db, [foundUser as UserSchema], payload);
+      const [person] = await addIsFollowing(db, [foundUser as UserSchema], payload);
+      // Lets a follow button say "Requested" while a private account has yet to answer.
+      const isRequested =
+        !!payload?._id && !!person.isPrivate && !person.isFollowing
+          ? await hasRequest(db, String(payload._id), String(person._id))
+          : false;
       return res.status(200).json({
-        data: users,
+        data: [{ ...person, isRequested }],
         pagination: pagingMeta(0, 1, false),
       });
     }

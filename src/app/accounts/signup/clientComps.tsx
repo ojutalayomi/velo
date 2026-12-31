@@ -31,6 +31,8 @@ const Comps: React.FC = () => {
     // if (!passwordsMatch) return;
     dispatch(setLoading(true));
     dispatch(setError1(null));
+    // What is sent: `formData` here is this render's copy, so an upload below would not show in it.
+    let displayPicture = formData.displayPicture;
     try {
       if (formData.file && formData.file.name && formData.file.type) {
         const response = await fetch("/api/upload", {
@@ -66,11 +68,12 @@ const Comps: React.FC = () => {
         if (!uploadResponse.ok) {
           throw new Error("Failed to upload image");
         } else {
-          dispatch(updateFormData({ file: null, displayPicture: s3ObjectUrl(url, fields.key) }));
+          displayPicture = s3ObjectUrl(url, fields.key);
+          dispatch(updateFormData({ file: null, displayPicture }));
         }
       }
 
-      const response = await SubmitForm(formData);
+      const response = await SubmitForm({ ...formData, displayPicture });
       if (response?.requiresEmailConfirmation) {
         // No session until the email is confirmed.
         router.push(`/accounts/confirm-email/pending?email=${encodeURIComponent(response.email)}`);

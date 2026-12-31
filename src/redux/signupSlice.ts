@@ -13,6 +13,7 @@ export type AppThunk<ReturnType = void> = ThunkAction<
 >;
 
 const initialFormData: FormData = {
+  accountType: "human",
   firstname: "",
   lastname: "",
   email: "",
@@ -32,6 +33,7 @@ const signupSlice = createSlice({
     error: false,
     error1: null as string | null,
     errors: {
+      accountType: "",
       firstname: "",
       lastname: "",
       email: "",
@@ -87,11 +89,12 @@ export const handleValidation =
     const newErrors: Partial<Record<keyof FormData, string>> = {};
 
     if (page === 0 || page === 1 || page === 2) {
-      if (!formData.firstname) {
-        newErrors.firstname = "Firstname is required";
+      const organization = formData.accountType === "organization";
+      if (!formData.firstname.trim()) {
+        newErrors.firstname = organization ? "Organization name is required" : "Firstname is required";
         valid = false;
       }
-      if (!formData.lastname) {
+      if (!organization && !formData.lastname) {
         newErrors.lastname = "Lastname is required";
         valid = false;
       }

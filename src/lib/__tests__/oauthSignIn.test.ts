@@ -49,6 +49,8 @@ it("creates the account for someone it has never seen, with the address lower-ca
   expect(to).toMatch(/^\/accounts\/signup-complete\?email=ada%40example\.com/);
   expect(storeInDB).toHaveBeenCalledTimes(1);
   expect((storeInDB.mock.contexts[0] as { email: string }).email).toBe("ada@example.com");
+  // Signing up with Google is not verification: the badge needs an approved application.
+  expect((storeInDB.mock.contexts[0] as { verified: boolean }).verified).toBe(false);
   expect(setSession).toHaveBeenCalledTimes(1);
 });
 

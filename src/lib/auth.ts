@@ -177,7 +177,8 @@ export const authOptions: NextAuthOptions = {
           displayPicture: user.image || "",
           isEmailConfirmed: true,
           signUpCount: 1,
-          verified: true,
+          // The badge is only ever given by lib/verification.ts, after an admin approves.
+          verified: false,
           followers: 0,
           following: 0,
           lastUpdate: [],

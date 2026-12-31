@@ -173,7 +173,9 @@ const Third: React.FC = () => {
         >
           Previous
         </Button>
+        {/* The shared Button is type="button" unless told otherwise. */}
         <Button
+          type="submit"
           className="h-10 w-1/2 bg-brand font-semibold text-white shadow-xs
                      transition-all hover:bg-brand/90 active:scale-[0.98]
                      disabled:cursor-not-allowed"

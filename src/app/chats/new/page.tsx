@@ -1,6 +1,6 @@
 "use client";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { EllipsisVertical, UserMinus2, UserPlus2 } from "lucide-react";
+import { EllipsisVertical } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import { toast } from "@/lib/toast";
 
 import { useSocket } from "@/app/providers/SocketProvider";
 import { useUser } from "@/app/providers/UserProvider";
+import { FollowPersonButton } from "@/components/chat/FollowPersonButton";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -673,23 +674,19 @@ const ChatPage = () => {
                 <div className="flex items-center justify-center gap-2">
                   {newPerson?.time && <p>Joined {timeFormatter(newPerson?.time, false)}</p>}
                 </div>
-                {load || newPerson?.isFollowing === undefined ? (
+                {String(newPerson?._id) === String(userdata._id) ? null : load || newPerson?.isFollowing === undefined ? (
                   <Skeleton className="block h-4 w-36" />
                 ) : (
                   <div className="flex items-center justify-center gap-2">
-                    <Button className="bg-brand text-white hover:bg-brand/95">
-                      {!newPerson?.isFollowing ? (
-                        <>
-                          <UserPlus2 className="size-4" />
-                          Follow
-                        </>
-                      ) : (
-                        <>
-                          <UserMinus2 className="size-4" />
-                          Unfollow
-                        </>
-                      )}
-                    </Button>
+                    <FollowPersonButton
+                      viewerId={String(userdata._id)}
+                      person={newPerson}
+                      onChange={(next) => {
+                        setNewPerson((prev) => (prev ? { ...prev, ...next } : prev));
+                        // The copy kept on this device still has the old answer.
+                        localStorage.removeItem(String(newPerson._id));
+                      }}
+                    />
                   </div>
                 )}
               </>

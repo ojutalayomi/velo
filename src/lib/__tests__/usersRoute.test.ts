@@ -7,6 +7,8 @@ let verifyResult: unknown;
 let blocks: { blockerId: string; blockedId: string }[];
 const aggregate = jest.fn();
 const findOne = jest.fn();
+const mockHasRequest = jest.fn();
+jest.mock("@/lib/followRequests", () => ({ hasRequest: (...a: unknown[]) => mockHasRequest(...a) }));
 const find = jest.fn();
 
 jest.mock("@/lib/auth", () => ({ verifyToken: async () => verifyResult }));
@@ -63,6 +65,18 @@ describe("suggestions dump", () => {
     await get({ query: "ada", getSuggestions: "true" });
     expect(find).not.toHaveBeenCalled();
     expect(stage("$search")).toBe(0);
+  });
+});
+
+describe("looking up one person", () => {
+  it("says when a private account has yet to answer a follow request", async () => {
+    verifyResult = { _id: ME };
+    const person = userDoc({ isPrivate: true });
+    findOne.mockResolvedValue(person);
+    mockHasRequest.mockResolvedValue(true);
+    const res = await get({ query: String(person._id), search: "true" }, "cookie");
+    expect(res.json.mock.calls[0][0].data[0]).toMatchObject({ isFollowing: false, isRequested: true });
+    expect(mockHasRequest.mock.calls[0].slice(1)).toEqual([ME, String(person._id)]);
   });
 });
 

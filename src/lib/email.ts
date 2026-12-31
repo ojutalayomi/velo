@@ -311,12 +311,17 @@ export const confirmationEmail = async (
   email: string,
   firstname: string,
   lastname: string,
-  confirmationLink: string
+  confirmationLink: string,
+  organization = false
 ) => {
   const html = generateEmailHtml({
     subject: "Email Confirmation",
     heading: "Confirm Your Email Address",
-    message: "Please confirm your email address by clicking the button below.",
+    message:
+      "Please confirm your email address by clicking the button below." +
+      (organization
+        ? " Once you are signed in, you can apply for a verified badge for your organization in Settings, under Verification."
+        : ""),
     firstname,
     lastname,
     display: "block",
@@ -344,7 +349,7 @@ export async function sendConfirmationEmail(
   const html = generateEmailHtml({
     subject: "Account Creation Confirmation",
     message: "Thank you for creating an account with us.",
-    message1: `Dear ${firstname} ${lastname},\n\nThank you for creating an account with us. Your username is ${username}.\n We're excited to have you on board.`,
+    message1: `Dear ${`${firstname} ${lastname}`.trim()},\n\nThank you for creating an account with us. Your username is ${username}.\n We're excited to have you on board.`,
     firstname,
     lastname,
     display: "none",

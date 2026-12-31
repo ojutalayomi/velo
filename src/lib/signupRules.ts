@@ -4,7 +4,12 @@
  * other people's accounts, and stored as a username they corrupt the record.
  */
 
+/** What a person may say about their account at sign-up. "bot" is never theirs to choose. */
+export type SignupAccountType = "human" | "organization";
+
 export type SignupInput = {
+  /** Only what they told us: it shows nowhere on the profile until they are verified. */
+  accountType: SignupAccountType;
   firstname: string;
   lastname: string;
   email: string;
@@ -58,8 +63,9 @@ function isOurImage(value: string, hostPattern: RegExp): boolean {
 
 export function parseSignupBody(body: unknown): SignupInput | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const { firstname, lastname, email, username, password, displayPicture } = body as Record<string, unknown>;
+  const { accountType = "human", firstname, lastname, email, username, password, displayPicture } = body as Record<string, unknown>;
 
+  if (accountType !== "human" && accountType !== "organization") return null;
   if (typeof email !== "string" || !email || email.length > MAX_EMAIL) return null;
   if (typeof username !== "string" || !username || username.length > MAX_USERNAME) return null;
   if (typeof password !== "string" || !password || password.length > MAX_PASSWORD) return null;
@@ -69,5 +75,11 @@ export function parseSignupBody(body: unknown): SignupInput | null {
     return null;
   }
 
-  return { firstname, lastname, email, username, password, displayPicture: displayPicture ?? "" };
+  const rest = { email, username, password, displayPicture: displayPicture ?? "" };
+  if (accountType === "organization") {
+    // One name, kept whole in `firstname`.
+    const name = firstname.trim().replace(/\s+/g, " ");
+    return name ? { accountType, firstname: name, lastname: "", ...rest } : null;
+  }
+  return { accountType, firstname, lastname, ...rest };
 }

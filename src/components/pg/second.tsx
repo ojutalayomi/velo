@@ -53,7 +53,7 @@ const Second: React.FC = () => {
           type="text"
           id="email"
           name="email"
-          placeholder="Emaill..."
+          placeholder="Email..."
           onInput={onInput}
           value={formData.email}
           onChange={onInputChange}

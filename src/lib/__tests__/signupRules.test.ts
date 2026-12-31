@@ -1,13 +1,26 @@
 /** @jest-environment node */
 import { parseSignupBody } from "@/lib/signupRules";
 
-const good = { firstname: "Ada", lastname: "L", email: "ada@example.com", username: "ada", password: "pw", displayPicture: "https://x/p.png" };
+const good = { accountType: "human", firstname: "Ada", lastname: "L", email: "ada@example.com", username: "ada", password: "pw", displayPicture: "https://x/p.png" };
 
 describe("parseSignupBody", () => {
   it("accepts a normal sign-up and defaults a missing picture to empty", () => {
     expect(parseSignupBody(good)).toEqual(good);
     expect(parseSignupBody({ ...good, displayPicture: undefined })).toMatchObject({ displayPicture: "" });
     expect(parseSignupBody({ ...good, lastname: "" })).toMatchObject({ lastname: "" });
+  });
+
+  it("treats a missing account type as a person, and takes only the two real choices", () => {
+    expect(parseSignupBody({ ...good, accountType: undefined })).toMatchObject({ accountType: "human" });
+    for (const accountType of ["bot", "", "Organization", null, 1, { $ne: null }]) {
+      expect(parseSignupBody({ ...good, accountType })).toBeNull();
+    }
+  });
+
+  it("keeps an organization's name whole, drops any last name, and needs a real name", () => {
+    const org = { ...good, accountType: "organization", firstname: "  Acme   Foods Ltd ", lastname: "left over" };
+    expect(parseSignupBody(org)).toMatchObject({ accountType: "organization", firstname: "Acme Foods Ltd", lastname: "" });
+    for (const firstname of ["", "   "]) expect(parseSignupBody({ ...org, firstname })).toBeNull();
   });
 
   it("refuses any field that is not a plain string", () => {

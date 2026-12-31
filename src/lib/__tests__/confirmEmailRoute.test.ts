@@ -149,3 +149,9 @@ describe("throttling", () => {
     expect((await click(token)).location).toBe("https://velo.test/accounts/confirm-email/success");
   });
 });
+
+it("points an organization to verification once it is confirmed", async () => {
+  cookieValue = BROWSER;
+  users.docs[0].accountType = "organization";
+  expect((await click(token)).location).toBe("https://velo.test/accounts/confirm-email/success?for=organization");
+});

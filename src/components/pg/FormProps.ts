@@ -1,4 +1,8 @@
+import type { SignupAccountType } from "@/lib/signupRules";
+
 export interface FormData {
+  accountType: SignupAccountType;
+  /** For an organization, its whole name; `lastname` is not used then. */
   firstname: string;
   lastname: string;
   email: string;

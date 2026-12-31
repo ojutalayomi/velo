@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
           bottomBar: 1,
           usernameChangedAt: 1,
           isEmailConfirmed: 1,
+          accountType: 1,
         },
       }
     );

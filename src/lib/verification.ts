@@ -2,6 +2,7 @@ import { MongoServerError, ObjectId, type Collection, type Db } from "mongodb";
 
 import { MongoDBClient } from "@/lib/mongodb";
 import { isPaystackConfigured, type SavedCard } from "@/lib/paystack";
+import { DEFAULT_BADGE } from "@/lib/verificationBadges";
 import { sendVerificationMail } from "@/lib/verificationMail";
 import {
   accountNames,
@@ -28,7 +29,8 @@ import {
  */
 export type NameCheck = AccountNames & { status: "waiting" | "refused"; note?: string; at: Date };
 
-export type PackageDoc = PackageInput & { _id: ObjectId; createdAt: Date; updatedAt: Date };
+/** `badge` is missing on packages made before there was a choice. */
+export type PackageDoc = Omit<PackageInput, "badge"> & { badge?: string; _id: ObjectId; createdAt: Date; updatedAt: Date };
 
 export type RequestDoc = ApplicationInput & {
   _id: ObjectId;
@@ -133,7 +135,28 @@ export const publicPackage = (doc: PackageDoc): VerificationPackage => ({
   price: doc.price,
   months: doc.months,
   active: doc.active,
+  badge: doc.badge ?? DEFAULT_BADGE,
 });
+
+/**
+ * The badge of each of these people, without those who have the usual tick. Read from the package
+ * they are on now, so a changed package shows on everyone at once.
+ */
+export async function badgesOf(userIds: string[]): Promise<Record<string, string>> {
+  const { verifications, packages } = await verificationCollections();
+  const rows = await verifications
+    .find({ userId: { $in: userIds }, active: true, packageId: { $exists: true } }, { projection: { userId: 1, packageId: 1 } })
+    .toArray();
+  if (rows.length === 0) return {};
+  const found = await packages.find({ _id: { $in: rows.map((row) => row.packageId!) } }, { projection: { badge: 1 } }).toArray();
+  const byPackage = new Map(found.map((pkg) => [String(pkg._id), pkg.badge]));
+  return Object.fromEntries(
+    rows.flatMap((row) => {
+      const badge = byPackage.get(String(row.packageId));
+      return badge && badge !== DEFAULT_BADGE ? [[row.userId, badge]] : [];
+    })
+  );
+}
 
 /** Makes the badge match the person's row. */
 async function syncBadge({ verifications, users }: VerificationCollections, userId: string) {
@@ -384,6 +407,7 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
     all.packages.find({ active: true }).sort({ price: 1, _id: 1 }).toArray(),
   ]);
   const requested = request ? await all.packages.findOne({ _id: request.packageId }) : null;
+  const currentBadge = row?.active ? (await badgesOf([userId]))[userId] : undefined;
   const paymentsAvailable = isPaystackConfigured();
   const verified = user?.verified === true;
   const current = row?.active ? row : null;
@@ -395,6 +419,7 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
     paymentsAvailable,
     current: current && {
       packageName: current.packageName,
+      badge: currentBadge ?? DEFAULT_BADGE,
       kind: current.kind,
       expiresAt: current.expiresAt?.toISOString() ?? null,
       autoRenew: current.autoRenew

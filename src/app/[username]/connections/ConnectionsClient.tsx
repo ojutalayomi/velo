@@ -227,7 +227,7 @@ export default function ConnectionsClient({
                   <div className="min-w-0">
                     <p className="flex min-w-0 items-center gap-1 font-semibold text-gray-950 dark:text-white">
                       <span className="truncate">{user.name || user.username}</span>
-                      {user.verified ? <Statuser className="size-4 shrink-0" /> : null}
+                      {user.verified ? <Statuser userId={user._id} className="size-4 shrink-0" /> : null}
                     </p>
                     <p className="truncate text-sm text-gray-600 dark:text-gray-400">
                       @{user.username}

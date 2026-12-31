@@ -452,7 +452,7 @@ export const StatusViewer = ({
               <div className="min-w-0">
                 <div className="flex items-center gap-1 font-semibold">
                   <span className="truncate">{isOwner ? "My status" : group.user.name}</span>
-                  {!isOwner && group.user.verified && <Statuser className="size-4 shrink-0" />}
+                  {!isOwner && group.user.verified && <Statuser userId={group.user._id} className="size-4 shrink-0" />}
                 </div>
                 <div className="flex items-center gap-1.5 text-xs text-white/70">
                   <span>{moment(status.createdAt).fromNow()}</span>
@@ -860,7 +860,7 @@ export const StatusViewersSheet = ({
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-1 font-medium">
                       <span className="truncate">{viewer.name}</span>
-                      {viewer.verified && <Statuser className="size-4 shrink-0" />}
+                      {viewer.verified && <Statuser userId={viewer.userId} className="size-4 shrink-0" />}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {viewer.username ? `@${viewer.username} · ` : ""}

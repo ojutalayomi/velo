@@ -447,7 +447,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
               isFirstInGroup && (
                 <div className="flex items-center gap-1 px-1">
                   <span className="text-[13px] font-semibold text-brand dark:text-brand">{sender}</span>
-                  {verified && <Statuser className="size-3.5" />}
+                  {verified && <Statuser userId={senderId} className="size-3.5" />}
                 </div>
               )}
             {/* A voice reply has no text, so its bubble is hidden: the status card sits above the audio. */}
@@ -504,7 +504,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
                   <span className="text-[13px] font-semibold text-brand dark:text-brand">
                     {sender}
                   </span>
-                  {verified && <Statuser className="size-3.5" />}
+                  {verified && <Statuser userId={senderId} className="size-3.5" />}
                 </div>
               )}
 

@@ -2,8 +2,11 @@
 import { useState, type FormEvent } from "react";
 
 import { Switch } from "@/components/settings/SettingsUI";
+import { BadgeMark } from "@/components/VerificationComponent";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+import { BADGE_COLORS, BADGE_ICONS, badgeId, DEFAULT_BADGE, readBadge, type BadgeColor, type BadgeIcon } from "@/lib/verificationBadges";
 import { formatPeriod, parsePackage, PERIOD_MONTHS, type VerificationPackage } from "@/lib/verificationRules";
 
 import { adminField, adminForm, adminMuted } from "../ui";
@@ -23,6 +26,7 @@ export default function PackageForm({
   const [kind, setKind] = useState(initial?.kind ?? "individual");
   const [naira, setNaira] = useState(initial ? String(initial.price / 100) : "");
   const [months, setMonths] = useState(initial?.months ? String(initial.months) : initial ? "" : "1");
+  const [badge, setBadge] = useState(initial?.badge ?? DEFAULT_BADGE);
   const [active, setActive] = useState(initial?.active ?? true);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,6 +40,7 @@ export default function PackageForm({
       price: naira.trim() === "" ? NaN : Math.round(Number(naira) * 100),
       months: months ? Number(months) : null,
       active,
+      badge,
     });
     if (!parsed.ok) return setProblem(parsed.message);
     setProblem(null);
@@ -56,6 +61,8 @@ export default function PackageForm({
       setBusy(false);
     }
   };
+
+  const { icon, color } = readBadge(badge) ?? readBadge(DEFAULT_BADGE)!;
 
   return (
     <form onSubmit={save} className={adminForm} aria-label={initial ? "Edit package" : "New package"}>
@@ -91,6 +98,20 @@ export default function PackageForm({
           </select>
         </label>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Choices
+          legend="Badge"
+          options={(Object.keys(BADGE_ICONS) as BadgeIcon[]).map((key) => ({ label: BADGE_ICONS[key].label, badge: badgeId(key, color) }))}
+          value={badge}
+          onChange={setBadge}
+        />
+        <Choices
+          legend="Badge colour"
+          options={(Object.keys(BADGE_COLORS) as BadgeColor[]).map((key) => ({ label: BADGE_COLORS[key].label, badge: badgeId(icon, key) }))}
+          value={badge}
+          onChange={setBadge}
+        />
+      </div>
       <div className="flex items-center gap-3 text-sm">
         <Switch checked={active} onChange={() => setActive((on) => !on)} label="Open for applications" />
         <span>Open for applications</span>
@@ -115,5 +136,43 @@ export default function PackageForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** A row of badges to pick one from. */
+function Choices({
+  legend,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  options: { label: string; badge: string }[];
+  value: string;
+  onChange: (badge: string) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={legend}>
+      <p className="text-sm font-medium">{legend}</p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {options.map((option) => (
+          <button
+            key={option.badge}
+            type="button"
+            role="radio"
+            aria-checked={option.badge === value}
+            aria-label={option.label}
+            title={option.label}
+            onClick={() => onChange(option.badge)}
+            className={cn(
+              "flex size-10 cursor-pointer items-center justify-center rounded-xl border dark:border-zinc-800",
+              option.badge === value && "border-brand ring-1 ring-brand dark:border-brand"
+            )}
+          >
+            <BadgeMark badge={option.badge} className="size-5" />
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

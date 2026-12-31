@@ -342,7 +342,7 @@ const Bottombar: React.FC<BottombarProps> = ({
                             <p className="truncate text-lg font-bold leading-tight">
                               {`${userdata.firstname} ${userdata.lastname}`.trim() || "John Doe"}
                             </p>
-                            {userdata.verified ? <Statuser className="ml-1 size-4" /> : null}
+                            {userdata.verified ? <Statuser userId={userdata._id} className="ml-1 size-4" /> : null}
                           </div>
                           <p className="truncate text-sm text-gray-500">
                             @{userdata.username || "johndoe"}

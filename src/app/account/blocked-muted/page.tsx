@@ -163,7 +163,7 @@ export default function BlockedMutedPage() {
                     <div className="min-w-0">
                       <p className="flex items-center gap-1 font-semibold">
                         <span className="truncate">{user.name}</span>
-                        {user.verified && <Statuser className="size-4 shrink-0" />}
+                        {user.verified && <Statuser userId={user._id} className="size-4 shrink-0" />}
                       </p>
                       <p className="truncate text-sm text-gray-500 dark:text-gray-400">@{user.username}</p>
                     </div>

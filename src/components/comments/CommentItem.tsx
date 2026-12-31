@@ -71,7 +71,7 @@ export function CommentItem({
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="flex min-w-0 items-center gap-1 font-semibold text-foreground">
               <span className="truncate">{name}</span>
-              {comment.Verified && <Statuser className="size-3.5 shrink-0" />}
+              {comment.Verified && <Statuser userId={comment.UserId} className="size-3.5 shrink-0" />}
             </span>
             <span className="shrink-0">{timeAgo(comment.TimeOfPost)}</span>
           </p>

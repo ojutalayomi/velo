@@ -671,7 +671,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
               >
                 {data.NameOfPoster}
               </Link>
-              {data.Verified ? <Statuser className="size-4 shrink-0" /> : null}
+              {data.Verified ? <Statuser userId={data.UserId} className="size-4 shrink-0" /> : null}
             </div>
             <div className="truncate text-sm text-muted-foreground">
               @{data.Username}
@@ -958,7 +958,7 @@ function QuotedPostCard({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm">
             <span className="truncate font-semibold">{originalPost.NameOfPoster}</span>
-            {originalPost.Verified && <Statuser className="size-4 shrink-0" />}
+            {originalPost.Verified && <Statuser userId={originalPost.UserId} className="size-4 shrink-0" />}
             <span className="truncate text-muted-foreground">
               @{originalPost.Username} · {time1}
               {originalPost.EditedAt && " · Edited"}

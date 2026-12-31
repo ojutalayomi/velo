@@ -1,5 +1,5 @@
 "use client";
-import { BadgeCheck, Clock, Loader2 } from "lucide-react";
+import { Clock, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useState } from "react";
 
@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { BadgeMark } from "@/components/VerificationComponent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -155,7 +156,7 @@ function VerificationPage() {
 
       {status.verified && (
         <section className={cn(CARD, "flex items-start gap-3")}>
-          <BadgeCheck className="mt-0.5 size-6 shrink-0 text-brand" />
+          <BadgeMark badge={current?.badge} className="mt-0.5 size-6 shrink-0" />
           <div className="min-w-0 flex-1">
             <h2 className="font-semibold">You&apos;re verified</h2>
             <p className={MUTED}>
@@ -339,7 +340,10 @@ function ApplicationForm({
             />
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="font-medium">{p.name}</span>
+                <span className="flex items-center gap-1 font-medium">
+                  {p.name}
+                  <BadgeMark badge={p.badge} className="shrink-0" />
+                </span>
                 <span className="text-sm font-semibold">{priceLine(p)}</span>
               </span>
               <span className={cn(MUTED, "block")}>

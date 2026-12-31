@@ -271,7 +271,7 @@ export default function SharesClient({
                         <Link href={`/${user.username}`} className="min-w-0 flex-1">
                           <p className="flex min-w-0 items-center gap-1 text-lg font-bold leading-tight text-gray-950 dark:text-white">
                             <span className="truncate">{user.name || user.username}</span>
-                            {user.verified ? <Statuser className="size-4 shrink-0" /> : null}
+                            {user.verified ? <Statuser userId={user._id} className="size-4 shrink-0" /> : null}
                           </p>
                           <p className="truncate text-base text-gray-500 dark:text-gray-500">
                             @{user.username}

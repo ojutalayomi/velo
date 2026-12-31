@@ -411,7 +411,7 @@ const UserComponent = ({
       >
         <div className="flex max-w-full dark:text-slate-200">
           <p className="truncate">{userdata.name}</p>
-          {userdata.verified && <Statuser className="size-4" />}
+          {userdata.verified && <Statuser userId={userdata._id} className="size-4" />}
         </div>
         <p className="username text-sm">@{userdata.username}</p>
       </div>

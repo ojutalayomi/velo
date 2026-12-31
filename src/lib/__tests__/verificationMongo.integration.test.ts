@@ -9,6 +9,7 @@ import { ObjectId, type Db } from "mongodb";
 import { canRunMongod, startThrowawayMongod, type ThrowawayMongod } from "../devtools/throwawayMongod";
 import {
   applyForVerification,
+  badgesOf,
   cancelApplication,
   getVerificationStatus,
   grantByAdmin,
@@ -121,6 +122,8 @@ describeDb("verification on a real database", () => {
     paystack.charges.get(reference)!.status = "success";
     return reference;
   };
+  const approvedRow = async (set: { packageId: ObjectId }) =>
+    (await verificationCollections()).verifications.updateOne({ userId }, { $set: set });
   const moveEnd = async (ms: number) => {
     const expiresAt = new Date(Date.now() + ms);
     await (await verificationCollections()).verifications.updateOne({ userId }, { $set: { expiresAt } });
@@ -189,6 +192,22 @@ describeDb("verification on a real database", () => {
     expect(paystack.saved).toHaveLength(0);
     await settlePayment(await pay());
     expect((await user())!.verified).toBe(true);
+  });
+
+  it("shows the badge of the package someone is on, and follows a change to it", async () => {
+    const pkg = await addPackage(0, null);
+    await approved(pkg);
+    expect(await badgesOf([userId])).toEqual({}); // made before there was a choice: the usual tick
+    const { packages } = await verificationCollections();
+    await packages.updateOne({ _id: pkg._id }, { $set: { badge: "star:gold" } });
+    expect(await badgesOf([userId, String(new ObjectId())])).toEqual({ [userId]: "star:gold" });
+    expect((await getVerificationStatus(userId)).current!.badge).toBe("star:gold");
+    await grantByAdmin(userId);
+    expect(await badgesOf([userId])).toEqual({});
+    await approvedRow({ packageId: pkg._id });
+    expect(await badgesOf([userId])).toEqual({ [userId]: "star:gold" });
+    await revokeByAdmin(userId);
+    expect(await badgesOf([userId])).toEqual({});
   });
 
   it("reminds once per milestone", async () => {

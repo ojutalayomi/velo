@@ -645,7 +645,7 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
                   <div className="cursor-pointer" onClick={() => OnOpenSettings()}>
                     <div className="flex items-center text-left text-sm font-semibold">
                       <div className="truncate">{otherPerson?.name}</div>
-                      {otherPerson?.verified && <Statuser className="ml-1 size-4" />}
+                      {otherPerson?.verified && <Statuser userId={friendId} className="ml-1 size-4" />}
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       {onlineUsers.includes(otherPerson?._id as string)
@@ -804,7 +804,7 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
                     ) : (
                       <span className="mb-1 h-4 w-24 animate-pulse rounded bg-gray-200" />
                     )}
-                    {otherPerson?.verified && <Statuser className="size-4" />}
+                    {otherPerson?.verified && <Statuser userId={friendId} className="size-4" />}
                   </>
                 )}
               </p>

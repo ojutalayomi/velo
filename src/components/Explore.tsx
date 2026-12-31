@@ -1,5 +1,5 @@
 "use client";
-import { Play, Layers, RefreshCw, ArrowLeft, Heart, MessageCircle, Flame, TrendingUp, Users, BadgeCheck } from "lucide-react";
+import { Play, Layers, RefreshCw, ArrowLeft, Heart, MessageCircle, Flame, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -21,6 +21,7 @@ import type { ClientPostSchema } from "@/lib/types/type";
 import { trendHref, trendLabel } from "@/lib/trends";
 import { getServerTrendsState, getTrendsState, refreshTrends, subscribeTrends } from "@/lib/trendsClient";
 
+import { Statuser } from "@/components/VerificationComponent";
 import { ExploreSearchPanel } from "@/components/ExploreSearchPanel";
 import { ExploreStatusRail } from "@/components/status/ExploreStatusRail";
 
@@ -150,7 +151,7 @@ function PersonCard({
         </Avatar>
         <span className="flex max-w-[80%] items-center gap-1 text-sm font-semibold">
           <span className="truncate">{person.name || person.username}</span>
-          {person.verified && <BadgeCheck size={14} className="shrink-0 text-brand" />}
+          {person.verified && <Statuser userId={person._id} className="size-3.5 shrink-0" />}
         </span>
         <span className="max-w-[80%] truncate text-xs text-muted-foreground">@{person.username}</span>
         <span className="text-[11px] text-muted-foreground">

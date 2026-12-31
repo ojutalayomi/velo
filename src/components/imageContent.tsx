@@ -64,7 +64,7 @@ const ImageContent: React.FC<Props> = ({
           <div>
             <p className="flex items-center gap-1 text-sm font-bold dark:text-slate-200">
               {userdata.name ? userdata.name : `${userdata.firstname} ${userdata.lastname}`}
-              {userdata?.verified && <Statuser className="size-4" />}
+              {userdata?.verified && <Statuser userId={userdata._id} className="size-4" />}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400">
               @{userdata.username ? userdata.username : "useranme"}

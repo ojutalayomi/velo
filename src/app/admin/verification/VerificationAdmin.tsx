@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { BadgeMark } from "@/components/VerificationComponent";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { timeAgo } from "@/lib/adminFormat";
@@ -138,8 +139,9 @@ export default function VerificationAdmin() {
               {listing.packages.map((p) => (
                 <AdminRow key={p._id}>
                   <div className="min-w-[12rem] flex-1">
-                    <p className="font-medium">
+                    <p className="flex flex-wrap items-center gap-1 font-medium">
                       {p.name}
+                      <BadgeMark badge={p.badge} className="shrink-0" />
                       {p.kind === "organization" && <Badge>organization</Badge>}
                       <Badge tone={p.active ? "green" : "gray"}>{p.active ? "on" : "off"}</Badge>
                     </p>

@@ -151,7 +151,7 @@ const ChatProfileDialog: React.FC<{
           <div className="flex flex-col items-center gap-0.5 text-center">
             <DialogTitle className="flex items-center gap-1 text-xl">
               <span className="wrap-break-word">{chat.name}</span>
-              {chat.verified && <Statuser className="size-4 shrink-0" />}
+              {chat.verified && <Statuser userId={chat.participants.find((id) => id !== userdata._id)} className="size-4 shrink-0" />}
             </DialogTitle>
             <DialogDescription className="break-all text-sm">{subtitle}</DialogDescription>
           </div>
@@ -519,7 +519,7 @@ const Card: React.FC<Props> = ({ chat }) => {
                 <h2 className={cn("truncate", chat.unread > 0 ? "font-bold" : "font-semibold")}>
                   {chat.name + (chat.type === "Personal" ? " (You)" : "")}
                 </h2>
-                {chat.verified && <Statuser className="size-4 shrink-0" />}
+                {chat.verified && <Statuser userId={chat.participants.find((id) => id !== userdata._id)} className="size-4 shrink-0" />}
               </div>
               <span
                 className={cn(

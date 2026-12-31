@@ -548,7 +548,7 @@ const ChatPage = () => {
             <div className="cursor-pointer" onClick={() => options[0].action()}>
               <div className="flex items-center text-left text-sm font-semibold">
                 <div className="truncate">{chatData.name}</div>
-                {chatData.verified && <Statuser className="ml-1 size-4" />}
+                {chatData.verified && <Statuser userId={newPerson?._id} className="ml-1 size-4" />}
               </div>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {chatData.isGroup
@@ -624,7 +624,7 @@ const ChatPage = () => {
                       <span className="h-5 w-24 animate-pulse rounded bg-gray-200" />
                     )}
                   </h2>
-                  {chatData.verified && <Statuser className="size-4" />}
+                  {chatData.verified && <Statuser userId={newPerson?._id} className="size-4" />}
                 </>
               )}
             </div>

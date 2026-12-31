@@ -161,7 +161,7 @@ const ChatSettingsPage: React.FC = () => {
               />
             </Avatar>
           }
-          badge={convo.verified ? <Statuser className="size-5" /> : undefined}
+          badge={convo.verified ? <Statuser userId={convo.participants.find((id) => id !== userdata._id)} className="size-5" /> : undefined}
           name={convo.name}
           subtitle={
             convo.online ? (

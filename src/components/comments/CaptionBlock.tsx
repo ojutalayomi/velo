@@ -42,7 +42,7 @@ export function CaptionBlock({
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 text-sm font-semibold text-foreground">
             <span className="truncate">{post.NameOfPoster || post.Username}</span>
-            {post.Verified && <Statuser className="size-4 shrink-0" />}
+            {post.Verified && <Statuser userId={post.UserId} className="size-4 shrink-0" />}
           </p>
           <p className="truncate text-xs text-muted-foreground">
             @{post.Username || "username"} · {timeAgo(post.TimeOfPost)}

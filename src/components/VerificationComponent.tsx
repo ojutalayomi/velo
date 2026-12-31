@@ -1,70 +1,19 @@
+"use client";
+import { useBadge } from "@/lib/badgeStore";
 import { cn } from "@/lib/utils";
-import { cva, type VariantProps } from "class-variance-authority";
-import { ComponentPropsWithoutRef, forwardRef } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { BadgeInfo, BadgeX } from "lucide-react";
+import { BADGE_COLORS, BADGE_ICONS, DEFAULT_BADGE, readBadge } from "@/lib/verificationBadges";
 
-// Define variants using CVA
-const Variants = cva("", {
-  variants: {
-    variant: {
-      "not-verified": "border bg-background text-foreground",
-      warning: "group text-destructive-foreground",
-      verified: "group text-brand",
-    },
-  },
-  defaultVariants: {
-    variant: "verified",
-  },
-});
-
-const VerifiedIcon = forwardRef<SVGSVGElement, ComponentPropsWithoutRef<"svg">>(
-  ({ className, ...props }, ref) => (
-    <svg
-      ref={ref}
-      viewBox="0 0 24 24"
-      className={cn("w-4 h-4 text-brand fill-current", className)}
-      {...props}
-    >
-      <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.998-3.818-3.998-.47 0-.92.084-1.336.25C14.818 2.415 13.51 1.5 12 1.5s-2.816.917-3.437 2.25c-.415-.165-.866-.25-1.336-.25-2.11 0-3.818 1.79-3.818 4 0 .494.083.964.237 1.4-1.272.65-2.147 2.018-2.147 3.6 0 1.495.782 2.798 1.942 3.486-.02.17-.032.34-.032.514 0 2.21 1.708 4 3.818 4 .47 0 .92-.086 1.335-.25.62 1.334 1.926 2.25 3.437 2.25 1.512 0 2.818-.916 3.437-2.25.415.163.865.248 1.336.248 2.11 0 3.818-1.79 3.818-4 0-.174-.012-.344-.033-.513 1.158-.687 1.943-1.99 1.943-3.484zm-6.616-3.334l-4.334 6.5c-.145.217-.382.334-.625.334-.143 0-.288-.04-.416-.126l-.115-.094-2.415-2.415c-.293-.293-.293-.768 0-1.06s.768-.294 1.06 0l1.77 1.767 3.825-5.74c.23-.345.696-.436 1.04-.207.346.23.44.696.21 1.04z" />
+/** One particular badge. To show someone's own badge use `Statuser`. */
+export function BadgeMark({ badge, className }: { badge?: string; className?: string }) {
+  const { icon, color } = readBadge(badge) ?? readBadge(DEFAULT_BADGE)!;
+  return (
+    <svg viewBox="0 0 24 24" data-badge={`${icon}:${color}`} className={cn("size-4 fill-current", BADGE_COLORS[color].className, className)}>
+      <path fillRule="evenodd" clipRule="evenodd" d={BADGE_ICONS[icon].path} />
     </svg>
-  )
-);
-VerifiedIcon.displayName = "VerifiedIcon";
+  );
+}
 
-// Map variants to icons (all are components)
-const Icons = {
-  "not-verified": BadgeInfo,
-  warning: BadgeX,
-  verified: VerifiedIcon,
-} as const;
-
-// Define props type
-type StatuserProps = ComponentPropsWithoutRef<"svg"> &
-  VariantProps<typeof Variants> & {
-    tooltipContent?: {
-      status?: string;
-      footer?: string;
-    };
-  };
-
-export const Statuser = forwardRef<SVGSVGElement, StatuserProps>(
-  ({ variant = "verified", tooltipContent, ...props }, ref) => {
-    // Get the appropriate icon based on the variant
-    const Icon = Icons[variant!] || Icons.verified;
-
-    // Default tooltip content
-    const defaultTooltipContent = {
-      status: `Account verification status: ${variant?.toUpperCase()}`,
-      footer: "Verification done by © 2025 OyaGist",
-    };
-
-    const { status, footer } = tooltipContent || defaultTooltipContent;
-
-    return (
-      <Icon size={16} ref={ref} className={cn(Variants({ variant }), props.className)} {...props} />
-    );
-  }
-);
-
-Statuser.displayName = "Statuser";
+/** The verified badge beside a name: the one of the package that person (`userId`) is on. */
+export function Statuser({ userId, className }: { userId?: string; className?: string }) {
+  return <BadgeMark badge={useBadge(userId)} className={className} />;
+}

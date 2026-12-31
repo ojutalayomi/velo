@@ -176,7 +176,7 @@ export default function ProfileHeader({
         >
           <p className="flex items-center gap-1 font-semibold">
             <span className="truncate">{displayName}</span>
-            {profileData.verified && <Statuser className="size-4 shrink-0" />}
+            {profileData.verified && <Statuser userId={profileData._id} className="size-4 shrink-0" />}
           </p>
           <p className="text-xs text-gray-600 dark:text-gray-400">{postsLabel}</p>
         </div>
@@ -248,7 +248,7 @@ export default function ProfileHeader({
           <div ref={nameRef}>
             <div className="flex items-center gap-1">
               <h1 className="truncate text-xl font-bold dark:text-white">{profileData.name}</h1>
-              {profileData.verified && <Statuser className="size-4 shrink-0" />}
+              {profileData.verified && <Statuser userId={profileData._id} className="size-4 shrink-0" />}
               {profileData.verified && profileData.verifiedKind === "organization" && (
                 <span className="ml-1 shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
                   Organization

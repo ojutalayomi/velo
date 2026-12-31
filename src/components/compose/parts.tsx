@@ -63,7 +63,7 @@ export function PersonRow({
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1">
           <span className="truncate font-semibold text-foreground">{personName(person)}</span>
-          {person.verified ? <Statuser className="size-4 shrink-0" /> : null}
+          {person.verified ? <Statuser userId={person._id ? String(person._id) : undefined} className="size-4 shrink-0" /> : null}
         </span>
         {handle && <span className="block truncate text-sm text-muted-foreground">{handle}</span>}
       </span>

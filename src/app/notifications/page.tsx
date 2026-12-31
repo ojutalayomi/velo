@@ -86,15 +86,15 @@ const rowHover = "hover:bg-black/3 focus-visible:bg-black/3 dark:hover:bg-white/
  * The sentence, with the verified badge held to its last word: a badge that wraps onto a line of its
  * own looks like a mistake, so the last word and the badge move down together (`nowrap`).
  */
-function NotificationSentence({ text, verified }: { text: string; verified: boolean }) {
-  if (!verified) return <p className="font-medium text-foreground">{text}</p>;
+function NotificationSentence({ text, verifiedId }: { text: string; verifiedId?: string }) {
+  if (!verifiedId) return <p className="font-medium text-foreground">{text}</p>;
   const lastWord = text.lastIndexOf(" ") + 1;
   return (
     <p className="font-medium text-foreground">
       {text.slice(0, lastWord)}
       <span className="whitespace-nowrap">
         {text.slice(lastWord)}
-        <Statuser className="ml-1 inline-block size-4 align-text-bottom" />
+        <Statuser userId={verifiedId} className="ml-1 inline-block size-4 align-text-bottom" />
       </span>
     </p>
   );
@@ -102,7 +102,7 @@ function NotificationSentence({ text, verified }: { text: string; verified: bool
 
 function NotificationRow({ group, isNew }: { group: NotificationGroup; isNew: boolean }) {
   const actor = group.actors[0];
-  const verified = group.actors.some((item) => item.verified);
+  const verifiedId = group.actors.find((item) => item.verified)?.id;
   const { Icon, className: badgeColor } = BADGES[group.type] ?? FALLBACK_BADGE;
 
   return (
@@ -135,7 +135,7 @@ function NotificationRow({ group, isNew }: { group: NotificationGroup; isNew: bo
           </span>
         </div>
         <div className="min-w-0 flex-1">
-          <NotificationSentence text={formatNotificationText(group)} verified={verified} />
+          <NotificationSentence text={formatNotificationText(group)} verifiedId={verifiedId} />
           {group.snippet && (
             <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{group.snippet}</p>
           )}

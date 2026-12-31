@@ -278,7 +278,7 @@ function ReelSlide({
           <div>
             <p className="flex items-center gap-1 text-sm font-bold text-slate-200 dark:text-slate-200">
               {post.NameOfPoster ? post.NameOfPoster : ""}
-              {post?.Verified && <Statuser className="size-4" />}
+              {post?.Verified && <Statuser userId={post.UserId} className="size-4" />}
             </p>
             <p className="text-xs text-gray-500 dark:text-gray-400">
               @{post.Username ? post.Username : "username"}

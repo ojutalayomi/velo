@@ -111,7 +111,7 @@ export default function FollowRequestsPage() {
                     <div className="min-w-0">
                       <p className="flex items-center gap-1 font-semibold">
                         <span className="truncate">{person.name}</span>
-                        {person.verified && <Statuser className="size-4 shrink-0" />}
+                        {person.verified && <Statuser userId={person._id} className="size-4 shrink-0" />}
                       </p>
                       <p className="truncate text-sm text-gray-500 dark:text-gray-400">@{person.username}</p>
                     </div>

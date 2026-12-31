@@ -98,7 +98,7 @@ export function PeopleSearchResults({ query }: { query: string }) {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1">
                   <span className="truncate font-semibold text-zinc-900 dark:text-zinc-50">{user.name || user.username}</span>
-                  {user.verified ? <Statuser className="size-4 shrink-0" /> : null}
+                  {user.verified ? <Statuser userId={user._id} className="size-4 shrink-0" /> : null}
                 </span>
                 <span className="block truncate text-sm text-zinc-500">@{user.username}</span>
               </span>

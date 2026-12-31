@@ -2,6 +2,8 @@
  * The rules of verification: packages, applications and periods. Pure and client-safe; the database
  * side is `verification.ts`, the money side `verificationPayments.ts`.
  */
+import { DEFAULT_BADGE, readBadge } from "@/lib/verificationBadges";
+
 export type VerificationKind = "individual" | "organization";
 
 export const VERIFICATION_CURRENCY = "NGN";
@@ -27,6 +29,8 @@ export type PackageInput = {
   price: number;
   months: number | null;
   active: boolean;
+  /** Which badge people on it get ("shape:colour", see `verificationBadges.ts`). */
+  badge: string;
 };
 
 export type VerificationPackage = PackageInput & { _id: string };
@@ -54,12 +58,14 @@ export function parsePackage(input: unknown): Parsed<PackageInput> {
     return no("Enter a valid price.");
   }
   if (price > 0 && price < MIN_PAID_PRICE_KOBO) return no("A paid package must cost at least ₦100. Use 0 for free.");
+  const badge = raw.badge ?? DEFAULT_BADGE;
+  if (typeof badge !== "string" || !readBadge(badge)) return no("Choose a badge.");
   const months = raw.months ?? null;
   if (months !== null && !PERIOD_MONTHS.includes(months as 1)) return no("Choose how long the package lasts.");
   if (months === null && price > 0) return no("A paid package needs a length.");
   return {
     ok: true,
-    value: { name, description, kind: raw.kind, price, months: months as number | null, active: raw.active === true },
+    value: { name, description, kind: raw.kind, price, months: months as number | null, active: raw.active === true, badge },
   };
 }
 
@@ -154,6 +160,7 @@ export type VerificationStatus = {
   paymentsAvailable: boolean;
   current: {
     packageName: string;
+    badge: string;
     kind: VerificationKind;
     /** ISO date, or null when it does not end. */
     expiresAt: string | null;

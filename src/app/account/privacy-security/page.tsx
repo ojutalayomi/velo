@@ -18,6 +18,7 @@ import { useSocket } from "@/app/providers/SocketProvider";
 import { UserSettings } from "@/lib/types/type";
 import { updateSettings } from "@/redux/userSlice";
 import { PasskeyManager } from "@/components/passkey";
+import { DeleteAccountSetting } from "@/components/settings/DeleteAccountSetting";
 import { TwoFactorSetting } from "@/components/settings/TwoFactorSetting";
 import {
   activityLabel,
@@ -293,6 +294,8 @@ const PrivacySecurityPage = () => {
             </div>
           )}
         </SettingsGroup>
+
+        <DeleteAccountSetting />
       </main>
     </div>
   );

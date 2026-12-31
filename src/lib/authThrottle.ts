@@ -117,7 +117,7 @@ export function oauthThrottleRules(address: string): ThrottleRule[] {
  * consent. Both are signed and single-purpose, so guessing is not the worry; each call costs
  * database reads, and the second one can start a session.
  */
-export function emailLinkThrottleRules(step: "confirm-link" | "provider-consent" | "email-change-link", address: string): ThrottleRule[] {
+export function emailLinkThrottleRules(step: "confirm-link" | "provider-consent" | "email-change-link" | "keep-account-link", address: string): ThrottleRule[] {
   return whenKnown(address, [{ name: `${step}-address`, subject: address, limit: 30, windowSeconds: 10 * 60 }]);
 }
 
@@ -129,6 +129,14 @@ export function emailChangeThrottleRules(userId: string, address: string): Throt
   return [
     ...whenKnown(address, [{ name: "email-change-address", subject: address, limit: 30, windowSeconds: 60 * 60 }]),
     { name: "email-change-account", subject: userId, limit: 8, windowSeconds: 60 * 60 },
+  ];
+}
+
+/** Asking to delete the account: guesses at the password or emailed code, and (counted apart) codes sent. */
+export function accountDeletionThrottleRules(step: "confirm" | "code", userId: string, address: string): ThrottleRule[] {
+  return [
+    ...whenKnown(address, [{ name: `delete-${step}-address`, subject: address, limit: 30, windowSeconds: 60 * 60 }]),
+    { name: `delete-${step}-account`, subject: userId, limit: step === "code" ? 5 : 8, windowSeconds: 60 * 60 },
   ];
 }
 

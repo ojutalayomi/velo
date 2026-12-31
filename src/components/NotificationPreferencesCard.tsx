@@ -4,6 +4,7 @@ import { BellRing, Loader2, MessageSquare, MoonStar, Phone, ShieldCheck, UserPlu
 import { useCallback, useEffect, useState } from "react";
 
 import { setCallAlerts } from "@/lib/call/callAlerts";
+import { deviceTimezone, settleQuietHoursZone } from "@/lib/quietHoursZone";
 import type { DndWindow, NotificationPreferences } from "@/lib/types/type";
 
 const TYPE_OPTIONS = [
@@ -80,6 +81,8 @@ export default function NotificationPreferencesCard() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [timezones] = useState<string[]>(listTimezones);
+  /** False until a quiet hours time zone is saved: turning quiet hours on then uses this device's. */
+  const [timezoneChosen, setTimezoneChosen] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -87,10 +90,14 @@ export default function NotificationPreferencesCard() {
     fetch("/api/push/settings")
       .then(async (response) => {
         if (!response.ok) throw new Error("Failed to load notification settings");
-        return (await response.json()) as { preferences: NotificationPreferences };
+        const loaded = (await response.json()) as { preferences: NotificationPreferences; timezoneChosen?: boolean };
+        const settled = await settleQuietHoursZone(loaded).catch(() => null);
+        return { ...loaded, preferences: settled ?? loaded.preferences };
       })
       .then((body) => {
-        if (active) setPreferences(body.preferences);
+        if (!active) return;
+        setPreferences(body.preferences);
+        setTimezoneChosen(body.timezoneChosen !== false || body.preferences.dnd.enabled);
       })
       .catch(() => {
         if (active) setMessage({ tone: "error", text: "Could not load notification settings." });
@@ -213,7 +220,11 @@ export default function NotificationPreferencesCard() {
               checked={preferences.dnd.enabled}
               disabled={saving}
               label="Toggle quiet hours"
-              onChange={(value) => updateDnd({ enabled: value })}
+              onChange={(value) => {
+                const timezone = value && !timezoneChosen ? deviceTimezone() : undefined;
+                updateDnd({ enabled: value, ...(timezone ? { timezone } : {}) });
+                if (timezone) setTimezoneChosen(true);
+              }}
             />
           </div>
 
@@ -247,7 +258,8 @@ export default function NotificationPreferencesCard() {
                   onChange={(event) => updateDnd({ timezone: event.target.value })}
                   className="mt-1 w-full rounded-md border bg-white px-2 py-1.5 text-sm text-gray-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-slate-200"
                 >
-                  {timezones.map((zone) => (
+                  {/* The browser's list leaves some out ("UTC" in Chrome); the saved one must still show. */}
+                  {(timezones.includes(preferences.dnd.timezone) ? timezones : [preferences.dnd.timezone, ...timezones]).map((zone) => (
                     <option key={zone} value={zone}>
                       {zone}
                     </option>

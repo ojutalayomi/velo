@@ -173,6 +173,18 @@ export async function getNotificationPreferences(
   return mergeNotificationPreferences(settings?.notifications);
 }
 
+/** The settings, and whether the person has a quiet hours time zone saved (otherwise it is only the UTC default). */
+export async function getNotificationSettings(
+  userId: string
+): Promise<{ preferences: NotificationPreferences; timezoneChosen: boolean }> {
+  const db = await new MongoDBClient().init();
+  const settings = await db.userSettings().findOne({ userId });
+  return {
+    preferences: mergeNotificationPreferences(settings?.notifications),
+    timezoneChosen: isValidTimezone(settings?.notifications?.dnd?.timezone),
+  };
+}
+
 export async function updateNotificationPreferences(
   userId: string,
   patch: NotificationPreferencesPatch

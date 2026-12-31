@@ -7,7 +7,7 @@ import Wrapper from "./AccountComponentWrapper";
 import { Button } from "./ui/button";
 
 /**
- * The page behind the links in the email-change emails. Opening it changes nothing: the button does
+ * The page behind the links in the email-change and account-deletion emails. Opening it changes nothing: the button does
  * (a POST), so a mail scanner that opens links cannot confirm or cancel on anyone's behalf.
  */
 const COPY = {
@@ -25,6 +25,14 @@ const COPY = {
     intro: "Stop the request to change the email on your OyaGist account. If you did not make it, change your password too.",
     button: "Cancel the change",
     done: "The change was cancelled. Your email stays as it is. If this was not you, change your password now.",
+    again: { href: "/accounts/forgot-password", label: "Change my password" },
+  },
+  keep: {
+    endpoint: "/api/account/delete/cancel",
+    title: "Keep your account",
+    intro: "Stop the request to delete your OyaGist account. If you did not make it, change your password too.",
+    button: "Keep my account",
+    done: "Your account will not be deleted. If you did not ask for this, change your password now.",
     again: { href: "/accounts/forgot-password", label: "Change my password" },
   },
 } as const;

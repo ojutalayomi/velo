@@ -101,9 +101,11 @@ export default function PrivacyPage() {
         <p>
           We use industry-standard measures including encrypted connections, hashed passwords,
           passkey support and rate limiting. No system is perfectly secure, so please use a strong,
-          unique password or a passkey. We keep your data while your account is active and delete or
-          anonymise it within a reasonable time after you delete your account, unless the law
-          requires us to keep it.
+          unique password or a passkey. We keep your data while your account is active. When your
+          account is deleted, your profile, posts, comments, statuses and files on them are deleted.
+          Messages you sent stay in other people&apos;s chats, shown as from a deleted user. We keep
+          payment records and safety reports, which hold only an account number, where we need them
+          to meet legal duties or protect people.
         </p>
 
         <h2 id="choices">5. Your choices and rights</h2>
@@ -115,8 +117,9 @@ export default function PrivacyPage() {
           <li>Control who can contact you, and block accounts you don&apos;t want to hear from.</li>
           <li>Turn notifications on or off at any time in your browser or device.</li>
           <li>
-            Ask us to delete your account by emailing{" "}
-            <a href="mailto:support@oyagist.app">support@oyagist.app</a> from the address on your account.
+            Delete your account from{" "}
+            <Link href="/account/privacy-security">Privacy and security</Link>. It is deleted 14 days
+            after you ask, and you can change your mind until then.
           </li>
           <li>
             Depending on where you live (including under the Nigeria Data Protection Act), you may

@@ -29,6 +29,7 @@ import { canStartDm, privateAccountsOutOfReach, privateAddMessage } from "@/lib/
 import { forViewer } from "@/lib/participantView";
 import { isAllowedProfilePicture } from "@/lib/signupRules";
 import { storedSender, withSenders } from "@/lib/messageSender";
+import { DELETED_USER_NAME } from "@/lib/senderProfile";
 import { canShowLastSeen, usersHidingLastSeen } from "@/lib/userPrivacy";
 
 interface Payload {
@@ -113,7 +114,7 @@ const buildChatCopy = async (
     chatCopy.participants.map(async (participant, index) => {
       if (chatCopy.chatType === "DM" && participant.userId !== callerId) {
         const user = await func(participant.userId);
-        chatCopy.name[participant.userId] = user?.name ?? "";
+        chatCopy.name[participant.userId] = user ? (user.name ?? "") : DELETED_USER_NAME;
         chatCopy.participants[index].displayPicture = user?.displayPicture ?? "";
         chatCopy.participants[index].isBot = isBotAccount(user);
         if (await canShowLastSeen(participant.userId)) {
@@ -348,7 +349,7 @@ export const chatRepository = {
                     if (a.chatType === "DM") {
                       // Set the name for the other participant
                       if (participant.userId !== payload._id) {
-                        a.name[participant.userId] = user?.name ?? "";
+                        a.name[participant.userId] = user ? (user.name ?? "") : DELETED_USER_NAME;
                         // "Last seen" for a DM is the other person's last disconnect time.
                         if (!hidingLastSeen.has(participant.userId)) {
                           const lastSeen = (user as { lastSeen?: string } | null)?.lastSeen;

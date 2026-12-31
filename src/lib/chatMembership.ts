@@ -13,6 +13,14 @@ export async function isChatMember(db: MongoDBClient, chatId: string, userId: st
   return Boolean(participant);
 }
 
+/** Who runs a group after someone left: the admins still in it, or else the longest-standing member. */
+export function remainingAdmins(participants: { _id: unknown; userId: string }[], adminIds: string[]): string[] {
+  const left = adminIds.filter((userId) => participants.some((participant) => participant.userId === userId));
+  if (left.length > 0 || participants.length === 0) return left;
+  // ObjectIds sort chronologically.
+  return [[...participants].sort((a, b) => String(a._id).localeCompare(String(b._id)))[0].userId];
+}
+
 const indexPromises = new WeakMap<MongoClient, Map<string, Promise<void>>>();
 
 /**

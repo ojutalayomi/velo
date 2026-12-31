@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
 import {
-  getNotificationPreferences,
+  getNotificationSettings,
   parseNotificationPatch,
   updateNotificationPreferences,
 } from "@/lib/notificationSettings";
@@ -13,8 +13,7 @@ export async function GET() {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const preferences = await getNotificationPreferences(userId);
-  return NextResponse.json({ preferences });
+  return NextResponse.json(await getNotificationSettings(userId));
 }
 
 export async function PUT(request: Request) {

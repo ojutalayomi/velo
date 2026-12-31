@@ -9,6 +9,7 @@ import {
   ensureChatParticipantIndexes,
   isChatMember,
   isDuplicateMemberError,
+  remainingAdmins,
 } from "@/lib/chatMembership";
 import { forViewer } from "@/lib/participantView";
 import { storedSender } from "@/lib/messageSender";
@@ -174,23 +175,13 @@ const removeMembers = async (
   await db.chatParticipants().deleteMany({ chatId: id, userId: { $in: targets } });
   const participants = existing.filter((participant) => !targets.includes(participant.userId));
 
-  let nextAdminIds = adminIds.filter((userId) =>
-    participants.some((participant) => participant.userId === userId)
-  );
+  const nextAdminIds = remainingAdmins(participants, adminIds);
   let chatDeleted = false;
 
   if (participants.length === 0) {
     await deleteChatCompletely(db, id, { deleteObjects: deleteChatObjects });
-    nextAdminIds = [];
     chatDeleted = true;
   } else {
-    if (nextAdminIds.length === 0) {
-      // ObjectIds sort chronologically, so the longest-standing member inherits the group.
-      const successor = [...participants].sort((a, b) =>
-        String(a._id).localeCompare(String(b._id))
-      )[0];
-      nextAdminIds = [successor.userId];
-    }
     if (nextAdminIds.join(",") !== adminIds.join(",")) {
       await db.chats().updateOne({ _id: chat._id }, { $set: { adminIds: nextAdminIds } });
     }

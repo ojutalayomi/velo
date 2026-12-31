@@ -23,12 +23,15 @@ export interface Account {
  */
 export const storedSender = (sender: { id: string }) => ({ id: sender.id }) as MessageSender;
 
+/** Shown where an account used to be. */
+export const DELETED_USER_NAME = "Deleted user";
+
 /** The sender to show: the current account wins; a stored copy only fills in for a missing account. */
 export function mergeSender(stored: Partial<MessageSender> & { id: string }, account?: Account | null): MessageSender {
   if (!account) {
     return {
       id: stored.id,
-      name: stored.name || "Deleted user",
+      name: stored.name || DELETED_USER_NAME,
       displayPicture: stored.displayPicture ?? "",
       username: stored.username ?? "",
       verified: stored.verified ?? false,

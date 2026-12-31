@@ -107,8 +107,8 @@ export default function TermsPage() {
 
         <h2 id="termination">9. Ending your use</h2>
         <p>
-          You can stop using OyaGist at any time, and ask us to delete your account by emailing{" "}
-          <a href="mailto:support@oyagist.app">support@oyagist.app</a> from the address on your account. Sections that by
+          You can stop using OyaGist or delete your account at any time from{" "}
+          <Link href="/account/privacy-security">Privacy and security</Link>. Sections that by
           their nature should survive (such as 3, 6 and 8) will continue after termination.
         </p>
 

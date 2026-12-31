@@ -9,7 +9,6 @@ import {
   HelpCircle,
   Mail,
   MessageCircle,
-  Phone,
   ChevronDown,
   ChevronUp,
   FileText,
@@ -44,7 +43,7 @@ const HelpSupportPage = () => {
     {
       question: "How do I delete my account?",
       answer:
-        "You can't delete it from the app yet. Email support@oyagist.app from the address on your account and ask us to delete it. Deleting an account can't be undone.",
+        "Go to Settings > Privacy and security > Delete account. Your account is deleted 14 days later, and you can change your mind until then. After that it can't be undone.",
     },
   ];
 
@@ -98,17 +97,7 @@ const HelpSupportPage = () => {
 
       <main className="max-w-4xl mx-auto p-4 space-y-6 mb-16 tablets:mb-0">
         {/* Quick Support Options */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <a
-            href="tel:+1234567890"
-            className="bg-white dark:bg-zinc-800 p-6 rounded-xl shadow-xs hover:shadow-md transition-shadow flex flex-col items-center text-center"
-          >
-            <Phone className="w-8 h-8 text-green-500 mb-2" />
-            <h3 className="font-medium text-gray-900 dark:text-white">Phone Support</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Call us 24/7</p>
-            <p className="text-sm font-medium text-blue-600 dark:text-blue-400">+1 (234) 567-890</p>
-          </a>
-
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <a
             href="mailto:support@oyagist.app"
             className="bg-white dark:bg-zinc-800 p-6 rounded-xl shadow-xs hover:shadow-md transition-shadow flex flex-col items-center text-center"
@@ -122,13 +111,13 @@ const HelpSupportPage = () => {
           </a>
 
           <a
-            href="#live-chat"
+            href="#ticket"
             className="bg-white dark:bg-zinc-800 p-6 rounded-xl shadow-xs hover:shadow-md transition-shadow flex flex-col items-center text-center"
           >
             <MessageCircle className="w-8 h-8 text-purple-500 mb-2" />
-            <h3 className="font-medium text-gray-900 dark:text-white">Live Chat</h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Chat with us</p>
-            <p className="text-sm font-medium text-green-600 dark:text-green-400">Available Now</p>
+            <h3 className="font-medium text-gray-900 dark:text-white">Support ticket</h3>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Tell us what went wrong</p>
+            <p className="text-sm font-medium text-blue-600 dark:text-blue-400">We reply by email</p>
           </a>
         </section>
 
@@ -165,7 +154,7 @@ const HelpSupportPage = () => {
         </section>
 
         {/* Support Ticket Form */}
-        <section className="bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-xs">
+        <section id="ticket" className="scroll-mt-16 bg-white dark:bg-zinc-800 rounded-xl p-6 shadow-xs">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
             Submit a Support Ticket
           </h2>
@@ -232,27 +221,15 @@ const HelpSupportPage = () => {
             Additional Resources
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
             <a
               href="/help-center.html"
               className="flex items-center gap-2 p-4 bg-gray-50 dark:bg-zinc-700 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-600 transition-colors"
             >
               <FileText className="w-5 h-5 text-blue-500" />
               <div>
-                <h3 className="font-medium text-gray-900 dark:text-white">Documentation</h3>
+                <h3 className="font-medium text-gray-900 dark:text-white">Help center</h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400">Read our detailed guides</p>
-              </div>
-              <ExternalLink className="w-4 h-4 text-gray-400 ml-auto" />
-            </a>
-
-            <a
-              href="#community"
-              className="flex items-center gap-2 p-4 bg-gray-50 dark:bg-zinc-700 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-600 transition-colors"
-            >
-              <MessageCircle className="w-5 h-5 text-purple-500" />
-              <div>
-                <h3 className="font-medium text-gray-900 dark:text-white">Community Forum</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Join the discussion</p>
               </div>
               <ExternalLink className="w-4 h-4 text-gray-400 ml-auto" />
             </a>

@@ -33,6 +33,7 @@ const EXEMPT_PREFIXES = [
   "/api/socket-token",
   "/api/forgot-password",
   "/api/account/email/cancel",
+  "/api/account/delete", // leaving, or changing your mind, is always possible
   "/api/reset-password",
   "/api/admin",
   "/api/site-status",

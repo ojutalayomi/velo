@@ -48,6 +48,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Statuser } from "@/components/VerificationComponent";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { submitFollowUpdate } from "@/lib/followApi";
 import { getPost } from "@/lib/getStatus";
 import { togglePostBookmark, togglePostLike } from "@/lib/postSocialActions";
@@ -671,7 +672,7 @@ const PostCard = ({ postData, showMedia = true, showMoreInfo = false, threadInde
               >
                 {data.NameOfPoster}
               </Link>
-              {data.Verified ? <Statuser userId={data.UserId} className="size-4 shrink-0" /> : null}
+              {data.Verified ? <VerifiedBadge userId={data.UserId} name={data.NameOfPoster} className="size-4 shrink-0" /> : null}
             </div>
             <div className="truncate text-sm text-muted-foreground">
               @{data.Username}

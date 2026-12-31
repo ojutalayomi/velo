@@ -5,15 +5,17 @@ import {
   Image,
   FileText,
   LockKeyhole,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { JSX, useMemo, useState } from "react";
+import { JSX, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import type SwiperCore from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 import "swiper/css";
 
+import { AffiliateList } from "@/components/AffiliateList";
 import PostCard from "@/components/PostCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,10 +25,12 @@ import { RootState } from "@/redux/store";
 import { cn } from "@/lib/utils";
 import ThreadsSlide from "@/templates/ThreadSlides";
 
-type ID = "comment" | "post" | "share" | "media" | "bookmark";
+type ID = "comment" | "post" | "share" | "media" | "bookmark" | "affiliate";
 // Tab sections
 const tabs: { id: ID; label: string; icon: LucideIcon }[] = [
   { id: "post", label: "Posts", icon: FileText },
+  // Verified organizations only.
+  { id: "affiliate", label: "Affiliates", icon: Users },
   { id: "share", label: "Shares", icon: Share2 },
   { id: "comment", label: "Comments", icon: MessageSquare },
   { id: "bookmark", label: "Bookmarks", icon: BookmarkPlus },
@@ -49,14 +53,32 @@ export default function ContentSection({
   const userdata = useSelector((state: RootState) => state.user.userdata);
   const [swiper, setSwiper] = useState<SwiperCore | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  // The list is fetched the first time its tab is opened.
+  const [affiliatesOpened, setAffiliatesOpened] = useState(false);
   const router = useRouter();
+
+  // Swiper measures a page when it is opened. The affiliates arrive (and are searched) after that, so
+  // it has to measure again or the end of the list is cut off.
+  const affiliatesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = affiliatesRef.current;
+    if (!affiliatesOpened || !swiper || !el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (!swiper.destroyed) swiper.updateAutoHeight();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [affiliatesOpened, swiper]);
 
   // Private tabs are removed on other users' profiles.
   const isOwnProfile = userdata._id === profileData._id?.toString();
+  const isOrganization = profileData.verified === true && profileData.verifiedKind === "organization";
   const visibleTabs = useMemo(
     () =>
-      tabs.filter((tab) => isOwnProfile || !["bookmark", "share", "comment"].includes(tab.id)),
-    [isOwnProfile]
+      tabs.filter((tab) =>
+        tab.id === "affiliate" ? isOrganization : isOwnProfile || !["bookmark", "share", "comment"].includes(tab.id)
+      ),
+    [isOwnProfile, isOrganization]
   );
 
   const filterPosts = (type: ID) => {
@@ -107,7 +129,8 @@ export default function ContentSection({
               )}
             >
               <tab.icon className="size-4 shrink-0" />
-              {active && <span className="truncate text-sm">{tab.label}</span>}
+              {/* Named even when closed, where there is room: it is how people check who belongs. */}
+              {(active || (tab.id === "affiliate" && visibleTabs.length <= 3)) && <span className="truncate text-sm">{tab.label}</span>}
             </button>
           );
         })}
@@ -116,7 +139,10 @@ export default function ContentSection({
       {/* Every tab's page is rendered, so a partial swipe shows the next one instead of a blank. */}
       <Swiper
         onSwiper={setSwiper}
-        onSlideChange={(s) => setActiveIndex(s.activeIndex)}
+        onSlideChange={(s) => {
+          setActiveIndex(s.activeIndex);
+          if (visibleTabs[s.activeIndex]?.id === "affiliate") setAffiliatesOpened(true);
+        }}
         slidesPerView={1}
         spaceBetween={10}
         autoHeight
@@ -126,6 +152,22 @@ export default function ContentSection({
         className="w-full"
       >
         {visibleTabs.map((tab) => {
+          if (tab.id === "affiliate") {
+            return (
+              <SwiperSlide key={tab.id} data-label={tab.label}>
+                <div role="tabpanel" ref={affiliatesRef}>
+                  {affiliatesOpened && <AffiliateList username={profileData.username} name={profileData.name} />}
+                  {affiliatesOpened && isOwnProfile && (
+                    <div className="flex justify-center pb-8">
+                      <Button type="button" variant="outline" onClick={() => router.push("/account/affiliation")}>
+                        Manage affiliates
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </SwiperSlide>
+            );
+          }
           const filteredPosts = filterPosts(tab.id);
           const isMediaGrid = tab.id === "media" && filteredPosts.length > 0;
           return (
@@ -158,7 +200,7 @@ export default function ContentSection({
           );
         })}
       </Swiper>
-      {postsHasMore && onLoadMorePosts ? (
+      {postsHasMore && onLoadMorePosts && visibleTabs[activeIndex]?.id !== "affiliate" ? (
         <div className="flex justify-center pb-8 pt-2">
           <Button
             type="button"

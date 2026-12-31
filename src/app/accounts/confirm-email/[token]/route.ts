@@ -59,6 +59,9 @@ export async function GET(request: Request) {
     const browserSecret = (await cookies()).get(SIGNUP_COOKIE)?.value;
     const sameBrowser = secretMatches(browserSecret, (user as { signupNonceHash?: string }).signupNonceHash);
 
+    // Both endings offer an organization the way to verification.
+    const forOrganization = user.accountType === "organization" ? "for=organization" : "";
+
     if (!sameBrowser) {
       // Confirm the address, discard the password that came with the sign-up, and let them choose
       // their own. Nobody who signed the account up with someone else's address keeps access.
@@ -75,7 +78,7 @@ export async function GET(request: Request) {
         }
       );
       const response = NextResponse.redirect(
-        `${BaseUrl}accounts/reset-password?token=${resetSecret}&welcome=1`
+        `${BaseUrl}accounts/reset-password?token=${resetSecret}&welcome=1${forOrganization ? `&${forOrganization}` : ""}`
       );
       response.cookies.set(SIGNUP_COOKIE, "", { path: SIGNUP_COOKIE_PATH, maxAge: 0 });
       return response;
@@ -102,7 +105,7 @@ export async function GET(request: Request) {
 
     await sendConfirmationEmail(user.email, user.firstname, user.lastname, user.username);
     const response = NextResponse.redirect(
-      BaseUrl + "accounts/confirm-email/success" + (user.accountType === "organization" ? "?for=organization" : "")
+      BaseUrl + "accounts/confirm-email/success" + (forOrganization ? `?${forOrganization}` : "")
     );
     response.cookies.set(SIGNUP_COOKIE, "", { path: SIGNUP_COOKIE_PATH, maxAge: 0 });
     return response;

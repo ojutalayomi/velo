@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Statuser } from "@/components/VerificationComponent";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { UserData } from "@/lib/types/user";
 import { cn } from "@/lib/utils";
 import { verifiedLabel } from "@/lib/verificationRules";
@@ -251,7 +252,7 @@ export default function ProfileHeader({
           <div ref={nameRef}>
             <div className="flex items-center gap-1">
               <h1 className="truncate text-xl font-bold dark:text-white">{profileData.name}</h1>
-              {profileData.verified && <Statuser userId={profileData._id} className="size-4 shrink-0" />}
+              {profileData.verified && <VerifiedBadge userId={String(profileData._id)} name={displayName} className="size-4 shrink-0" />}
               {label && (
                 <span className="ml-1 shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
                   {label}

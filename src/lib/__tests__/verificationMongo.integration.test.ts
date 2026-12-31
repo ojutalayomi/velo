@@ -29,6 +29,7 @@ import {
   verificationCollections,
   type PackageDoc,
 } from "../verification";
+import { verificationAbout } from "../verificationAbout";
 import { checkout, settlePayment, sweepVerifications } from "../verificationPayments";
 import adminVerification from "@/pages/api/admin/verification";
 import updateProfile from "@/pages/api/user/update";
@@ -374,6 +375,33 @@ describeDb("verification on a real database", () => {
       expect(await user()).toMatchObject({ verified: true, verifiedKind: "organization", verifiedGovernment: true });
       await moveEnd(5 * DAY);
       expect(await status()).toMatchObject({ canApply: true, canCheckout: false });
+    });
+  });
+
+  describe("what a badge says when it is tapped", () => {
+    it("tells the type and the date after an approval, and nothing about the package or its end", async () => {
+      await approved(await addPackage(0, 12, "organization"));
+      const about = await verificationAbout(userId);
+      expect(about).toEqual({
+        name: "Ada Obi", username: "ada", type: "Organization", organization: true, reviewed: true,
+        since: (await row())!.startedAt.toISOString(),
+      });
+    });
+
+    it("claims no review or date for a badge older than the records, and no review for one given by hand", async () => {
+      const { users } = await verificationCollections();
+      await users.updateOne({ _id: new ObjectId(userId) }, { $set: { verified: true } });
+      expect(await verificationAbout(userId)).toMatchObject({ type: "Individual", since: null, reviewed: false });
+      await grantByAdmin(userId);
+      expect(await verificationAbout(userId)).toMatchObject({ since: expect.any(String), reviewed: false });
+    });
+
+    it("says nothing about an account without a badge, a suspended one, or a wrong id", async () => {
+      expect(await verificationAbout(userId)).toBeNull();
+      expect(await verificationAbout("nope")).toBeNull();
+      await approved(await addPackage(0, null));
+      await (await verificationCollections()).users.updateOne({ _id: new ObjectId(userId) }, { $set: { suspended: true } });
+      expect(await verificationAbout(userId)).toBeNull();
     });
   });
 

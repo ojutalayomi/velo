@@ -155,3 +155,10 @@ it("points an organization to verification once it is confirmed", async () => {
   users.docs[0].accountType = "organization";
   expect((await click(token)).location).toBe("https://velo.test/accounts/confirm-email/success?for=organization");
 });
+
+it("points an organization there from another browser too, once it has chosen a password", async () => {
+  users.docs[0].accountType = "organization";
+  const { location } = await click(token);
+  expect(location).toMatch(/\/accounts\/reset-password\?token=[^&]+&welcome=1&for=organization$/);
+  expect(setSession).not.toHaveBeenCalled();
+});

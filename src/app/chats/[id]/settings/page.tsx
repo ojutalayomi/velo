@@ -22,7 +22,7 @@ import {
 } from "@/components/chat-settings/primitives";
 import { Switch } from "@/components/ui";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Statuser } from "@/components/VerificationComponent";
+import { VerifiedBadge } from "@/components/VerifiedBadge";
 import { useNavigateWithHistory } from "@/hooks/useNavigateWithHistory";
 import ChatRepository from "@/lib/class/ChatRepository";
 import ChatSystem from "@/lib/class/chatSystem";
@@ -161,7 +161,7 @@ const ChatSettingsPage: React.FC = () => {
               />
             </Avatar>
           }
-          badge={convo.verified ? <Statuser userId={convo.participants.find((id) => id !== userdata._id)} className="size-5" /> : undefined}
+          badge={convo.verified ? <VerifiedBadge userId={convo.participants.find((id) => id !== userdata._id) ?? ""} name={convo.name} className="size-5" /> : undefined}
           name={convo.name}
           subtitle={
             convo.online ? (

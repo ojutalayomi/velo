@@ -7,12 +7,16 @@ import Wrapper from "./AccountComponentWrapper";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
+import { accountLinks } from "@/lib/accountLinks";
 import { isValidPassword, PASSWORD_RULE_MESSAGE } from "@/lib/passwordPolicy";
 
 const ResetPassword: React.FC = () => {
   const params = useSearchParams();
   const token = params?.get("token") ?? "";
   const welcome = params?.get("welcome") === "1";
+
+  // An organization that just signed up: the way to its badge, through the sign-in it needs first.
+  const organization = welcome && params?.get("for") === "organization";
 
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -83,9 +87,24 @@ const ResetPassword: React.FC = () => {
         done ? (
           <div className="space-y-3">
             <p className="text-sm" role="status">{done}</p>
+            {organization && (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  Apply for verification to get a badge and the Organization label on your profile. We&apos;ll ask you to
+                  sign in first.
+                </p>
+                <Button
+                  render={<Link href={accountLinks("/account/verification").login} />}
+                  className="h-10 w-full bg-brand font-semibold text-white hover:bg-brand/90"
+                >
+                  Apply for verification
+                </Button>
+              </>
+            )}
             <Button
               render={<Link href="/accounts/login" />}
-              className="h-10 w-full bg-brand font-semibold text-white hover:bg-brand/90"
+              variant={organization ? "outline" : "default"}
+              className={organization ? "h-10 w-full font-semibold" : "h-10 w-full bg-brand font-semibold text-white hover:bg-brand/90"}
             >
               Sign in
             </Button>

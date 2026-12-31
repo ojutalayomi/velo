@@ -57,6 +57,20 @@ describe("ResetPassword", () => {
     await screen.findByText(/password has been changed/i);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ token: "a".repeat(43), password: "N3w!Passw0rd#2026" });
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/accounts/login");
+    expect(screen.queryByRole("link", { name: "Apply for verification" })).toBeNull();
+  });
+
+  it("offers an organization that just signed up the way to verification, through sign-in", async () => {
+    mockQuery += "&welcome=1&for=organization";
+    resetApi(VALID, { ok: true, body: { message: "Your password has been changed. You can sign in now." } });
+    render(<ResetPassword />);
+    await screen.findByLabelText("New password");
+    fill("N3w!Passw0rd#2026", "N3w!Passw0rd#2026");
+    expect(await screen.findByRole("link", { name: "Apply for verification" })).toHaveAttribute(
+      "href",
+      "/accounts/login?backto=%2Faccount%2Fverification"
+    );
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/accounts/login");
   });
 
   it("does not call the server when the passwords differ or are weak", async () => {

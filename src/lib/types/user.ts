@@ -78,13 +78,21 @@ export interface User {
   verified: boolean;
   /** Who the badge is for; only set while verified. */
   verifiedKind?: "individual" | "organization";
+  verifiedGovernment?: boolean;
   website?: string;
   accountType: AccountType;
   passkeys?: PasskeyCredential[]; // WebAuthn credentials
 }
 
+/** Someone as affiliation lists show them. */
+export type AffiliatePerson = { _id: string; name: string; username: string; displayPicture: string; verified: boolean };
+
 export interface UserData extends User {
   _id: string;
+  /** Profile page only: the verified organization this person belongs to. */
+  affiliation?: AffiliatePerson;
+  /** Profile page only, for verified organizations: how many people it lists. */
+  affiliateCount?: number;
 }
 
 export interface UserDataPartial extends Partial<UserData> {

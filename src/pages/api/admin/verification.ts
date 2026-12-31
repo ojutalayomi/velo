@@ -3,7 +3,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { logAdminAction, requireAdmin } from "@/lib/admin";
 import { isPaystackConfigured } from "@/lib/paystack";
-import { publicPackage, reviewApplication, reviewNames, verificationCollections } from "@/lib/verification";
+import { publicPackage, relabelPackage, reviewApplication, reviewNames, verificationCollections } from "@/lib/verification";
 import { accountNames, parsePackage, type AccountNames } from "@/lib/verificationRules";
 
 const PAGE_SIZE = 20;
@@ -53,6 +53,9 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       const users = await all.users
         .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { username: 1, name: 1, firstname: 1, lastname: 1, displayPicture: 1, time: 1 } })
         .toArray();
+      const running = new Set(
+        (await all.verifications.find({ userId: { $in: ids }, active: true }, { projection: { userId: 1 } }).toArray()).map((v) => v.userId)
+      );
       const byId = new Map(users.map((u) => [String(u._id), u]));
       const names = new Map(packages.map((p) => [String(p._id), p.name]));
       return res.status(200).json({
@@ -63,6 +66,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
           displayPicture: byId.get(r.userId)?.displayPicture ?? "",
           packageName: names.get(String(r.packageId)) ?? "",
           kind: r.kind,
+          renewal: r.status === "pending" && running.has(r.userId),
           fullName: r.fullName,
           organization: r.organization,
           reason: r.reason,
@@ -135,6 +139,7 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
         void _kind;
         doc = _id && (await all.packages.findOneAndUpdate({ _id }, { $set: { ...changes, updatedAt: now } }, { returnDocument: "after" }));
         if (!doc) return res.status(404).json({ message: "Package not found" });
+        await relabelPackage(doc._id, value.government);
       }
       await logAdminAction({
         adminId: admin._id,

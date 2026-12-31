@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 
+import { profileAffiliation } from "@/lib/affiliations";
 import { verifyToken } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
 import { hasRequest } from "@/lib/followRequests";
@@ -73,13 +74,14 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       // doesn't have to guess it from however many posts happen to be loaded.
       const authorId = user._id.toString();
       const readable = await readablePostsFilter(db, payload?._id);
-      const [ownPosts, quotePosts] = await Promise.all([
+      const [affiliation, ownPosts, quotePosts] = await Promise.all([
+        profileAffiliation(user),
         db.posts().countDocuments({ UserId: authorId, Type: "post", hidden: { $ne: true }, ...readable }),
         db.postsShares().countDocuments({ UserId: authorId, Type: "quote", hidden: { $ne: true }, ...readable }),
       ]);
       const postCount = ownPosts + quotePosts;
 
-      return res.status(200).json({ ...profile, postCount });
+      return res.status(200).json({ ...profile, ...affiliation, postCount });
     } catch (error) {
       console.error("Error:", error);
       return res.status(500).json({ message: "Internal Server Error" });

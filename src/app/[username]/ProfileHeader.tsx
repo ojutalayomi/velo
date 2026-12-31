@@ -11,6 +11,7 @@ import {
   MapPin,
   MessageCircle,
   Plus,
+  Users,
 } from "lucide-react";
 import NextLink from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Statuser } from "@/components/VerificationComponent";
 import { UserData } from "@/lib/types/user";
 import { cn } from "@/lib/utils";
+import { verifiedLabel } from "@/lib/verificationRules";
 import { formatNo, timeFormatter } from "@/templates/PostProps";
 
 import ProfileMenu from "./ProfileMenu";
@@ -142,6 +144,7 @@ export default function ProfileHeader({
     profileData.firstname && profileData.lastname
       ? profileData.firstname[0] + profileData.lastname[0]
       : displayName.slice(0, 2);
+  const label = verifiedLabel(profileData);
   const followers = profileData.followers ?? 0;
   const following = profileData.following ?? 0;
   const postsLabel = `${postCount} ${plural(postCount, "post", "posts")}`;
@@ -249,14 +252,38 @@ export default function ProfileHeader({
             <div className="flex items-center gap-1">
               <h1 className="truncate text-xl font-bold dark:text-white">{profileData.name}</h1>
               {profileData.verified && <Statuser userId={profileData._id} className="size-4 shrink-0" />}
-              {profileData.verified && profileData.verifiedKind === "organization" && (
+              {label && (
                 <span className="ml-1 shrink-0 rounded-full bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand">
-                  Organization
+                  {label}
                 </span>
               )}
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400">@{profileData.username}</p>
           </div>
+
+          {profileData.affiliation && (
+            <NextLink
+              href={`/${profileData.affiliation.username}`}
+              className="mt-1.5 flex w-fit max-w-full items-center gap-1.5 text-sm hover:underline dark:text-gray-200"
+            >
+              <Avatar className="size-5 rounded-md">
+                <AvatarImage src={profileData.affiliation.displayPicture} alt="" />
+                <AvatarFallback className="rounded-md text-[10px]">{profileData.affiliation.name.charAt(0)}</AvatarFallback>
+              </Avatar>
+              <span className="truncate">
+                Affiliated with <span className="font-medium">{profileData.affiliation.name}</span>
+              </span>
+            </NextLink>
+          )}
+          {!!profileData.affiliateCount && (
+            <NextLink
+              href={`/${profileData.username}/affiliates`}
+              className="mt-1.5 flex w-fit items-center gap-1.5 text-sm hover:underline dark:text-gray-200"
+            >
+              <Users className="size-4" />
+              {formatNo(profileData.affiliateCount)} {plural(profileData.affiliateCount, "affiliate", "affiliates")}
+            </NextLink>
+          )}
 
           {profileData.bio && (
             <p className="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed text-gray-800 dark:text-gray-200">

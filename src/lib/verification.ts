@@ -9,6 +9,7 @@ import {
   canRenew,
   nextExpiry,
   REAPPLY_AFTER_MS,
+  renewWindow,
   sameNames,
   type AccountNames,
   type ApplicationInput,
@@ -29,8 +30,8 @@ import {
  */
 export type NameCheck = AccountNames & { status: "waiting" | "refused"; note?: string; at: Date };
 
-/** `badge` is missing on packages made before there was a choice. */
-export type PackageDoc = Omit<PackageInput, "badge"> & { badge?: string; _id: ObjectId; createdAt: Date; updatedAt: Date };
+/** `badge` and `government` are missing on packages made before they existed. */
+export type PackageDoc = Omit<PackageInput, "badge" | "government"> & { badge?: string; government?: boolean; _id: ObjectId; createdAt: Date; updatedAt: Date };
 
 export type RequestDoc = ApplicationInput & {
   _id: ObjectId;
@@ -63,6 +64,9 @@ export type VerificationDoc = {
   reminded?: string[];
   autoRenew?: AutoRenew;
   endedAt?: Date;
+  government?: boolean;
+  /** The application behind the period that runs now. */
+  requestId?: ObjectId;
   approvedName?: AccountNames;
   /** The new name an admin has to look at, or has refused. */
   nameCheck?: NameCheck;
@@ -136,6 +140,7 @@ export const publicPackage = (doc: PackageDoc): VerificationPackage => ({
   months: doc.months,
   active: doc.active,
   badge: doc.badge ?? DEFAULT_BADGE,
+  government: doc.government === true,
 });
 
 /**
@@ -173,7 +178,7 @@ async function syncBadge({ verifications, users }: VerificationCollections, user
     // Only for the name just checked: a rename in between must not end up with the badge.
     const result = await users.updateOne(
       { _id, name: user.name ?? null, username: user.username ?? null },
-      { $set: { verified: true, verifiedKind: row.kind } }
+      { $set: { verified: true, verifiedKind: row.kind, verifiedGovernment: row.government === true } }
     );
     if (result.matchedCount) return;
   }
@@ -181,8 +186,8 @@ async function syncBadge({ verifications, users }: VerificationCollections, user
 }
 
 const NAME_FIELDS = { name: 1, firstname: 1, lastname: 1, username: 1 };
-const NO_BADGE = { $set: { verified: false }, $unset: { verifiedKind: "" as const } };
-const BY_ADMIN = { source: "admin", kind: "individual", packageName: "Verified by OyaGist", expiresAt: null } as const;
+const NO_BADGE = { $set: { verified: false }, $unset: { verifiedKind: "" as const, verifiedGovernment: "" as const } };
+const BY_ADMIN = { source: "admin", kind: "individual", packageName: "Verified by OyaGist", expiresAt: null, government: false } as const;
 
 /** Writes to someone's row, making one that gives no badge by itself when there is none. */
 async function setOnRow({ verifications }: VerificationCollections, userId: string, set: Partial<VerificationDoc>, unset: "nameCheck"[] = []) {
@@ -281,7 +286,7 @@ export async function grantByAdmin(userId: string): Promise<void> {
     {
       $set: { ...BY_ADMIN, active: true, startedAt: new Date(), approvedName },
       $setOnInsert: { references: [] },
-      $unset: { autoRenew: "", endedAt: "", packageId: "", nameCheck: "" },
+      $unset: { autoRenew: "", endedAt: "", packageId: "", requestId: "", nameCheck: "" },
     },
     { upsert: true }
   );
@@ -314,6 +319,8 @@ export async function extendVerification(
     reference: string;
     source: "free" | "paid";
     kind: VerificationKind;
+    government: boolean;
+    requestId: ObjectId;
     packageId: ObjectId;
     packageName: string;
     months: number | null;
@@ -337,6 +344,8 @@ export async function extendVerification(
       active: true,
       source: input.source,
       kind: input.kind,
+      government: input.government,
+      requestId: input.requestId,
       packageId: input.packageId,
       packageName: input.packageName,
       startedAt: running?.startedAt ?? now,
@@ -382,7 +391,7 @@ export async function endExpired(now: Date = new Date(), limit = 200): Promise<n
     );
     if (!result.modifiedCount) continue;
     await syncBadge(all, row.userId);
-    await sendVerificationMail(row.userId, { kind: "ended", packageName: row.packageName });
+    await sendVerificationMail(row.userId, { kind: "ended", packageName: row.packageName, review: row.government === true });
     ended++;
   }
   return ended;
@@ -398,6 +407,22 @@ async function latestRequest({ requests }: VerificationCollections, userId: stri
 const reapplyDate = (request: RequestDoc | null): Date | null =>
   request?.status === "rejected" && request.reviewedAt ? new Date(request.reviewedAt.getTime() + REAPPLY_AFTER_MS) : null;
 
+/**
+ * A government approval is good for one period: whether this one has been used. Rows from before
+ * that was written down are told apart by date.
+ */
+export const isSpent = (row: VerificationDoc | null, request: RequestDoc): boolean =>
+  !!row && (row.requestId ? row.requestId.equals(request._id) : row.references.length > 0 && request.createdAt <= row.startedAt);
+
+/** An admin turned the government label of a package on or off: everyone on it follows. */
+export async function relabelPackage(packageId: ObjectId, government: boolean): Promise<void> {
+  const all = await verificationCollections();
+  await all.verifications.updateMany({ packageId }, { $set: { government } });
+  for await (const row of all.verifications.find({ packageId, active: true }, { projection: { userId: 1 } })) {
+    await syncBadge(all, row.userId);
+  }
+}
+
 export async function getVerificationStatus(userId: string, now: Date = new Date()): Promise<VerificationStatus> {
   const all = await verificationCollections();
   const [user, row, request, packages] = await Promise.all([
@@ -406,7 +431,10 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
     latestRequest(all, userId),
     all.packages.find({ active: true }).sort({ price: 1, _id: 1 }).toArray(),
   ]);
-  const requested = request ? await all.packages.findOne({ _id: request.packageId }) : null;
+  const [requested, currentPackage] = await Promise.all([
+    request ? all.packages.findOne({ _id: request.packageId }) : null,
+    row?.active && row.packageId ? all.packages.findOne({ _id: row.packageId }) : null,
+  ]);
   const currentBadge = row?.active ? (await badgesOf([userId]))[userId] : undefined;
   const paymentsAvailable = isPaystackConfigured();
   const verified = user?.verified === true;
@@ -414,6 +442,11 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
   const reapplyAt = reapplyDate(request);
   const noEnd = current ? current.expiresAt === null : verified;
   const nameCheck = row?.approvedName && row.nameCheck;
+  const spent = !!request && request.status === "approved" && requested?.government === true && isSpent(row, request);
+  // A government badge goes on only after a new review, asked for shortly before it ends.
+  const reviewed = current?.expiresAt && currentPackage?.government ? currentPackage : null;
+  const reviewDue = !!reviewed && canRenew(current!.expiresAt, reviewed.months, now) && !nameCheck;
+  const offered = reviewDue ? [reviewed] : packages;
   return {
     verified,
     paymentsAvailable,
@@ -422,6 +455,7 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
       badge: currentBadge ?? DEFAULT_BADGE,
       kind: current.kind,
       expiresAt: current.expiresAt?.toISOString() ?? null,
+      reviewFrom: reviewed ? new Date(current.expiresAt!.getTime() - renewWindow(reviewed.months)).toISOString() : null,
       autoRenew: current.autoRenew
         ? {
             amount: current.autoRenew.amount,
@@ -442,11 +476,12 @@ export async function getVerificationStatus(userId: string, now: Date = new Date
       request?.status === "approved" &&
       !nameCheck && // nobody pays for a badge that would not show
       requested !== null &&
+      !spent &&
       !noEnd &&
       (!current || canRenew(current.expiresAt, requested.months, now)) &&
       (requested.price === 0 || paymentsAvailable),
-    canApply: !noEnd && !current && !request?.open && !(reapplyAt && reapplyAt > now),
-    packages: packages.filter((p) => p.price === 0 || paymentsAvailable).map(publicPackage),
+    canApply: !noEnd && (!current || reviewDue) && (!request?.open || spent) && !(reapplyAt && reapplyAt > now),
+    packages: offered.filter((p) => p.price === 0 || paymentsAvailable).map(publicPackage),
   };
 }
 
@@ -462,6 +497,10 @@ export async function applyForVerification(userId: string, pkg: PackageDoc, form
     if (status.request?.canReapplyAt) return refuse(409, "You can apply again 7 days after the last decision.");
     return refuse(409, "You already have an application.");
   }
+  // Switched off, or not the one a running badge is reviewed for.
+  if (!status.packages.some((p) => p._id === String(pkg._id))) return refuse(400, "Choose a package.");
+  // The approval the last period came from has done its work.
+  await all.requests.updateOne({ userId, status: "approved", open: true }, { $set: { status: "ended" }, $unset: { open: "" } });
   try {
     await all.requests.insertOne({
       _id: new ObjectId(),
@@ -483,7 +522,8 @@ export async function applyForVerification(userId: string, pkg: PackageDoc, form
 /** Withdraws a waiting or approved application, as long as no badge depends on it. */
 export async function cancelApplication(userId: string): Promise<Outcome> {
   const all = await verificationCollections();
-  if (await all.verifications.findOne({ userId, active: true })) {
+  const waiting = await all.requests.findOne({ userId, status: "pending" });
+  if (!waiting && (await all.verifications.findOne({ userId, active: true }))) {
     return refuse(409, "Your verification is running. You can choose another package when it ends.");
   }
   const result = await all.requests.updateOne({ userId, open: true }, { $set: { status: "cancelled" }, $unset: { open: "" } });
@@ -519,7 +559,8 @@ export async function reviewApplication(
   );
   if (!reviewed.modifiedCount) return refuse(409, "This application was already decided or withdrawn.");
   if (!approve) {
-    await sendVerificationMail(request.userId, { kind: "rejected", note });
+    const running = await all.verifications.findOne({ userId: request.userId, active: true });
+    await sendVerificationMail(request.userId, { kind: "rejected", note, until: running?.expiresAt ?? undefined });
   } else {
     await setOnRow(all, request.userId, { approvedName: names }, ["nameCheck"]);
     if (pkg.price === 0) await startFree(request, pkg);
@@ -540,6 +581,8 @@ export async function startFree(request: RequestDoc, pkg: PackageDoc): Promise<v
     reference: `free-${request._id}-${from}`,
     source: "free",
     kind: request.kind,
+    government: pkg.government === true,
+    requestId: request._id,
     packageId: pkg._id,
     packageName: pkg.name,
     months: pkg.months,

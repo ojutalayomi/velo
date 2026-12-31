@@ -27,6 +27,7 @@ export default function PackageForm({
   const [naira, setNaira] = useState(initial ? String(initial.price / 100) : "");
   const [months, setMonths] = useState(initial?.months ? String(initial.months) : initial ? "" : "1");
   const [badge, setBadge] = useState(initial?.badge ?? DEFAULT_BADGE);
+  const [government, setGovernment] = useState(initial?.government ?? false);
   const [active, setActive] = useState(initial?.active ?? true);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,6 +42,7 @@ export default function PackageForm({
       months: months ? Number(months) : null,
       active,
       badge,
+      government,
     });
     if (!parsed.ok) return setProblem(parsed.message);
     setProblem(null);
@@ -111,6 +113,15 @@ export default function PackageForm({
           value={badge}
           onChange={setBadge}
         />
+      </div>
+      <div className="flex items-center gap-3 text-sm">
+        <Switch checked={government} onChange={() => setGovernment((on) => !on)} label="Government" />
+        <span>
+          Government
+          <span className={`block text-xs ${adminMuted}`}>
+            Shows a government label on the profile. Each new period needs a new application and your approval.
+          </span>
+        </span>
       </div>
       <div className="flex items-center gap-3 text-sm">
         <Switch checked={active} onChange={() => setActive((on) => !on)} label="Open for applications" />

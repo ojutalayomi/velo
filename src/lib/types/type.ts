@@ -710,6 +710,7 @@ export type NotificationType =
   | "follow"
   | "follow_request"
   | "follow_accepted"
+  | "affiliation_invite"
   | "mention";
 
 export type NotificationTarget = "post" | "comment" | "chat_message" | "user" | "status";

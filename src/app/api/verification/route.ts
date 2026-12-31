@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
     const all = await verificationCollections();
     const pkg =
       typeof body.packageId === "string" && ObjectId.isValid(body.packageId)
-        ? await all.packages.findOne({ _id: new ObjectId(body.packageId), active: true })
+        ? await all.packages.findOne({ _id: new ObjectId(body.packageId) })
         : null;
     if (!pkg) return NextResponse.json({ message: "Choose a package." }, { status: 400 });
     const form = parseApplication(body, pkg.kind);

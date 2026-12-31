@@ -19,6 +19,8 @@ type Application = {
   displayPicture: string;
   packageName: string;
   kind: VerificationKind;
+  /** They have the badge now and are up for the next period. */
+  renewal: boolean;
   fullName: string;
   organization: string;
   reason: string;
@@ -143,6 +145,7 @@ export default function VerificationAdmin() {
                       {p.name}
                       <BadgeMark badge={p.badge} className="shrink-0" />
                       {p.kind === "organization" && <Badge>organization</Badge>}
+                      {p.government && <Badge>government</Badge>}
                       <Badge tone={p.active ? "green" : "gray"}>{p.active ? "on" : "off"}</Badge>
                     </p>
                     <p className={adminMuted}>
@@ -198,7 +201,10 @@ function ApplicationCard({
             @{a.username} · {timeAgo(a.createdAt)}
           </p>
         </div>
-        <Badge tone="brand">{a.packageName}</Badge>
+        <span className="flex flex-wrap justify-end gap-1">
+          {a.renewal && <Badge>review</Badge>}
+          <Badge tone="brand">{a.packageName}</Badge>
+        </span>
       </div>
       <dl className="space-y-2">
         <div>

@@ -25,6 +25,7 @@ export const PUBLIC_PROFILE_FIELDS = [
   "isPrivate",
   "verified",
   "verifiedKind",
+  "verifiedGovernment",
   "accountType",
   "time",
   "dob",

@@ -31,11 +31,13 @@ export type PackageInput = {
   active: boolean;
   /** Which badge people on it get ("shape:colour", see `verificationBadges.ts`). */
   badge: string;
+  /** Officials and agencies: labelled as such, and every new period needs a new review. */
+  government: boolean;
 };
 
 export type VerificationPackage = PackageInput & { _id: string };
 
-export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled" | "revoked";
+export type RequestStatus = "pending" | "approved" | "rejected" | "cancelled" | "revoked" | "ended";
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; message: string };
 const no = (message: string) => ({ ok: false as const, message });
@@ -63,9 +65,11 @@ export function parsePackage(input: unknown): Parsed<PackageInput> {
   const months = raw.months ?? null;
   if (months !== null && !PERIOD_MONTHS.includes(months as 1)) return no("Choose how long the package lasts.");
   if (months === null && price > 0) return no("A paid package needs a length.");
+  const government = raw.government === true;
+  if (government && months === null) return no("A government package needs a length, because each period is reviewed.");
   return {
     ok: true,
-    value: { name, description, kind: raw.kind, price, months: months as number | null, active: raw.active === true, badge },
+    value: { government, name, description, kind: raw.kind, price, months: months as number | null, active: raw.active === true, badge },
   };
 }
 
@@ -134,8 +138,19 @@ export function nextExpiry(current: Date | null, months: number | null, now: Dat
 
 export function canRenew(expiresAt: Date | null, months: number | null, now: Date = new Date()): boolean {
   if (expiresAt === null) return false;
-  const window = Math.min(RENEW_WINDOW_MS, (months ?? 12) * 15 * 24 * 60 * 60 * 1000);
-  return expiresAt.getTime() - now.getTime() <= window;
+  return expiresAt.getTime() - now.getTime() <= renewWindow(months);
+}
+
+export const renewWindow = (months: number | null): number =>
+  Math.min(RENEW_WINDOW_MS, (months ?? 12) * 15 * 24 * 60 * 60 * 1000);
+
+type Labelled = { verified?: unknown; verifiedKind?: unknown; verifiedGovernment?: unknown };
+/** The words beside the badge on a profile, or null for a plain verified person. */
+export function verifiedLabel({ verified, verifiedKind, verifiedGovernment }: Labelled): string | null {
+  if (verified !== true) return null;
+  const organization = verifiedKind === "organization";
+  if (verifiedGovernment === true) return organization ? "Government" : "Government official";
+  return organization ? "Organization" : null;
 }
 
 /** Which reminder is due: 1 day or 7 days before the end, or none. */
@@ -164,6 +179,8 @@ export type VerificationStatus = {
     kind: VerificationKind;
     /** ISO date, or null when it does not end. */
     expiresAt: string | null;
+    /** Government badges: from when the next period can be applied for (ISO). */
+    reviewFrom: string | null;
     autoRenew: { amount: number; months: number; last4: string; brand: string } | null;
   } | null;
   request: {

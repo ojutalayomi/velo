@@ -8,6 +8,7 @@ import {
   extendVerification,
   getVerificationStatus,
   isDuplicateKey,
+  isSpent,
   startFree,
   stopAutoRenew,
   verificationCollections,
@@ -21,6 +22,7 @@ import {
   AUTO_RENEW_RETRY_MS,
   AUTO_RENEW_WINDOW_MS,
   reminderDue,
+  renewWindow,
   VERIFICATION_CURRENCY,
 } from "@/lib/verificationRules";
 
@@ -55,6 +57,7 @@ export async function checkout(userId: string, autoRenew: boolean, callbackUrl: 
   }
   if (pkg.months === null || !user?.email) return { ok: false, status: 409, message: "This package can't be paid for right now." };
 
+  const mayRenew = autoRenew && !pkg.government; // a review comes before each period
   const reference = `verify-${randomUUID()}`;
   await all.payments.insertOne({
     _id: new ObjectId(),
@@ -66,7 +69,7 @@ export async function checkout(userId: string, autoRenew: boolean, callbackUrl: 
     amount: pkg.price,
     currency: VERIFICATION_CURRENCY,
     months: pkg.months,
-    autoRenew,
+    autoRenew: mayRenew,
     automatic: false,
     status: "open",
     createdAt: new Date(),
@@ -77,7 +80,7 @@ export async function checkout(userId: string, autoRenew: boolean, callbackUrl: 
     currency: VERIFICATION_CURRENCY,
     reference,
     callbackUrl,
-    cardOnly: autoRenew,
+    cardOnly: mayRenew,
   });
   return { ok: true, url };
 }
@@ -109,7 +112,11 @@ export async function settlePayment(reference: string, ownerId?: string, now: Da
   }
 
   const request = await all.requests.findOne({ _id: payment.requestId });
-  if (request?.status !== "approved") {
+  const pkg = request && (await all.packages.findOne({ _id: request.packageId }));
+  const row = request && (await all.verifications.findOne({ userId: payment.userId }));
+  // Withdrawn, or paid twice for a government approval, which is good for one period.
+  const used = !!request && !!pkg?.government && isSpent(row, request) && !row?.references.includes(reference);
+  if (request?.status !== "approved" || used) {
     await all.payments.updateOne({ _id: payment._id }, { $set: { status: "paid", paidAt: now, needsRefund: true } });
     return "paid";
   }
@@ -122,6 +129,8 @@ export async function settlePayment(reference: string, ownerId?: string, now: Da
       reference,
       source: "paid",
       kind: request.kind,
+      government: pkg?.government === true,
+      requestId: request._id,
       packageId: payment.packageId,
       packageName: payment.packageName,
       months: payment.months,
@@ -157,7 +166,7 @@ async function renewOne(row: VerificationDoc & { autoRenew: AutoRenew; expiresAt
   if (!request || !user || user.suspended) return false;
   const pkg = await all.packages.findOne({ _id: request.packageId });
   // Only what was agreed to is charged: never more money, and never for another length of time.
-  if (!pkg || pkg.price > row.autoRenew.amount || pkg.months !== row.autoRenew.months) {
+  if (!pkg || pkg.government || pkg.price > row.autoRenew.amount || pkg.months !== row.autoRenew.months) {
     await stopAutoRenew(row.userId);
     await sendVerificationMail(row.userId, { kind: "terms_changed", packageName: row.packageName, expiresAt: row.expiresAt });
     return false;
@@ -234,13 +243,18 @@ async function renewDue(now: Date): Promise<number> {
 }
 
 async function remind(now: Date): Promise<number> {
-  const { verifications } = await verificationCollections();
-  const soon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const rows = await verifications.find({ active: true, nameCheck: { $exists: false }, expiresAt: { $ne: null, $gt: now, $lte: soon } }).limit(500).toArray();
+  const { verifications, packages } = await verificationCollections();
+  const inDays = (days: number) => new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+  const rows = await verifications.find({ active: true, nameCheck: { $exists: false }, $or: [{ expiresAt: { $gt: now, $lte: inDays(7) } }, { government: true, expiresAt: { $gt: now, $lte: inDays(30) } }] }).limit(500).toArray();
   let sent = 0;
   for (const row of rows) {
     const expiresAt = row.expiresAt as Date;
-    const due = reminderDue(expiresAt, now);
+    let due: number | null = reminderDue(expiresAt, now);
+    if (due === null && row.packageId) {
+      // A review takes time, so it is announced as soon as it can be asked for.
+      const pkg = await packages.findOne({ _id: row.packageId });
+      if (expiresAt.getTime() - now.getTime() <= renewWindow(pkg?.months ?? null)) due = 30;
+    }
     // With automatic renewal one notice is enough; the last day is when the charge happens.
     if (due === null || (due === 1 && row.autoRenew)) continue;
     const key = `${expiresAt.getTime()}:${due}`;
@@ -250,6 +264,7 @@ async function remind(now: Date): Promise<number> {
       kind: "ending",
       packageName: row.packageName,
       expiresAt,
+      review: row.government === true,
       autoRenew: row.autoRenew && { amount: row.autoRenew.amount, card: cardLabel(row.autoRenew.card) },
     });
     sent++;

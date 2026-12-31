@@ -6,10 +6,11 @@ import { formatPrice } from "@/lib/verificationRules";
 
 export type VerificationMail =
   | { kind: "approved"; paid: boolean; packageName: string }
-  | { kind: "rejected"; note: string }
+  | { kind: "rejected"; note: string; until?: Date }
   | { kind: "paid"; amount: number; packageName: string; expiresAt: Date | null; card?: string }
-  | { kind: "ending"; packageName: string; expiresAt: Date; autoRenew?: { amount: number; card: string } }
-  | { kind: "ended"; packageName: string }
+  | { kind: "ending"; packageName: string; expiresAt: Date; review?: boolean; autoRenew?: { amount: number; card: string } }
+  | { kind: "ended"; packageName: string; review?: boolean }
+  | { kind: "affiliation_invite"; organization: string }
   | { kind: "renewal_failed"; packageName: string; expiresAt: Date }
   | { kind: "name_approved"; name: string; badge: boolean }
   | { kind: "name_refused"; name: string; note: string }
@@ -28,7 +29,7 @@ export function verificationMailText(mail: VerificationMail): { subject: string;
       return {
         subject: "Your verification application",
         message: "We looked at your application and can't verify your account right now.",
-        more: `${mail.note ? `Note from the reviewer: ${mail.note} ` : ""}You can apply again in 7 days.`,
+        more: `${mail.note ? `Note from the reviewer: ${mail.note} ` : ""}You can apply again in 7 days.${mail.until ? ` Your badge stays until ${day(mail.until)}.` : ""}`,
         button: "See details",
       };
     case "paid":
@@ -38,7 +39,21 @@ export function verificationMailText(mail: VerificationMail): { subject: string;
         more: mail.card ? `It renews automatically with ${mail.card}. You can turn that off any time.` : undefined,
         button: "See your verification",
       };
+    case "affiliation_invite":
+      return {
+        subject: `${mail.organization} invited you on OyaGist`,
+        message: `${mail.organization} wants to list you as one of its people. If you accept, your profile shows that you're affiliated with it.`,
+        more: "Only accept if you really belong to it. You can leave at any time.",
+        button: "See the invitation",
+      };
     case "ending":
+      if (mail.review) {
+        return {
+          subject: "Time to review your verification",
+          message: `${mail.packageName} ends on ${day(mail.expiresAt)}. To keep your badge, apply again so we can check your details are still right.`,
+          button: "Apply again",
+        };
+      }
       return mail.autoRenew
         ? {
             subject: "Your verification renews soon",
@@ -52,7 +67,7 @@ export function verificationMailText(mail: VerificationMail): { subject: string;
             button: "Renew",
           };
     case "ended":
-      return { subject: "Your verification has ended", message: `${mail.packageName} has ended and your badge was removed. You can renew it without applying again.`, button: "Renew" };
+      return { subject: "Your verification has ended", message: `${mail.packageName} has ended and your badge was removed. ${mail.review ? "Apply again to get it back." : "You can renew it without applying again."}`, button: mail.review ? "Apply again" : "Renew" };
     case "renewal_failed":
       return {
         subject: "We couldn't renew your verification",
@@ -76,9 +91,9 @@ export function verificationMailText(mail: VerificationMail): { subject: string;
     case "terms_changed":
       return {
         subject: "Your verification won't renew automatically",
-        message: `The price or length of ${mail.packageName} changed, so we won't charge your card. It ends on ${day(mail.expiresAt)}.`,
-        more: "To keep your badge, renew it at the new price.",
-        button: "See the new price",
+        message: `The terms of ${mail.packageName} changed, so we won't charge your card. It ends on ${day(mail.expiresAt)}.`,
+        more: "To keep your badge, renew it yourself.",
+        button: "See details",
       };
   }
 }
@@ -105,7 +120,7 @@ export async function sendVerificationMail(userId: string, mail: VerificationMai
         firstname: user.firstname,
         lastname: user.lastname,
         display: "block",
-        link: `${base}/account/verification`,
+        link: `${base}/account/${mail.kind === "affiliation_invite" ? "affiliation" : "verification"}`,
         Click: button,
         imageAlt: "OyaGist",
         imageSrc: emailLogoUrl(),

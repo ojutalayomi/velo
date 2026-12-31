@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "The rules for using OyaGist.",
 };
 
-const UPDATED = "18 November 2026";
+const UPDATED = "31 December 2026";
 
 const TOC = [
   { id: "accept", label: "Accepting these terms" },
@@ -107,8 +107,8 @@ export default function TermsPage() {
 
         <h2 id="termination">9. Ending your use</h2>
         <p>
-          You can stop using OyaGist or delete your account at any time from{" "}
-          <Link href="/account/privacy-security">Privacy &amp; Security</Link>. Sections that by
+          You can stop using OyaGist at any time, and ask us to delete your account by emailing{" "}
+          <a href="mailto:support@oyagist.app">support@oyagist.app</a> from the address on your account. Sections that by
           their nature should survive (such as 3, 6 and 8) will continue after termination.
         </p>
 

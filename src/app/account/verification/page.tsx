@@ -163,6 +163,11 @@ function VerificationPage() {
               {current?.packageName ? `${current.packageName}. ` : ""}
               {current?.expiresAt ? `Your badge lasts until ${day(current.expiresAt)}.` : "Your badge has no end date."}
             </p>
+            {current?.reviewFrom && !status.canApply && application?.status !== "pending" && !status.canCheckout && (
+              <p className={cn(MUTED, "mt-1")}>
+                Government badges are reviewed each period. You can apply for the next one from {day(current.reviewFrom)}.
+              </p>
+            )}
             {current?.autoRenew && current.expiresAt && (
               <div className="mt-3 border-t pt-3 dark:border-zinc-800">
                 <p className="text-sm">
@@ -194,7 +199,7 @@ function VerificationPage() {
         </section>
       )}
 
-      {application?.status === "rejected" && !status.verified && (
+      {application?.status === "rejected" && (!status.verified || current?.reviewFrom) && (
         <section className={CARD}>
           <h2 className="font-semibold">Your last application wasn&apos;t approved</h2>
           {application.note && <p className="mt-1 whitespace-pre-wrap wrap-break-word text-sm">{application.note}</p>}
@@ -213,7 +218,7 @@ function VerificationPage() {
               {current ? "The new period starts when the current one ends." : "Your badge appears as soon as this is done."}
             </p>
           </div>
-          {pkg.price > 0 && (
+          {pkg.price > 0 && !pkg.government && (
             <div className="flex items-start justify-between gap-3 rounded-xl border p-3 dark:border-zinc-800">
               <div>
                 <p className="text-sm font-medium">Renew automatically</p>
@@ -241,14 +246,14 @@ function VerificationPage() {
         </section>
       )}
 
-      {application?.status === "approved" && !status.verified && !status.canCheckout && !status.nameCheck && (
+      {application?.status === "approved" && !status.verified && !status.canCheckout && !status.nameCheck && !status.canApply && (
         <section className={CARD}>
           <h2 className="font-semibold">You&apos;re approved</h2>
           <p className={MUTED}>Payments aren&apos;t available right now. Please check back later.</p>
         </section>
       )}
 
-      {status.canApply && <ApplicationForm packages={status.packages} onApplied={setStatus} />}
+      {status.canApply && <ApplicationForm packages={status.packages} review={current !== null} onApplied={setStatus} />}
 
       <AlertDialog open={ask !== null} onOpenChange={(open) => !open && setAsk(null)}>
         <AlertDialogContent>
@@ -274,9 +279,12 @@ function VerificationPage() {
 
 function ApplicationForm({
   packages,
+  review,
   onApplied,
 }: {
   packages: VerificationPackage[];
+  /** A running government badge is up for its next review. */
+  review: boolean;
   onApplied: (status: VerificationStatus) => void;
 }) {
   const [packageId, setPackageId] = useState(packages.length === 1 ? packages[0]._id : "");
@@ -316,10 +324,11 @@ function ApplicationForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="px-1">
-        <h2 className="font-semibold">Get verified</h2>
+        <h2 className="font-semibold">{review ? "Time for your next review" : "Get verified"}</h2>
         <p className={MUTED}>
-          A badge tells people your account is really you. Verified accounts can also write longer posts and edit them for 24
-          hours. Choose a package and tell us who you are; you only pay once you&apos;re approved.
+          {review
+            ? "Government badges are reviewed each period. Apply again to show you still hold this position. You keep your badge while we check, until the current period ends."
+            : "A badge tells people your account is really you. Verified accounts can also write longer posts and edit them for 24 hours. Choose a package and tell us who you are; you only pay once you're approved."}
         </p>
       </div>
 

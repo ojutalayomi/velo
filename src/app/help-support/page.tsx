@@ -29,12 +29,12 @@ const HelpSupportPage = () => {
     {
       question: "How can I update my profile information?",
       answer:
-        "Go to Settings > Personal Information to update your profile details including name, email, phone number, and other personal information.",
+        "Go to Settings > Personal information to change your name, username, email, date of birth or location. For your photo, cover, bio and website, open your profile and choose Edit profile.",
     },
     {
       question: "How do I manage my privacy settings?",
       answer:
-        "Navigate to Settings > Privacy & Security to manage your privacy preferences, including who can see your profile and how your information is shared.",
+        "Go to Settings > Privacy and security to choose what people can see about your activity. To choose who can see your posts, open your profile, choose Edit profile and turn on Private account.",
     },
     {
       question: "What should I do if I can't log in?",
@@ -44,7 +44,7 @@ const HelpSupportPage = () => {
     {
       question: "How do I delete my account?",
       answer:
-        "To delete your account, go to Settings > Privacy & Security > Account Management. Please note that this action is irreversible.",
+        "You can't delete it from the app yet. Email support@oyagist.app from the address on your account and ask us to delete it. Deleting an account can't be undone.",
     },
   ];
 

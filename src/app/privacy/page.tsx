@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   description: "How OyaGist collects, uses and protects your information.",
 };
 
-const UPDATED = "18 November 2026";
+const UPDATED = "31 December 2026";
 
 const TOC = [
   { id: "collect", label: "Information we collect" },
@@ -115,8 +115,8 @@ export default function PrivacyPage() {
           <li>Control who can contact you, and block accounts you don&apos;t want to hear from.</li>
           <li>Turn notifications on or off at any time in your browser or device.</li>
           <li>
-            Delete your account from{" "}
-            <Link href="/account/privacy-security">Privacy &amp; Security</Link>.
+            Ask us to delete your account by emailing{" "}
+            <a href="mailto:support@oyagist.app">support@oyagist.app</a> from the address on your account.
           </li>
           <li>
             Depending on where you live (including under the Nigeria Data Protection Act), you may

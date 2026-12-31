@@ -8,6 +8,14 @@ import { ObjectId, type Db } from "mongodb";
 
 import { canRunMongod, startThrowawayMongod, type ThrowawayMongod } from "../devtools/throwawayMongod";
 import {
+  answerInvitation,
+  endAffiliation,
+  getMyAffiliation,
+  inviteAffiliate,
+  listAffiliates,
+  profileAffiliation,
+} from "../affiliations";
+import {
   applyForVerification,
   badgesOf,
   cancelApplication,
@@ -15,6 +23,7 @@ import {
   grantByAdmin,
   reviewApplication,
   reviewNames,
+  relabelPackage,
   revokeByAdmin,
   stopAutoRenew,
   verificationCollections,
@@ -287,6 +296,164 @@ describeDb("verification on a real database", () => {
     expect((await user())!.verified).toBe(false);
     await grantByAdmin(userId);
     expect((await user())!.verified).toBe(true);
+  });
+
+  describe("government badges", () => {
+    const government = async (price: number, kind: "individual" | "organization" = "individual") => {
+      const pkg = await addPackage(price, 12, kind);
+      await (await verificationCollections()).packages.updateOne({ _id: pkg._id }, { $set: { government: true } });
+      return { ...pkg, government: true };
+    };
+    const pending = async () => (await verificationCollections()).requests.findOne({ userId, status: "pending" });
+    const status = () => getVerificationStatus(userId);
+
+    it("goes on for another year only after a new review", async () => {
+      const pkg = await government(0);
+      await approved(pkg);
+      expect(await user()).toMatchObject({ verified: true, verifiedGovernment: true });
+      expect(await status()).toMatchObject({ canApply: false, canCheckout: false });
+      expect((await applyForVerification(userId, pkg, form)).ok).toBe(false);
+
+      const end = await moveEnd(20 * DAY);
+      expect(await status()).toMatchObject({ canApply: true, canCheckout: false, packages: [{ _id: String(pkg._id) }] });
+      expect(await checkout(userId, false, "https://app.test/back")).toMatchObject({ ok: false });
+      expect((await sweepVerifications()).reminded).toBe(1);
+      expect((await sweepVerifications()).reminded).toBe(0);
+      expect(mockMail).toHaveBeenCalledWith("Time to review your verification");
+      // Not a way to move to another package without its own review.
+      expect((await applyForVerification(userId, await addPackage(0, null), form)).ok).toBe(false);
+
+      expect((await applyForVerification(userId, pkg, form)).ok).toBe(true);
+      expect((await user())!.verified).toBe(true);
+      expect((await reviewApplication((await pending())!._id, "admin", true, "")).ok).toBe(true);
+      expect((await row())!.expiresAt!.getTime()).toBeGreaterThan(end.getTime() + 360 * DAY);
+      expect(await status()).toMatchObject({ canApply: false, canCheckout: false });
+    });
+
+    it("lets the badge run out after a refusal, and a review can be withdrawn", async () => {
+      const pkg = await government(0);
+      await approved(pkg);
+      await moveEnd(10 * DAY);
+      await applyForVerification(userId, pkg, form);
+      expect((await cancelApplication(userId)).ok).toBe(true);
+      expect((await user())!.verified).toBe(true);
+      await applyForVerification(userId, pkg, form);
+      await reviewApplication((await pending())!._id, "admin", false, "No longer in office");
+      expect((await user())!.verified).toBe(true);
+      expect((await status()).canApply).toBe(false);
+      await moveEnd(-1000);
+      await sweepVerifications();
+      expect(await user()).toMatchObject({ verified: false });
+      expect(await status()).toMatchObject({ canCheckout: false });
+    });
+
+    it("needs a new application after it ended, too", async () => {
+      await approved(await government(0));
+      await moveEnd(-1000);
+      await sweepVerifications();
+      expect(await status()).toMatchObject({ canCheckout: false, canApply: true });
+    });
+
+    it("takes one payment per approval, never renews by itself, and returns a second payment", async () => {
+      await approved(await government(100000));
+      const [first, second] = [await pay(true), await pay(true)];
+      await settlePayment(first);
+      const end = (await row())!.expiresAt;
+      expect((await row())!.autoRenew).toBeUndefined();
+      await settlePayment(second);
+      await settlePayment(first);
+      expect((await row())!.expiresAt).toEqual(end);
+      expect(await (await verificationCollections()).payments.findOne({ reference: second })).toMatchObject({ needsRefund: true });
+    });
+
+    it("labels everyone when a running package becomes a government one, and then needs reviews", async () => {
+      const pkg = await addPackage(0, 12, "organization");
+      await approved(pkg);
+      await (await verificationCollections()).packages.updateOne({ _id: pkg._id }, { $set: { government: true } });
+      await relabelPackage(pkg._id, true);
+      expect(await user()).toMatchObject({ verified: true, verifiedKind: "organization", verifiedGovernment: true });
+      await moveEnd(5 * DAY);
+      expect(await status()).toMatchObject({ canApply: true, canCheckout: false });
+    });
+  });
+
+  describe("affiliation", () => {
+    let orgId: string;
+    const users = async () => (await verificationCollections()).users;
+    const setOrg = async (set: Record<string, unknown>) => (await users()).updateOne({ _id: new ObjectId(orgId) }, { $set: set });
+    const profile = async (id: string) => profileAffiliation((await (await users()).findOne({ _id: new ObjectId(id) }))!);
+    beforeEach(async () => {
+      for (const name of ["Affiliations", "Notifications", "Blocked_Users"]) await mockHarness.db!.collection(name).deleteMany({});
+      const _id = new ObjectId();
+      orgId = String(_id);
+      await (await users()).insertOne({ _id, name: "Ministry", username: "ministry", verified: true, verifiedKind: "organization" });
+    });
+
+    it("shows nothing until the person accepts, then on both profiles, and gives no badge", async () => {
+      expect(await inviteAffiliate(orgId, "@Ada")).toEqual({ ok: true });
+      expect(mockMail).toHaveBeenCalledWith("Ministry invited you on OyaGist");
+      const notices = mockHarness.db!.collection("Notifications");
+      expect(await notices.findOne({})).toMatchObject({ userId, type: "affiliation_invite", actor: { name: "Ministry" }, readAt: null });
+      expect(await profile(userId)).toEqual({});
+      expect(await profile(orgId)).toEqual({});
+      expect((await getMyAffiliation(userId)).invitations).toMatchObject([{ username: "ministry" }]);
+
+      expect((await answerInvitation(userId, orgId, true)).ok).toBe(true);
+      expect(await notices.countDocuments()).toBe(0);
+      expect(await profile(userId)).toMatchObject({ affiliation: { username: "ministry" } });
+      expect(await profile(orgId)).toEqual({ affiliateCount: 1 });
+      expect(await listAffiliates("ministry")).toMatchObject([{ username: "ada", verified: false }]);
+      expect((await user())!.verified).toBe(false);
+    });
+
+    it("disappears while the organization has no badge, and comes back with it", async () => {
+      await inviteAffiliate(orgId, "ada");
+      await answerInvitation(userId, orgId, true);
+      await setOrg({ verified: false });
+      expect(await profile(userId)).toEqual({});
+      expect(await listAffiliates("ministry")).toBeNull();
+      expect((await getMyAffiliation(userId)).belongsTo).toMatchObject({ shown: false });
+      await setOrg({ verified: true });
+      expect(await profile(userId)).toMatchObject({ affiliation: { username: "ministry" } });
+    });
+
+    it("can be ended by either side, but only by them", async () => {
+      await inviteAffiliate(orgId, "ada");
+      await answerInvitation(userId, orgId, true);
+      expect((await endAffiliation(userId, orgId)).ok).toBe(false); // the wrong way round
+      expect((await endAffiliation(orgId, userId)).ok).toBe(true);
+      expect(await profile(userId)).toEqual({});
+    });
+
+    it("only lets verified organizations invite, and respects a refusal and a block", async () => {
+      expect((await inviteAffiliate(userId, "ministry")).ok).toBe(false);
+      await setOrg({ verifiedKind: "individual" });
+      expect((await inviteAffiliate(orgId, "ada")).ok).toBe(false);
+      await setOrg({ verifiedKind: "organization" });
+      expect(await inviteAffiliate(orgId, "nobody")).toMatchObject({ status: 404 });
+      expect(await inviteAffiliate(orgId, "ministry")).toMatchObject({ status: 400 });
+
+      await inviteAffiliate(orgId, "ada");
+      expect(await inviteAffiliate(orgId, "ada")).toMatchObject({ status: 409 });
+      await answerInvitation(userId, orgId, false);
+      expect((await endAffiliation(orgId, userId)).ok).toBe(false); // the refusal can't be wiped
+      expect(await inviteAffiliate(orgId, "ada")).toMatchObject({ status: 409 });
+      await mockHarness.db!.collection("Affiliations").updateOne({}, { $set: { at: new Date(Date.now() - 31 * DAY) } });
+      expect((await inviteAffiliate(orgId, "ada")).ok).toBe(true);
+
+      await endAffiliation(orgId, userId);
+      await mockHarness.db!.collection("Blocked_Users").insertOne({ blockerId: userId, blockedId: orgId });
+      expect(await inviteAffiliate(orgId, "ada")).toMatchObject({ status: 403 });
+    });
+
+    it("allows one organization at a time, even when both are accepted at once", async () => {
+      const _id = new ObjectId();
+      await (await users()).insertOne({ _id, name: "Agency", username: "agency", verified: true, verifiedKind: "organization" });
+      await inviteAffiliate(orgId, "ada");
+      await inviteAffiliate(String(_id), "ada");
+      const answers = await Promise.all([answerInvitation(userId, orgId, true), answerInvitation(userId, String(_id), true)]);
+      expect(answers.filter((a) => a.ok)).toHaveLength(1);
+    });
   });
 
   describe("changing the name", () => {

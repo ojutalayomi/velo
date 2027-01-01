@@ -5,6 +5,7 @@ import { Provider } from "react-redux";
 
 import ChatListPage from "@/app/chats/ChatListPage";
 import chatReducer from "@/redux/chatSlice";
+import statusReducer from "@/redux/statusSlice";
 import userReducer from "@/redux/userSlice";
 import utilsReducer from "@/redux/utilsSlice";
 
@@ -45,7 +46,7 @@ const chat = (over: Record<string, unknown>) =>
   }) as never;
 
 async function openCard(c: never) {
-  const store = configureStore({ reducer: { chat: chatReducer, utils: utilsReducer, user: userReducer } as never });
+  const store = configureStore({ reducer: { chat: chatReducer, utils: utilsReducer, user: userReducer, status: statusReducer } as never });
   render(
     <Provider store={store}>
       <ChatListPage filteredChats={() => [c]} />

@@ -641,6 +641,7 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
                     name={otherPerson?.name ?? ""}
                     src={otherPerson?.displayPicture}
                     onClick={() => OnOpenSettings()}
+                    infoLabel="View contact"
                   />
                   <div className="cursor-pointer select-none" onClick={() => OnOpenSettings()}>
                     <div className="flex items-center text-left text-sm font-semibold">

@@ -6,9 +6,9 @@ import { useBlockPullToRefresh } from "@/hooks/useBlockPullToRefresh";
 import { getMarkdownPreference } from "@/hooks/useMarkdownPreference";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { ChevronDown, EllipsisVertical, Loader2 } from "lucide-react";
+import { ChevronDown, EllipsisVertical } from "lucide-react";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
-import React, { Fragment, JSX, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { toast } from "@/lib/toast";
 
@@ -492,16 +492,22 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
               {load ? (
                 <Skeleton className="mb-1 h-4 w-24 rounded bg-gray-200" />
               ) : (
-                <div className="cursor-pointer" onClick={() => options[0].action()}>
-                  <div className="flex items-center text-left text-sm font-semibold">
-                    <div className="truncate">{group?.name}</div>
-                    {group?.verified && <Statuser className="ml-1 size-4" />}
+                <>
+                  <Avatar className="size-9">
+                    <AvatarImage src={group?.displayPicture} alt={group.name} />
+                    <AvatarFallback className="capitalize">{group.name.slice(0, 2)}</AvatarFallback>
+                  </Avatar>
+                  <div className="cursor-pointer select-none" onClick={() => options[0].action()}>
+                    <div className="flex items-center text-left text-sm font-semibold">
+                      <div className="truncate">{group?.name}</div>
+                      {group?.verified && <Statuser className="ml-1 size-4" />}
+                    </div>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {filteredIsTypingList?.length > 0 && typingLabel(filteredIsTypingList)}
+                      <b className="">Group</b>
+                    </p>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {filteredIsTypingList?.length > 0 && typingLabel(filteredIsTypingList)}
-                    <b className="">Group</b>
-                  </p>
-                </div>
+                </>
               )}
             </div>
             <div className="flex items-center gap-4">

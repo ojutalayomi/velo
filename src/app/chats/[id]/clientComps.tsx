@@ -642,7 +642,7 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
                     src={otherPerson?.displayPicture}
                     onClick={() => OnOpenSettings()}
                   />
-                  <div className="cursor-pointer" onClick={() => OnOpenSettings()}>
+                  <div className="cursor-pointer select-none" onClick={() => OnOpenSettings()}>
                     <div className="flex items-center text-left text-sm font-semibold">
                       <div className="truncate">{otherPerson?.name}</div>
                       {otherPerson?.verified && <Statuser userId={friendId} className="ml-1 size-4" />}

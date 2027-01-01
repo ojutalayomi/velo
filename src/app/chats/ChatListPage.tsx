@@ -56,6 +56,7 @@ import { typingLabel } from "./TypingIndicator";
 import { updateConversation, deleteConversation } from "@/redux/chatSlice";
 import { useAppDispatch } from "@/redux/hooks";
 import { RootState } from "@/redux/store";
+import { UserStatusAvatar } from "@/components/status/UserStatusAvatar";
 
 type FilteredChatsProps = {
   filteredChats: () => Array<ConvoType>;
@@ -490,22 +491,34 @@ const Card: React.FC<Props> = ({ chat }) => {
           )}
           {/* Avatar and chat info */}
           <div className="relative">
-            <Avatar
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                fullscreen();
-              }}
-            >
-              <AvatarFallback>{(chat.name ?? "????").slice(0, 2)}</AvatarFallback>
-              <AvatarImage
+            {chat.type === "DM" ?
+              <UserStatusAvatar
+                userId={chat.participants.find((id) => id !== userdata._id)}
+                name={chat.name ?? ""}
                 src={chat.displayPicture}
-                height={40}
-                width={40}
-                alt={chat.name}
-                className="size-10 min-w-10 rounded-full"
-              />
-            </Avatar>
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  fullscreen();
+                }}
+              /> :
+              <Avatar
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  fullscreen();
+                }}
+              >
+                <AvatarFallback>{(chat.name ?? "????").slice(0, 2)}</AvatarFallback>
+                <AvatarImage
+                  src={chat.displayPicture}
+                  height={40}
+                  width={40}
+                  alt={chat.name}
+                  className="size-10 min-w-10 rounded-full"
+                />
+              </Avatar>
+            }
             {chat.type === "DM" &&
               onlineUsers.includes(
                 chat.participants.find((id) => id !== userdata._id) as string

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { MouseEventHandler, useState } from "react";
 import { useSelector } from "react-redux";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -26,7 +26,7 @@ export function UserStatusAvatar({
   src?: string;
   /** Size of the avatar itself, e.g. `size-9`. */
   className?: string;
-  onClick?: () => void;
+  onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
 }) {
   const group = useSelector((state: RootState) =>
     userId ? state.status.groups.find((candidate) => candidate.user._id === userId) : undefined
@@ -43,7 +43,7 @@ export function UserStatusAvatar({
       <button
         type="button"
         aria-label={label}
-        onClick={() => (hasStatus ? setViewing(true) : onClick?.())}
+        onClick={(e) => (hasStatus ? setViewing(true) : onClick?.(e))}
         className="shrink-0 rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-brand/60"
       >
         <span

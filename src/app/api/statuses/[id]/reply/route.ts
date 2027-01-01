@@ -4,6 +4,8 @@ import { NextResponse } from "next/server";
 import { emitSequenceViaSocketServer } from "@/lib/socket";
 import { prepareStatusReply } from "@/lib/statusReplyServer";
 import { getAuthenticatedUserId, MAX_STATUS_REPLY_LENGTH } from "@/lib/statusServer";
+import { logTeamAction } from "@/lib/team";
+import { getTeamActorId } from "@/lib/teamSession";
 
 /**
  * Reply to someone's status. The reply is an ordinary message in your DM with them (made if you
@@ -83,6 +85,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       );
     }
 
+    await logTeamAction(userId, await getTeamActorId(), "message");
     return NextResponse.json({ message: "Reply sent", data: { chatId: dm.chatId, messageId } });
   } catch (error) {
     console.error("[api/statuses/:id/reply] POST failed:", error);

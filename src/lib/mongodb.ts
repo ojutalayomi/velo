@@ -56,6 +56,10 @@ export interface TokensSchema {
   location?: { city?: string; country?: string };
   /** How it was started: password, password_2fa, passkey or google. */
   method?: string;
+  /** A team session: `userId` is the organization, this is the member using it... */
+  actorId?: string;
+  /** ...and this is the hash of the member's own session it came from. It ends with that one. */
+  parentHash?: string;
 }
 
 export interface VideoSchema {

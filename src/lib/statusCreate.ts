@@ -11,6 +11,8 @@ import {
   resolveStatusMentions,
   statusExpiresAt,
 } from "@/lib/statusServer";
+import { logTeamAction } from "@/lib/team";
+import { getTeamActorId } from "@/lib/teamSession";
 import type { StatusGroup } from "@/lib/types/status";
 
 /**
@@ -81,5 +83,6 @@ export async function createStatusForUser(
   }
 
 
+  await logTeamAction(userId, await getTeamActorId(), "status");
   return { group: group ?? null };
 }

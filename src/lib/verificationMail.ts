@@ -11,6 +11,7 @@ export type VerificationMail =
   | { kind: "ending"; packageName: string; expiresAt: Date; review?: boolean; autoRenew?: { amount: number; card: string } }
   | { kind: "ended"; packageName: string; review?: boolean }
   | { kind: "affiliation_invite"; organization: string }
+  | { kind: "team_invite"; organization: string; role: string }
   | { kind: "renewal_failed"; packageName: string; expiresAt: Date }
   | { kind: "name_approved"; name: string; badge: boolean }
   | { kind: "name_refused"; name: string; note: string }
@@ -44,6 +45,13 @@ export function verificationMailText(mail: VerificationMail): { subject: string;
         subject: `${mail.organization} invited you on OyaGist`,
         message: `${mail.organization} wants to list you as one of its people. If you accept, your profile shows that you're affiliated with it.`,
         more: "Only accept if you really belong to it. You can leave at any time.",
+        button: "See the invitation",
+      };
+    case "team_invite":
+      return {
+        subject: `${mail.organization} invited you to its team on OyaGist`,
+        message: `${mail.organization} wants you to help run its account as ${mail.role}. You keep your own account and password, and switch to ${mail.organization} when you need to.`,
+        more: "Only accept if you know this organization. You can leave at any time.",
         button: "See the invitation",
       };
     case "ending":
@@ -120,7 +128,7 @@ export async function sendVerificationMail(userId: string, mail: VerificationMai
         firstname: user.firstname,
         lastname: user.lastname,
         display: "block",
-        link: `${base}/account/${mail.kind === "affiliation_invite" ? "affiliation" : "verification"}`,
+        link: `${base}/account/${mail.kind === "affiliation_invite" ? "affiliation" : mail.kind === "team_invite" ? "team" : "verification"}`,
         Click: button,
         imageAlt: "OyaGist",
         imageSrc: emailLogoUrl(),

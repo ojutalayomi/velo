@@ -17,6 +17,8 @@ export interface DeviceSession {
   location?: SessionOrigin["location"];
   method?: SignInMethod;
   isCurrent: boolean;
+  /** The team member using this session as the organization. */
+  teamMember?: string;
 }
 
 export const isMobileDevice = (info: DeviceSession["deviceInfo"]): boolean =>
@@ -66,6 +68,7 @@ const METHODS: Record<SignInMethod, string> = {
   password_2fa: "Password and two-factor code",
   passkey: "Passkey",
   google: "Google",
+  team: "Team member",
 };
 export const methodLabel = (method: string | undefined): string | null =>
   method && Object.hasOwn(METHODS, method) ? METHODS[method as SignInMethod] : null;
@@ -100,6 +103,7 @@ function startedLine(method: string | null, createdAt: string): string {
 /** The detail lines under a session's title, in order, with nothing blank. */
 export function sessionDetails(session: DeviceSession, now: number = Date.now()): string[] {
   return [
+    session.teamMember ? `Used by @${session.teamMember}` : "",
     deviceSubtitle(session.deviceInfo),
     locationLabel(session.location) ?? "",
     session.ip ? `IP address ${session.ip}` : "IP address not recorded",

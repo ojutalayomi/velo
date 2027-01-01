@@ -1,3 +1,5 @@
+import type { Filter } from "mongodb";
+
 import { hashSecret } from "@/lib/accountTokens";
 import { MongoDBClient, TokensSchema } from "@/lib/mongodb";
 
@@ -47,6 +49,7 @@ function ensureIndexes(db: MongoDBClient) {
     // Legacy rows only. Drop this index once the migration has run everywhere.
     db.tokens().createIndex({ token: 1 }, { name: "session_token" }),
     db.tokens().createIndex({ userId: 1 }, { name: "session_user" }),
+    db.tokens().createIndex({ actorId: 1 }, { name: "session_actor", sparse: true }),
   ]).catch((error) => {
     indexesReady = null;
     console.error("Failed to create session indexes:", error);
@@ -65,8 +68,13 @@ export async function isSessionActive(token: string, userId: string): Promise<bo
   try {
     const db = await new MongoDBClient().init();
     await ensureIndexes(db);
-    const row = await db.tokens().findOne({ ...rowOf(token), userId }, { projection: { _id: 1, token: 1, lastActiveAt: 1 } });
+    const row = await db.tokens().findOne({ ...rowOf(token), userId }, { projection: { _id: 1, token: 1, lastActiveAt: 1, actorId: 1, parentHash: 1 } });
     if (!row) {
+      known.delete(key);
+      return false;
+    }
+    if (row.actorId && !(await teamSessionHolds(db, { ...row, userId }))) {
+      await db.tokens().deleteOne({ _id: row._id });
       known.delete(key);
       return false;
     }
@@ -92,6 +100,27 @@ export async function isSessionActive(token: string, userId: string): Promise<bo
     console.error("Session check failed:", error);
     return true;
   }
+}
+
+/** A team session lives only as long as the member's own session it came from, and their membership. */
+async function teamSessionHolds(db: MongoDBClient, row: Pick<TokensSchema, "userId" | "actorId" | "parentHash">): Promise<boolean> {
+  const { teamAccess } = await import("@/lib/teamAccessState");
+  const [parent, access] = await Promise.all([
+    db.tokens().findOne({ tokenHash: row.parentHash, userId: row.actorId }, { projection: { _id: 1 } }),
+    teamAccess(row.userId, row.actorId as string),
+  ]);
+  return parent !== null && access !== null;
+}
+
+/** Ends the team sessions a filter finds, wherever they are open. Each belongs to some organization. */
+export async function endTeamSessions(filter: Filter<TokensSchema>): Promise<void> {
+  const db = await new MongoDBClient().init();
+  const rows = await db.tokens().find({ $and: [{ actorId: { $exists: true } }, filter] }).toArray();
+  if (rows.length === 0) return;
+  await db.tokens().deleteMany({ _id: { $in: rows.map((row) => row._id) } });
+  rows.forEach(forgetSessionRow);
+  const { closeUserSockets } = await import("@/lib/socket");
+  await Promise.all(rows.map((row) => closeUserSockets(row.userId, { sid: rowKey(row) })));
 }
 
 /** Stop trusting one token on this instance (after its row was deleted). */
@@ -124,6 +153,11 @@ export async function revokeUserSessions(userId: string, options: { exceptToken?
     : { userId };
   const { deletedCount } = await db.tokens().deleteMany(filter);
   forgetUserSessions(userId);
+  // Organizations this person was switched to from the sessions that just ended.
+  await endTeamSessions({
+    actorId: userId,
+    ...(options.exceptToken ? { parentHash: { $ne: sessionKey(options.exceptToken) } } : {}),
+  }).catch((error) => console.error("Could not end team sessions:", error));
   if (options.exceptToken) {
     // The device that asked stays signed in: keep trusting it.
     known.set(keyOf(options.exceptToken), { userId, at: Date.now() });

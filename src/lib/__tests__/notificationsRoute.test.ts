@@ -63,6 +63,7 @@ describe("GET /api/notifications", () => {
       tab: "mentions",
       skip: 30,
       limit: 5,
+      chats: true,
     });
     expect(body).toEqual({
       data,
@@ -80,6 +81,7 @@ describe("GET /api/notifications", () => {
       tab: "all",
       skip: 0,
       limit: 30,
+      chats: true,
     });
   });
 
@@ -120,7 +122,8 @@ describe("POST /api/notifications/read", () => {
     expect(markAllReadMock).toHaveBeenCalledWith(
       {},
       "user-1",
-      new Date(before)
+      new Date(before),
+      true
     );
   });
 

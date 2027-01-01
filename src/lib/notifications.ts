@@ -27,28 +27,33 @@ export async function getBlockedActorIds(
   return rows.map((row) => row.blockedId).filter(Boolean);
 }
 
+/** For team members whose role has no chats: entries about messages quote them. */
+const WITHOUT_CHATS = { targetType: { $ne: "chat_message" as const } };
+
 function countUnread(
   db: MongoDBClient,
   userId: string,
-  blockedActorIds: string[]
+  blockedActorIds: string[],
+  chats: boolean
 ): Promise<number> {
-  const filter: Record<string, unknown> = { userId, readAt: null };
+  const filter: Record<string, unknown> = { userId, readAt: null, ...(chats ? {} : WITHOUT_CHATS) };
   if (blockedActorIds.length > 0) filter.actorId = { $nin: blockedActorIds };
 
   return db.notifications().countDocuments(filter);
 }
 
-export async function getUnreadCount(db: MongoDBClient, userId: string): Promise<number> {
+export async function getUnreadCount(db: MongoDBClient, userId: string, chats = true): Promise<number> {
   const blockedActorIds = await getBlockedActorIds(db, userId);
-  return countUnread(db, userId, blockedActorIds);
+  return countUnread(db, userId, blockedActorIds, chats);
 }
 
 export function buildNotificationMatch(
   userId: string,
   tab: NotificationTab,
-  blockedActorIds: string[]
+  blockedActorIds: string[],
+  chats = true
 ): Record<string, unknown> {
-  const match: Record<string, unknown> = { userId };
+  const match: Record<string, unknown> = { userId, ...(chats ? {} : WITHOUT_CHATS) };
 
   if (tab === "mentions") match.type = "mention";
   if (tab === "verified") match["actor.verified"] = true;
@@ -94,6 +99,8 @@ export interface ListNotificationsOptions {
   tab: NotificationTab;
   skip: number;
   limit: number;
+  /** False leaves out entries about chat messages. */
+  chats?: boolean;
 }
 
 export interface ListNotificationsResult {
@@ -105,10 +112,10 @@ export interface ListNotificationsResult {
 export async function listNotificationGroups(
   db: MongoDBClient,
   userId: string,
-  { tab, skip, limit }: ListNotificationsOptions
+  { tab, skip, limit, chats = true }: ListNotificationsOptions
 ): Promise<ListNotificationsResult> {
   const blockedActorIds = await getBlockedActorIds(db, userId);
-  const match = buildNotificationMatch(userId, tab, blockedActorIds);
+  const match = buildNotificationMatch(userId, tab, blockedActorIds, chats);
 
   const rows = await db
     .notifications()
@@ -135,7 +142,7 @@ export async function listNotificationGroups(
     .toArray();
 
   const hasMore = rows.length > limit;
-  const unreadCount = await countUnread(db, userId, blockedActorIds);
+  const unreadCount = await countUnread(db, userId, blockedActorIds, chats);
 
   return {
     data: rows.slice(0, limit).map(toNotificationGroup),
@@ -147,10 +154,11 @@ export async function listNotificationGroups(
 export async function markAllRead(
   db: MongoDBClient,
   userId: string,
-  before: Date
+  before: Date,
+  chats = true
 ): Promise<number> {
   const result = await db.notifications().updateMany(
-    { userId, readAt: null, createdAt: { $lte: before } },
+    { userId, readAt: null, createdAt: { $lte: before }, ...(chats ? {} : WITHOUT_CHATS) },
     { $set: { readAt: new Date() } }
   );
 

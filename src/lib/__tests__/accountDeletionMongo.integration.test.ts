@@ -110,6 +110,9 @@ run("deleting an account", () => {
     await c("Two_Factor").insertOne({ _id: ME as never, enabled: true });
     await c("Verification_Payments").insertOne({ userId: ME, reference: "r" });
     await c("Reports").insertOne({ reporterId: ADA, targetUserId: ME });
+    await c("Team_Members").insertMany([{ orgId: ME, userId: ADA }, { orgId: BOLA, userId: ME }, { orgId: BOLA, userId: ADA }]);
+    await c("Team_Activity").insertMany([{ orgId: ME, actorId: ADA }, { orgId: BOLA, actorId: ME }, { orgId: BOLA, actorId: ADA, ref: ME }, { orgId: BOLA, actorId: ADA }]);
+    await c("Teams").insertMany([{ _id: ME as never }, { _id: BOLA as never }]);
   });
 
   it("changes nothing during the 14 days, and can be called off from settings or the email", async () => {
@@ -144,6 +147,10 @@ run("deleting an account", () => {
     expect(await c("Posts_Comments").countDocuments({ PostID: "c4" })).toBe(1);
     expect(await c("Users").findOne({ _id: ada })).toMatchObject({ followers: 4, following: 2 });
     expect(await c("Notifications").countDocuments()).toBe(1);
+    // Other people's team stays, without any trace of this person.
+    expect(await c("Team_Members").find({}, { projection: { _id: 0 } }).toArray()).toEqual([{ orgId: BOLA, userId: ADA }]);
+    expect(await c("Team_Activity").find({}, { projection: { _id: 0 } }).toArray()).toEqual([{ orgId: BOLA, actorId: ADA }]);
+    expect(await c("Teams").countDocuments()).toBe(1);
     expect(await c("Verification_Payments").countDocuments()).toBe(1);
     expect(await c("Reports").countDocuments()).toBe(1);
 

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { pagingMeta, parsePaging } from "@/lib/apiPagination";
 import { getSessionUserId } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { mayReadChats } from "@/lib/teamAccessState";
 import { listNotificationGroups, parseNotificationTab } from "@/lib/notifications";
 
 export async function GET(request: NextRequest) {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     );
 
     const db = await new MongoDBClient().init();
-    const result = await listNotificationGroups(db, userId, { tab, skip, limit });
+    const result = await listNotificationGroups(db, userId, { tab, skip, limit, chats: await mayReadChats(userId) });
 
     return NextResponse.json({
       data: result.data,

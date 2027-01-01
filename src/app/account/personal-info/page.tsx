@@ -93,6 +93,7 @@ const PersonalInfoPage = () => {
               onChange={handleChange}
               maxLength={50}
               placeholder="Your name"
+              disabled={Boolean(userdata.team)}
             />
           </div>
 
@@ -107,13 +108,14 @@ const PersonalInfoPage = () => {
               pattern="[A-Za-z0-9_]{3,20}"
               title="3-20 letters, numbers or underscores"
               autoCapitalize="none"
+              disabled={Boolean(userdata.team)}
             />
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              You can change your username once every 30 days.
+              {userdata.team ? "Only the owner can change the name and username." : "You can change your username once every 30 days."}
             </p>
           </div>
 
-          <EmailChangeSetting email={userdata?.email || ""} />
+          {!userdata.team && <EmailChangeSetting email={userdata?.email || ""} />}
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-1.5">

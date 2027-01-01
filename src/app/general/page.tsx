@@ -1,11 +1,12 @@
 "use client";
-import { BadgeCheck, Bell, Building2, Clapperboard, PanelBottom, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserCheck, UserRound } from "lucide-react";
+import { BadgeCheck, Bell, Building2, Clapperboard, PanelBottom, HelpCircle, LockKeyhole, LogIn, LogOut, Moon, ShieldBan, UserCheck, UserRound, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useUser } from "@/app/providers/UserProvider";
+import { AccountSwitcher } from "@/components/AccountSwitcher";
 import BottomBarPicker from "@/components/settings/BottomBarPicker";
 import { SettingsGroup, SettingsHeader, SettingsRow, Switch } from "@/components/settings/SettingsUI";
 import { handleThemeChange1 } from "@/components/ThemeToggle";
@@ -33,6 +34,7 @@ const SettingsPage = () => {
   const [isDark, setIsDark] = useState(false);
   const [barOpen, setBarOpen] = useState(false);
   const { prefs: barPrefs } = useBottomBarPrefs();
+  const team = userdata.team;
   const signedIn = !loading && Boolean(userdata.username);
   const loginPath = pathname ? `/accounts/login?backto=${pathname}` : "/accounts/login";
 
@@ -77,31 +79,45 @@ const SettingsPage = () => {
             </div>
           </Link>
         )}
+        {signedIn && <AccountSwitcher className="rounded-2xl border bg-white p-2 dark:border-zinc-800 dark:bg-zinc-950" />}
 
         <SettingsGroup title="Account">
+          {team?.role !== "editor" && (
+            <SettingsRow
+              icon={<UserRound size={20} />}
+              label="Personal information"
+              description="Your name, bio and profile details"
+              href="/account/personal-info"
+            />
+          )}
+          {/* The owner's alone: a team member is refused there. */}
+          {!team && (
+            <>
+              <SettingsRow
+                icon={<Bell size={20} />}
+                label="Notifications"
+                description="Choose what you get notified about"
+                href="/notifications/settings"
+              />
+              <SettingsRow
+                icon={<LockKeyhole size={20} />}
+                label="Privacy and security"
+                description="Visibility, passkeys and signed-in devices"
+                href="/account/privacy-security"
+              />
+              <SettingsRow
+                icon={<BadgeCheck size={20} />}
+                label="Verification"
+                description={userdata.verified ? "Your badge and when it ends" : "Apply for a verified badge"}
+                href="/account/verification"
+              />
+            </>
+          )}
           <SettingsRow
-            icon={<UserRound size={20} />}
-            label="Personal information"
-            description="Your name, bio and profile details"
-            href="/account/personal-info"
-          />
-          <SettingsRow
-            icon={<Bell size={20} />}
-            label="Notifications"
-            description="Choose what you get notified about"
-            href="/notifications/settings"
-          />
-          <SettingsRow
-            icon={<LockKeyhole size={20} />}
-            label="Privacy and security"
-            description="Visibility, passkeys and signed-in devices"
-            href="/account/privacy-security"
-          />
-          <SettingsRow
-            icon={<BadgeCheck size={20} />}
-            label="Verification"
-            description={userdata.verified ? "Your badge and when it ends" : "Apply for a verified badge"}
-            href="/account/verification"
+            icon={<Users size={20} />}
+            label="Team"
+            description={team || userdata.verifiedKind === "organization" ? "The people who run this account" : "Organizations you help run"}
+            href="/account/team"
           />
           <SettingsRow
             icon={<Building2 size={20} />}

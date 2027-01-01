@@ -49,6 +49,8 @@ export function notificationAction(
       return "accepted your follow request";
     case "affiliation_invite":
       return "invited you to be listed as one of its people";
+    case "team_invite":
+      return "invited you to help run its account";
     case "mention":
       if (group.targetType === "chat_message") return "mentioned you in a chat";
       if (group.targetType === "comment") return "mentioned you in a comment";

@@ -3,9 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { verifyTokenIgnoringSuspension } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { teamAccess } from "@/lib/teamAccessState";
+import { accountNames } from "@/lib/verificationRules";
 
 interface Payload {
   _id: ObjectId;
+  by?: string;
   exp: number;
 }
 
@@ -70,6 +73,16 @@ export async function GET(request: NextRequest) {
         { error: "Email not confirmed", code: "email_unconfirmed", email: user.email },
         { status: 403 }
       );
+    }
+
+    if (payload.by) {
+      const [access, member] = await Promise.all([
+        teamAccess(String(payload._id), payload.by),
+        userCollection.findOne({ _id: new ObjectId(payload.by) }, { projection: { name: 1, firstname: 1, lastname: 1, username: 1 } }),
+      ]);
+      if (!access || !member) return NextResponse.json({ message: "login" }, { status: 401 });
+      // The address the organization signs in with is the owner's business.
+      return NextResponse.json({ ...user, email: "", role: undefined, team: { ...access, member: accountNames(member) } });
     }
 
     return NextResponse.json(user);

@@ -5,7 +5,7 @@ export type SessionOrigin = {
 };
 
 /** How the session was started. Shown next to the device. */
-export type SignInMethod = "password" | "password_2fa" | "passkey" | "google";
+export type SignInMethod = "password" | "password_2fa" | "passkey" | "google" | "team";
 
 /** "Lagos, Nigeria", "Nigeria", "Lagos" or null. */
 export function locationLabel(location: SessionOrigin["location"]): string | null {

@@ -4,7 +4,8 @@ import { MongoClient, ServerApiVersion } from "mongodb";
 import { cookies } from "next/headers";
 import { MongoDBClient } from "@/lib/mongodb";
 import { clearedSessionCookieOptions, SESSION_COOKIE } from "@/lib/sessionCookie";
-import { forgetSession, rowOf } from "@/lib/sessions";
+import { endTeamSessions, forgetSession, rowOf, sessionKey } from "@/lib/sessions";
+import { cleanToken, OWN_SESSION_COOKIE } from "@/lib/teamSession";
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,11 +23,23 @@ export async function POST(request: NextRequest) {
     await tokenCollection.deleteOne(rowOf(token));
     forgetSession(token);
 
+    // Acting as an organization: signing out signs the person out too, not back into their own account.
+    const own = cleanToken(cookieStore.get(OWN_SESSION_COOKIE)?.value);
+    if (own) {
+      await tokenCollection.deleteOne(rowOf(own));
+      forgetSession(own);
+    }
+    // And any organization opened from the session that just ended.
+    await endTeamSessions({ parentHash: { $in: [token, own].filter(Boolean).map(sessionKey) } }).catch((error) =>
+      console.error("Could not end team sessions:", error)
+    );
+
     // Create a new response
     const response = NextResponse.json({ message: "Logged out successfully" }, { status: 200 });
 
     // Clear the cookie
     response.cookies.set(SESSION_COOKIE, "", clearedSessionCookieOptions());
+    if (own) response.cookies.set(OWN_SESSION_COOKIE, "", clearedSessionCookieOptions());
 
     return response;
   } catch (error) {

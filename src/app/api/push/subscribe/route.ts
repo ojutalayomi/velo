@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
+import { getTeamActorId } from "@/lib/teamSession";
 import { normalizeBrowserSubscription, removePushSubscription, savePushSubscription } from "@/lib/push";
 
-export async function POST(request: Request) {
+/** A device's notifications belong to the person holding it, also while they act as an organization. */
+const deviceOwnerId = async () => {
   const userId = await getSessionUserId();
+  return userId && ((await getTeamActorId()) ?? userId);
+};
+
+export async function POST(request: Request) {
+  const userId = await deviceOwnerId();
   if (!userId) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
@@ -22,7 +29,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const userId = await getSessionUserId();
+  const userId = await deviceOwnerId();
   if (!userId) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }

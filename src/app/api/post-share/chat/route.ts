@@ -7,6 +7,8 @@ import { loadPostForViewer } from "@/lib/postAudience";
 import { MAX_REEL_CHATS, reelShareBlockReason, reelUrl } from "@/lib/reelShare";
 import { emitSequenceViaSocketServer } from "@/lib/socket";
 import { getAuthenticatedUserId } from "@/lib/statusServer";
+import { logTeamAction } from "@/lib/team";
+import { getTeamActorId } from "@/lib/teamSession";
 
 type SharedPost = { Type?: string; Visibility?: string; Image?: string[] };
 
@@ -124,6 +126,7 @@ export async function POST(request: Request) {
     if (sent === 0) {
       return NextResponse.json({ message: results[0]?.error ?? "Could not send", data: { results } }, { status: 403 });
     }
+    await logTeamAction(userId, await getTeamActorId(), "message");
     return NextResponse.json({ data: { results } });
   } catch (error) {
     console.error("[api/post-share/chat] POST failed:", error);

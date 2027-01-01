@@ -4,6 +4,8 @@
 
 import { ObjectId } from "bson";
 
+import type { TeamAccess } from "@/lib/teamRules";
+
 import { PasskeyCredential } from "./passkey";
 
 /**
@@ -91,6 +93,8 @@ export interface UserData extends User {
   _id: string;
   /** Profile page only: the verified organization this person belongs to. */
   affiliation?: AffiliatePerson;
+  /** Set while a team member is acting as this organization: what they may do, and who they are. */
+  team?: TeamAccess & { member: { name: string; username: string } };
   /** Profile page only, for verified organizations: how many people it lists. */
   affiliateCount?: number;
 }

@@ -548,6 +548,8 @@ export type TextOverlay = {
 };
 export interface Payload {
   _id: string;
+  /** Set when a team member is acting as the organization `_id`: the member's own account. */
+  by?: string;
   exp: number;
 }
 /**
@@ -711,6 +713,7 @@ export type NotificationType =
   | "follow_request"
   | "follow_accepted"
   | "affiliation_invite"
+  | "team_invite"
   | "mention";
 
 export type NotificationTarget = "post" | "comment" | "chat_message" | "user" | "status";

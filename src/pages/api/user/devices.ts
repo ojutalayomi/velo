@@ -6,7 +6,7 @@ import { MongoDBClient } from "@/lib/mongodb";
 import { sendSecurityNotice } from "@/lib/securityNotice";
 import { originFromNodeHeaders } from "@/lib/sessionOrigin";
 import { closeUserSockets } from "@/lib/socket";
-import { forgetSessionRow, isRowOf, revokeUserSessions, rowKey } from "@/lib/sessions";
+import { endTeamSessions, forgetSessionRow, isRowOf, revokeUserSessions, rowKey } from "@/lib/sessions";
 import type { Payload } from "@/lib/types/type";
 
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
@@ -34,9 +34,17 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       .sort({ createdAt: -1 })
       .toArray();
 
+    // Sessions of team members, for an organization: say whose they are.
+    const memberIds = [...new Set(allTokens.flatMap((row) => (row.actorId ? [row.actorId] : [])))];
+    const members = memberIds.length
+      ? await db.users().find({ _id: { $in: memberIds.map((id) => new ObjectId(id)) } }, { projection: { username: 1 } }).toArray()
+      : [];
+    const names = new Map(members.map((user) => [String(user._id), user.username]));
+
     // Never send the token or its hash to the browser.
-    const devices = allTokens.map(({ token, tokenHash, _id, ...rest }) => ({
+    const devices = allTokens.map(({ token, tokenHash, parentHash: _parent, actorId, _id, ...rest }) => ({
       ...rest,
+      ...(actorId ? { teamMember: names.get(actorId) ?? "team member" } : {}),
       id: _id.toString(),
       isCurrent: isRowOf({ token, tokenHash }, cookie),
     }));
@@ -81,6 +89,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
 
     await db.tokens().deleteOne({ _id: objectId });
     forgetSessionRow(target);
+    // Organizations opened from that device end with it.
+    await endTeamSessions({ parentHash: rowKey(target) }).catch((error) => console.error("Could not end team sessions:", error));
     // Best effort: the session is gone, so this device cannot open a new connection either way.
     await closeUserSockets(payload._id, { sid: rowKey(target) });
     return res.status(200).json({ message: "Session removed" });

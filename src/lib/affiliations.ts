@@ -5,7 +5,7 @@ import { buildAffiliationInvite } from "@/lib/affiliationNotice";
 import type { AffiliatePerson } from "@/lib/types/user";
 import { USERNAME_REGEX } from "@/lib/usernameRules";
 import { sendVerificationMail } from "@/lib/verificationMail";
-import { accountNames } from "@/lib/verificationRules";
+import { accountNames, isOrganization } from "@/lib/verificationRules";
 
 /*
  * People who belong to a verified organization: it invites, they accept, either side can end it.
@@ -53,8 +53,6 @@ const person = (user: Document): AffiliatePerson => ({
   displayPicture: typeof user.displayPicture === "string" ? user.displayPicture : "",
   verified: user.verified === true,
 });
-export const isOrganization = (user: Document | null | undefined): boolean =>
-  user?.verified === true && user.verifiedKind === "organization" && user.suspended !== true;
 
 const isDuplicate = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
 const byId = (id: string) => ({ _id: new ObjectId(id) });

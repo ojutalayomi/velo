@@ -10,6 +10,9 @@ import { consumeRedisThrottles } from "@/lib/redisThrottle";
 import { isBlockedWhenReadOnly, readOnlyReason } from "@/lib/readOnly";
 import { getReadOnlyState } from "@/lib/readOnlyState";
 import { isSessionActive } from "@/lib/sessions";
+import { TEAM_REFUSED, teamMayCall, worksWithoutMembership } from "@/lib/teamAccess";
+import { teamAccess } from "@/lib/teamAccessState";
+import { cleanToken, OWN_SESSION_COOKIE, readSessionToken } from "@/lib/teamSession";
 
 /** A slow Redis must not slow every API call: past this the request goes through uncounted. */
 const THROTTLE_TIMEOUT_MS = 1500;
@@ -104,10 +107,54 @@ async function throttleApi(request: NextRequest): Promise<NextResponse | null> {
   return null;
 }
 
+/** Pages a team member has no use for: the admin tools, and chats when their role doesn't include them. */
+const isClosedPage = (pathname: string, chats: boolean) =>
+  /^\/admin(\/|$)/.test(pathname) || (!chats && /^\/chats(\/|$)/.test(pathname));
+
+/**
+ * Someone acting as an organization may only do what their role allows. Null lets the request go on.
+ * When the membership can't be read the answer is no: unlike a sign-in check, this guards someone else's account.
+ */
+async function gateTeamMember(request: NextRequest): Promise<NextResponse | null> {
+  const { pathname } = request.nextUrl;
+  const claims = await readSessionToken(cleanToken(request.cookies.get("velo_12")?.value));
+  if (!claims?.actorId || worksWithoutMembership(pathname)) return null;
+  const isApi = pathname.startsWith("/api/");
+  try {
+    const access = await teamAccess(claims.userId, claims.actorId);
+    if (!access) {
+      return isApi
+        ? NextResponse.json({ message: "login", code: "team_ended" }, { status: 401 })
+        : NextResponse.redirect(new URL("/accounts/switch", request.url));
+    }
+    if (isApi) {
+      return teamMayCall(access, request.method, pathname)
+        ? null
+        : NextResponse.json({ message: TEAM_REFUSED, code: "team_role" }, { status: 403 });
+    }
+    return isClosedPage(pathname, access.chats) ? NextResponse.redirect(new URL("/home", request.url)) : null;
+  } catch (error) {
+    console.error("Team check failed:", error);
+    return isApi ? NextResponse.json({ message: "Please try again in a moment." }, { status: 503 }) : null;
+  }
+}
+
 export default async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const refused = await gateTeamMember(request);
+  if (refused) return refused;
   if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
-    if (await hasValidSession(request)) return NextResponse.next();
+    if (await hasValidSession(request)) {
+      const response = NextResponse.next();
+      // Someone signed in normally while another person's session was still set aside: forget that one.
+      const claims = await readSessionToken(cleanToken(request.cookies.get("velo_12")?.value));
+      if (claims && !claims.actorId && request.cookies.has(OWN_SESSION_COOKIE)) {
+        response.cookies.set(OWN_SESSION_COOKIE, "", clearedSessionCookieOptions());
+      }
+      return response;
+    }
+    // Acting as an organization ended, but the person's own sign-in is still here: back to that.
+    if (request.cookies.has(OWN_SESSION_COOKIE)) return NextResponse.redirect(new URL("/accounts/switch", request.url));
     // Phones meet the welcome screen first; everyone else goes straight to the form.
     const loginUrl = new URL(
       prefersWelcome(request.headers.get("user-agent")) ? "/accounts" : "/accounts/login",

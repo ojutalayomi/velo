@@ -108,6 +108,12 @@ export type AccountNames = { name: string; username: string };
 type NamedAccount = { name?: unknown; firstname?: unknown; lastname?: unknown; username?: unknown };
 const words = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
+/** A verified organization that is in good standing. */
+export const isOrganization = (user: object | null | undefined): boolean => {
+  const u = user as { verified?: unknown; verifiedKind?: unknown; suspended?: unknown } | null | undefined;
+  return u?.verified === true && u.verifiedKind === "organization" && u.suspended !== true;
+};
+
 /** `user` is an account in any shape: a database row, or what a page holds. */
 export function accountNames(user: object): AccountNames {
   const { name, firstname, lastname, username } = user as NamedAccount;

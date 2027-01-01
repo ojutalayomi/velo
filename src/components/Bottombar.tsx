@@ -32,6 +32,7 @@ import { activeTabIndex } from "@/lib/bottomBarStore";
 import { cn } from "@/lib/utils";
 import { RootState } from "@/redux/store";
 
+import { AccountSwitcher } from "./AccountSwitcher";
 import { Statuser } from "./VerificationComponent";
 
 interface BottombarProps {
@@ -127,7 +128,10 @@ const Bottombar: React.FC<BottombarProps> = ({
       filled: true,
       badge: notificationUnread,
     },
-    { route: "chats", label: "Chats", Icon: MessageCircle, filled: true, badge: chatUnread },
+    // A team member whose role has no chats gets something they can open there.
+    userdata.team?.chats === false
+      ? { route: "bookmarks", label: "Saved", Icon: Bookmark, filled: true, badge: 0 }
+      : { route: "chats", label: "Chats", Icon: MessageCircle, filled: true, badge: chatUnread },
   ];
   // The fifth slot is the avatar (menu). Its route is the user's own profile.
   const activeIdx = activeTabIndex(
@@ -372,6 +376,7 @@ const Bottombar: React.FC<BottombarProps> = ({
                       </div>
                       <div className="mx-6 border-t" />
                       {/* Account actions */}
+                      <AccountSwitcher className="px-4 pt-2" />
                       <div className="flex flex-col py-2 text-base">
                         <Link
                           href={

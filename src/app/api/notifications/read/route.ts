@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
 import { MongoDBClient } from "@/lib/mongodb";
+import { mayReadChats } from "@/lib/teamAccessState";
 import { getUnreadCount, markAllRead } from "@/lib/notifications";
 
 export async function POST(request: Request) {
@@ -17,8 +18,9 @@ export async function POST(request: Request) {
     const before = Number.isNaN(requested.getTime()) || requested > now ? now : requested;
 
     const db = await new MongoDBClient().init();
-    const modified = await markAllRead(db, userId, before);
-    const unreadCount = await getUnreadCount(db, userId);
+    const chats = await mayReadChats(userId);
+    const modified = await markAllRead(db, userId, before, chats);
+    const unreadCount = await getUnreadCount(db, userId, chats);
 
     return NextResponse.json({ success: true, modified, unreadCount });
   } catch (error) {

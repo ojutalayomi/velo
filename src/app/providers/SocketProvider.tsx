@@ -5,6 +5,7 @@ import { useUser } from "@/app/providers/UserProvider";
 import { announceSuspended } from "@/lib/suspendedEvent";
 import { networkMonitor, NetworkStatus } from "@/lib/network";
 import { clearSocketToken, getSocketToken } from "@/lib/socketToken";
+import { clearCachedUser } from "@/lib/userCache";
 import { useAppDispatch } from "@/redux/hooks";
 import { updateSettings } from "@/redux/userSlice";
 import { addOnlineUser, removeOnlineUser, setOnlineUsers } from "@/redux/utilsSlice";
@@ -23,6 +24,7 @@ const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const dispatch = useAppDispatch();
   const [socket, setSocket] = useState<Socket | null>(null);
   const userId = userdata?._id;
+  const actsAsTeam = Boolean(userdata?.team);
 
   // Follow the connection, not just its state at load: a page opened offline must get its
   // socket once the network returns (without one, queued messages could never be sent).
@@ -82,6 +84,20 @@ const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =
     });
 
     socketIo.on("disconnect", (reason: any) => {
+      // The server closed it because this team member's role changed or ended. Come back with the new one.
+      if (actsAsTeam && reason === "io server disconnect") {
+        clearSocketToken();
+        fetch("/api/socket-token", { cache: "no-store" })
+          .then((res) => {
+            // Loaded again, so the screens match what is allowed now.
+            if (res.status === 401) window.location.replace("/accounts/switch");
+            else {
+              clearCachedUser();
+              window.location.reload();
+            }
+          })
+          .catch(() => socketIo.connect());
+      }
       // console.log('Disconnected:', reason);
     });
 
@@ -164,7 +180,7 @@ const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) =
       window.onbeforeunload = null;
       socketIo.disconnect(); // Ensure the socket is disconnected on cleanup
     };
-  }, [dispatch, loading, hasBeenOnline, userId]);
+  }, [dispatch, loading, hasBeenOnline, userId, actsAsTeam]);
 
   return <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>;
 };

@@ -28,6 +28,7 @@ import { UserData } from "@/lib/types/user";
 import { cn } from "@/lib/utils";
 import { RootState } from "@/redux/store";
 
+import { AccountSwitcher } from "./AccountSwitcher";
 import { Statuser } from "./VerificationComponent";
 
 export const sidebarItems = [
@@ -316,6 +317,7 @@ export const UserSection = forwardRef<
             <div className="flex flex-col">
               <ThemeSwitch isDarkMode={isDarkMode} onChange={onThemeChange} />
               <div className="my-2 border-t border-black/5 dark:border-white/10" />
+              <AccountSwitcher className="mb-1" />
               <Link
                 href="/accounts/logout"
                 className="rounded p-2 hover:bg-slate-200 dark:hover:bg-slate-900"

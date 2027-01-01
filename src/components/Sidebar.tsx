@@ -82,11 +82,12 @@ const Sidebar: React.FC<SidebarProps> = ({ setLoad, activeRoute, setActiveRoute 
   }, [isPopUp]);
 
   const allItems = useMemo(
-    () =>
-      userdata.role === "admin"
-        ? [...sidebarItems.slice(0, -1), adminSidebarItem]
-        : sidebarItems.slice(0, -1),
-    [userdata.role]
+    () => [
+      // A team member whose role has no chats can't open them.
+      ...sidebarItems.slice(0, -1).filter((item) => item.route !== "chats" || userdata.team?.chats !== false),
+      ...(userdata.role === "admin" ? [adminSidebarItem] : []),
+    ],
+    [userdata.role, userdata.team?.chats]
   );
   const moreItem = sidebarItems[sidebarItems.length - 1];
 

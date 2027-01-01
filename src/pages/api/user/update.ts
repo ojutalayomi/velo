@@ -9,6 +9,9 @@ import { isStalePendingSignup, purgePendingSignup } from "@/lib/pendingSignups";
 import { isReservedUsername, USERNAME_REGEX, USERNAME_RULE_MESSAGE } from "@/lib/usernameRules";
 import { isAllowedCoverPhoto, isAllowedProfilePicture } from "@/lib/signupRules";
 import { announceProfileUpdate, emitViaSocketServer } from "@/lib/socket";
+import { logTeamAction } from "@/lib/team";
+import { TEAM_REFUSED } from "@/lib/teamAccess";
+import { teamAccess } from "@/lib/teamAccessState";
 import { Payload } from "@/lib/types/type";
 import { checkNameChange, isApprovedUsername, settleNames } from "@/lib/verification";
 import { accountNames } from "@/lib/verificationRules";
@@ -75,7 +78,15 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const body = req.body && typeof req.body === "object" ? { ...req.body } : {};
+    if (payload.by) {
+      // How the app looks on a member's device is not the organization's setting; nothing to save.
+      const looks = body.theme !== undefined || body.bottomBar !== undefined;
+      delete body.theme;
+      delete body.bottomBar;
+      if (looks && !EDITABLE.some((key) => body[key] !== undefined)) return res.status(200).json({ message: "Saved on this device" });
+      if ((await teamAccess(payload._id, payload.by))?.role !== "admin") return res.status(403).json({ message: TEAM_REFUSED });
+    }
     const set: Record<string, unknown> = {};
 
     // Apply only fields that were actually sent, validating each one.
@@ -110,6 +121,16 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
     const currentUser = await users.findOne({ _id });
     if (!currentUser) {
       return res.status(404).json({ message: "User not found" });
+    }
+
+    // The badge vouches for the name, and going private changes who sees everything: both are the owner's call.
+    if (payload.by) {
+      const now = accountNames(currentUser);
+      const changesName =
+        (typeof set.name === "string" && set.name !== now.name) || (typeof set.username === "string" && set.username !== now.username);
+      if (changesName || (set.isPrivate !== undefined && set.isPrivate !== Boolean(currentUser.isPrivate))) {
+        return res.status(403).json({ message: "Only the owner of this account can change that." });
+      }
     }
 
     // A new picture must be one we stored. Sending back what the account already has is always fine
@@ -213,6 +234,8 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
       }
     );
 
+    await logTeamAction(payload._id, payload.by, "profile");
+    if (payload.by && updatedUser) updatedUser.email = "";
     return res.status(200).json({ data: updatedUser, message: "Profile updated successfully" });
   } catch (error) {
     console.error("Error updating user:", error);

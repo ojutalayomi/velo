@@ -20,6 +20,7 @@ import { clearScreenMemory } from "@/lib/screenMemory";
 import { networkMonitor, NetworkStatus } from "@/lib/network";
 import { SUSPENDED_EVENT } from "@/lib/suspendedEvent";
 import { clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/userCache";
+import { followAccountSwitches } from "@/lib/switchAccount";
 import { UserData } from "@/lib/types/user";
 import { delay } from "@/lib/utils";
 import { fetchChats } from "@/redux/chatSlice";
@@ -96,6 +97,9 @@ const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // Follow the connection, not just its state at mount: a page opened offline must pick the user
   // up when the network returns.
   useEffect(() => networkMonitor.subscribe(setNetworkStatus), []);
+
+  // Another tab switched to (or back from) an organization: this one still shows the other account.
+  useEffect(() => followAccountSwitches(), []);
 
   // Suspended: nothing about this account may stay on the device, and the session ends.
   const handleSuspended = useCallback(() => {

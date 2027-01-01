@@ -76,6 +76,7 @@ const BADGES: Record<NotificationGroup["type"], { Icon: LucideIcon; className: s
   follow: { Icon: UserPlus, className: "bg-emerald-500" },
   follow_request: { Icon: UserPlus, className: "bg-amber-500" },
   follow_accepted: { Icon: UserCheck, className: "bg-emerald-500" },
+  team_invite: { Icon: UserPlus, className: "bg-amber-500" },
   affiliation_invite: { Icon: UserPlus, className: "bg-amber-500" },
   mention: { Icon: AtSign, className: "bg-amber-500" },
 };

@@ -495,7 +495,7 @@ const ChatPage = ({ children }: Readonly<{ children: React.ReactNode }>) => {
                 <>
                   <Avatar className="size-9">
                     <AvatarImage src={group?.displayPicture} alt={group.name} />
-                    <AvatarFallback className="capitalize">{group?.name}</AvatarFallback>
+                    <AvatarFallback className="capitalize">{convo.name.slice(0, 2)}</AvatarFallback>
                   </Avatar>
                   <div className="cursor-pointer select-none" onClick={() => options[0].action()}>
                     <div className="flex items-center text-left text-sm font-semibold">

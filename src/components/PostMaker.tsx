@@ -73,6 +73,7 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from ".
 import { Skeleton } from "./ui/skeleton";
 import { usePostDrafts } from "@/hooks/usePostDrafts";
 import { PostDraftsDialog, DraftsTrigger } from "@/components/PostDraftsDialog";
+import { onComposerPrefill } from "@/lib/composePrefill";
 import { draftChanged, isDraftEmpty, type PostDraft } from "@/lib/postDrafts";
 import { normalizeVisibility, resolveAudience, type PostVisibility } from "@/lib/postVisibility";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -305,6 +306,18 @@ function PostMakerClient({
     setLocation(draft.location);
     setDraftsOpen(false);
   };
+
+  // Text written elsewhere (a draft by the assistant) starts a fresh post; what was here is kept as a draft.
+  useEffect(() => {
+    if (type !== "post") return;
+    return onComposerPrefill((prefill) => {
+      flushDraft();
+      setDraftId(null);
+      setText(prefill);
+      setPoll(null);
+      setLocation(null);
+    });
+  }, [type, flushDraft]);
 
   const deleteDraft = (id: string) => {
     removeSavedDraft(id);

@@ -21,7 +21,7 @@ import {
 import { toast } from "@/lib/toast";
 import { canPinMessages, pinBlockReason } from "@/lib/pinRules";
 import { privateReplyBlockReason, privateReplyRoute } from "@/lib/privateReply";
-import React, { memo, useEffect, useMemo, useState } from "react";
+import React, { memo, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector, useStore } from "react-redux";
 
@@ -30,7 +30,9 @@ import { useUser } from "@/app/providers/UserProvider";
 import ForwardDialog from "@/components/ForwardDialog";
 import { LinkPreview } from "@/components/LinkPreview";
 import { resolveSender } from "@/lib/senderProfile";
+import { AiActions, AssistantChatContext } from "@/components/chat/AiActions";
 import { Markdown } from "@/components/Markdown";
+import { splitAiActions } from "@/lib/aiActions";
 import { renderTextWithLinks } from "@/components/RenderTextWithLinks";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -139,6 +141,11 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
   });
   const [rectionInfoDisplay, setReactionInfoDisplay] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  // The assistant's offers ("Follow @ada") are buttons under its reply, never cut off by "Read more".
+  const fromAssistant = useContext(AssistantChatContext) && message?.sender?.id !== userdata._id;
+  const { text: shownContent, actions: aiActions } = fromAssistant
+    ? splitAiActions(messageContent)
+    : { text: messageContent, actions: [] };
   const MAX_LENGTH = 300; // Adjust this number to change when the "Read more" appears
 
   // Who sent it is shown from the chat's current member profiles, so a rename or new photo
@@ -532,9 +539,9 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
                 {/* Determine which portion of the message to display (truncated or full) */}
                 {(() => {
                   const contentToDisplay =
-                    messageContent.length > MAX_LENGTH && !isExpanded
-                      ? messageContent.slice(0, MAX_LENGTH) + "..."
-                      : messageContent;
+                    shownContent.length > MAX_LENGTH && !isExpanded
+                      ? shownContent.slice(0, MAX_LENGTH) + "..."
+                      : shownContent;
 
                   if (gifData) return <GifMessage item={gifData} sticker={message.messageType === "Sticker"} />;
                   if (locationData) return <LocationCard location={locationData} />;
@@ -600,7 +607,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
                       )}
 
                       {/* Show the "Read more/less" button if the original message is long */}
-                      {messageContent.length > MAX_LENGTH && (
+                      {shownContent.length > MAX_LENGTH && (
                         <Button
                           variant="link"
                           onClick={() => setIsExpanded(!isExpanded)}
@@ -611,6 +618,7 @@ const MessageTab = ({ message, setQuote, onClick, isFirstInGroup = true }: Props
                           {isExpanded ? "Read less" : "Read more"}
                         </Button>
                       )}
+                      {aiActions.length > 0 && <AiActions actions={aiActions} />}
                     </>
                   );
                 })()}

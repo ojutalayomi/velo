@@ -247,6 +247,18 @@ export const Markdown = ({
               </Link>
             );
           }
+          // A page of this app opens here, not in a new tab. (A file such as /help-center.html is not one.)
+          if (href && /^\/(?![/\\])(?![^?#]*\.\w+(?:[?#]|$))/.test(href)) {
+            return (
+              <Link
+                href={href}
+                className="wrap-break-word font-medium text-brand underline decoration-brand/40 underline-offset-2 transition-colors hover:decoration-brand"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {children}
+              </Link>
+            );
+          }
           return (
             <a
               href={href}

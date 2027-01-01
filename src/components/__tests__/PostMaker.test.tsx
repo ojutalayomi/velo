@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
 import PostMaker from "@/components/PostMaker";
+import { prefillComposer } from "@/lib/composePrefill";
 import { toLocalInputValue } from "@/lib/scheduleInput";
 
 const mockEmit = jest.fn();
@@ -127,6 +128,12 @@ describe("PostMaker", () => {
     open({ type: "comment", post: { PostID: "p1", Username: "ayo", NameOfPoster: "Ayo", Image: [], Caption: "", TimeOfPost: "" } as never });
     expect(screen.queryByLabelText("Who can see this post")).toBeNull();
     expect(screen.queryByText(/can see and reply/)).toBeNull();
+  });
+
+  it("takes a post drafted by the assistant", async () => {
+    open();
+    act(() => prefillComposer("Good morning Lagos"));
+    expect(screen.getByLabelText("Post text")).toHaveValue("Good morning Lagos");
   });
 
   it("schedules a post for later", async () => {

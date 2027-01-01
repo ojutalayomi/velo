@@ -41,4 +41,28 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
 );
 PopoverContent.displayName = "PopoverContent";
 
-export { Popover, PopoverTrigger, PopoverContent };
+/**
+ * The small triangle that points at what opened the popover; it follows the side the popover lands on.
+ * Put it directly in `PopoverContent`, which must then not scroll itself (that would cut it off).
+ */
+function PopoverArrow({ className, ...props }: Omit<PopoverPrimitive.Arrow.Props, "className"> & { className?: string }) {
+  return (
+    <PopoverPrimitive.Arrow
+      data-slot="popover-arrow"
+      className={cn(
+        "size-3 rotate-45 border-border bg-popover",
+        "data-[side=bottom]:-top-[6.5px] data-[side=bottom]:border-t data-[side=bottom]:border-l",
+        "data-[side=top]:-bottom-[6.5px] data-[side=top]:border-r data-[side=top]:border-b",
+        "data-[side=right]:-left-[6.5px] data-[side=right]:border-b data-[side=right]:border-l",
+        "data-[side=left]:-right-[6.5px] data-[side=left]:border-t data-[side=left]:border-r",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+const PopoverTitle = PopoverPrimitive.Title;
+const PopoverDescription = PopoverPrimitive.Description;
+
+export { Popover, PopoverTrigger, PopoverContent, PopoverArrow, PopoverTitle, PopoverDescription };

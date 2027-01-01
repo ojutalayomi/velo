@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 import { VerifiedBadge } from "@/components/VerifiedBadge";
@@ -43,6 +43,17 @@ it("opens with the type, the date and the affiliates, without opening the post b
   expect(screen.getByRole("link", { name: "See all 2 people listed" })).toHaveAttribute("href", "/oyagist/affiliates");
   fireEvent.click(screen.getByText("Organization"));
   expect(onCard).not.toHaveBeenCalled();
+});
+
+it("is a card beside the badge on a larger screen: nothing is dimmed, and the badge closes it again", async () => {
+  answer(200, { data: about });
+  open();
+  await screen.findByText("Verified since");
+  expect(document.querySelector("[data-slot$=overlay], .fixed.inset-0")).toBeNull();
+  const badge = screen.getByRole("button", { name: "About OyaGist's verified badge" });
+  expect(badge).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(badge);
+  await waitFor(() => expect(screen.queryByText("Verified since")).toBeNull());
 });
 
 it("is a drawer on a phone", async () => {

@@ -73,17 +73,6 @@ export function describeMediaError(error: unknown, device: MediaDevice): { messa
   }
 }
 
-/** Which of the two devices a failed request is about, found by trying the microphone alone. */
-async function failingDevice(): Promise<MediaDevice> {
-  try {
-    const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
-    probe.getTracks().forEach((track) => track.stop());
-    return "camera"; // the microphone works, so the camera is the problem
-  } catch {
-    return "microphone";
-  }
-}
-
 const audio = { echoCancellation: true, noiseSuppression: true };
 
 /** One particular microphone, or any when no id is given. */
@@ -92,8 +81,11 @@ export async function openMicrophone(deviceId?: string): Promise<MediaStreamTrac
   return (await navigator.mediaDevices.getUserMedia({ audio: constraints })).getAudioTracks()[0];
 }
 
-/** Audio calls only ever request the microphone; the camera is requested for video calls alone. */
-export async function acquireLocalMedia(callType: CallType): Promise<MediaStream> {
+/**
+ * Audio calls only ever request the microphone; the camera is requested for video calls alone.
+ * A camera that can't be used doesn't stop a video call: it goes on with the microphone, and `onNoCamera` is told why.
+ */
+export async function acquireLocalMedia(callType: CallType, onNoCamera?: (message: string) => void): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new CallPermissionError("Calls need a secure (https) page and a browser that supports them.");
   }
@@ -118,8 +110,16 @@ export async function acquireLocalMedia(callType: CallType): Promise<MediaStream
   }
 
   console.warn("[call] getUserMedia failed:", lastError);
-  const device = callType === "video" ? await failingDevice() : "microphone";
-  const { message, permission } = describeMediaError(lastError, device);
+  if (callType === "video") {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+      onNoCamera?.(describeMediaError(lastError, "camera").message);
+      return stream;
+    } catch (error) {
+      lastError = error; // the microphone is the problem
+    }
+  }
+  const { message, permission } = describeMediaError(lastError, "microphone");
   throw permission ? new CallPermissionError(message) : new CallMediaError(message);
 }
 
@@ -132,6 +132,8 @@ export interface PeerLinkOptions {
   remoteUserId: string;
   localStream: MediaStream;
   iceServers: RTCIceServer[];
+  /** A video call, whether or not we have a camera to send. */
+  video: boolean;
   onRemoteStream: (userId: string, stream: MediaStream) => void;
   onState: (userId: string, state: LinkState) => void;
 }
@@ -155,7 +157,7 @@ export class PeerLink {
 
     const remote = new MediaStream();
     pc.ontrack = (event) => {
-      for (const track of (event.streams[0] ?? remote).getTracks()) {
+      for (const track of [event.track, ...(event.streams[0]?.getTracks() ?? [])]) {
         if (!remote.getTracks().includes(track)) remote.addTrack(track);
       }
       options.onRemoteStream(remoteUserId, remote);
@@ -184,6 +186,10 @@ export class PeerLink {
 
   /** Joiner side: offer to someone already in the call. */
   async createOffer() {
+    // Without a camera of our own, still ask for their video and leave room for ours (see `replaceTrack`).
+    if (this.options.video && !this.transceiver("video")) {
+      this.pc.addTransceiver("video", { direction: "sendrecv", streams: [this.options.localStream] });
+    }
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
     this.options.socket.emit("webrtc:offer", {
@@ -197,6 +203,13 @@ export class PeerLink {
   async handleOffer(offer: RTCSessionDescriptionInit) {
     await this.pc.setRemoteDescription(offer);
     await this.flushCandidates();
+    // Same as in `createOffer`: a camera turned on later must not need a new offer.
+    const video = this.transceiver("video");
+    if (video && video.direction === "recvonly") {
+      video.direction = "sendrecv";
+      // Turned on while we were still connecting.
+      await video.sender.replaceTrack(this.options.localStream.getVideoTracks()[0] ?? null);
+    }
     const answer = await this.pc.createAnswer();
     await this.pc.setLocalDescription(answer);
     this.options.socket.emit("webrtc:answer", {
@@ -212,10 +225,13 @@ export class PeerLink {
     await this.flushCandidates();
   }
 
-  /** Swap what we send as video or sound without renegotiating (when the camera or microphone is switched). */
+  private transceiver(kind: string) {
+    return this.pc.getTransceivers().find((t) => t.receiver.track.kind === kind);
+  }
+
+  /** Swap what we send as video or sound without renegotiating; also the first video of someone who joined without a camera. */
   async replaceTrack(track: MediaStreamTrack) {
-    const sender = this.pc.getSenders().find((s) => s.track?.kind === track.kind);
-    if (sender) await sender.replaceTrack(track);
+    await this.transceiver(track.kind)?.sender.replaceTrack(track);
   }
 
   async addCandidate(candidate: RTCIceCandidateInit) {

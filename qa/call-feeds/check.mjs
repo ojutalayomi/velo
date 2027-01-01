@@ -4,6 +4,7 @@
  * Builds the real CallOverlay with the project's Tailwind CSS and plays fake video feeds in Chrome:
  * switching the main picture in a one-to-one and a group call, and the minimized card (shows the
  * picture, drags with mouse and finger without opening the call, stays on screen, opens on a tap).
+ * Then a real connection between two people, one of them without a camera (`peers.js`).
  *
  * Needs Chrome or Chromium (CHROME_PATH, or the usual places). Skips without one unless
  * --require-browser is passed. SHOTS=<folder> saves screenshots.
@@ -44,8 +45,9 @@ const cssPath = join(root, "src/app/globals.css");
 const css = await postcss([tailwind({ base: root })]).process(readFileSync(cssPath, "utf8"), { from: cssPath });
 writeFileSync(join(out, "page.css"), css.css);
 await esbuild.build({
-  entryPoints: [join(here, "entry.jsx")],
-  outfile: join(out, "page.js"),
+  entryPoints: { page: join(here, "entry.jsx"), peers: join(here, "peers.js") },
+  outdir: out,
+  entryNames: "[name]",
   bundle: true,
   jsx: "automatic",
   tsconfig: join(root, "tsconfig.json"),
@@ -221,6 +223,26 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+const media = await puppeteer.launch({
+  executablePath: chrome,
+  headless: true,
+  args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
+});
+try {
+  writeFileSync(join(out, "peers.html"), `<!doctype html><script src="peers.js"></script>`);
+  const page = await media.newPage();
+  await page.goto(`file://${join(out, "peers.html")}`);
+  for (const who of ["caller", "joiner"]) {
+    const r = await page.evaluate((name) => window.callBetween(name), who);
+    check(`${who} without a camera: is told why`, /No camera was found/.test(r.why), r.why);
+    check(`${who} without a camera: both hear each other`, r.sound);
+    check(`${who} without a camera: still sees the other`, r.sees);
+    check(`${who} without a camera: can turn one on later`, r.later);
+  }
+} finally {
+  await media.close();
 }
 console.log(failures ? `${failures} failed` : "All good");
 process.exit(failures ? 1 : 0);

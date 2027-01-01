@@ -116,6 +116,7 @@ export type CallAction =
   | { type: "reset" }
   | { type: "toggleMute" }
   | { type: "toggleCamera" }
+  | { type: "setCamera"; off: boolean }
   | { type: "setMinimized"; value: boolean }
   | { type: "focusFeed"; id: string | null };
 
@@ -212,6 +213,8 @@ export function callReducer(state: CallState, action: CallAction): CallState {
       return { ...state, muted: !state.muted };
     case "toggleCamera":
       return state.call?.callType === "video" ? { ...state, cameraOff: !state.cameraOff } : state;
+    case "setCamera":
+      return { ...state, cameraOff: action.off };
     case "setMinimized":
       return { ...state, minimized: action.value };
     case "focusFeed":

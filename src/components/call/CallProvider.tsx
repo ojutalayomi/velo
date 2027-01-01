@@ -2,6 +2,7 @@
 
 import { ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
+import { BlockPullToRefresh } from "@/components/ui/block-pull-to-refresh";
 import { toast } from "@/lib/toast";
 
 import {
@@ -82,6 +83,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
   const [outputId, setOutputId] = useState("");
   const [micId, setMicId] = useState("");
   const switchingMicRef = useRef(false);
+  const switchingCameraRef = useRef(false);
 
   const stateRef = useRef(state);
   const localRef = useRef<MediaStream | null>(null);
@@ -144,6 +146,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         callId,
         remoteUserId: userId,
         localStream: local,
+        video: stateRef.current.call?.callType === "video",
         iceServers: iceRef.current,
         onRemoteStream: (id, stream) => setRemoteStreams((prev) => ({ ...prev, [id]: stream })),
         onState: (id, linkState) => {
@@ -165,6 +168,11 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     [socket, dropPeer, finish]
   );
 
+  /** A video call goes on without a camera: ours is shown as off, and can be turned on once it works. */
+  const onNoCamera = useCallback((message: string) => {
+    toast(`${message} You're in the call without video.`, { duration: 8000 });
+  }, []);
+
   /** Shows the calling screen and gets media ready; `ring` then tells the server who to call. */
   const place = useCallback(
     async (call: ActiveCallInfo, ring: () => void, ringing?: CallPerson[], onStart?: () => void) => {
@@ -184,7 +192,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       try {
         // Ask for the microphone (and camera for video) before ringing anyone.
         const [media, ice] = await Promise.all([
-          acquireLocalMedia(call.callType),
+          acquireLocalMedia(call.callType, onNoCamera),
           getIceServers(),
         ]);
         if (sessionRef.current !== session) {
@@ -194,6 +202,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         localRef.current = media;
         iceRef.current = ice;
         setLocalStream(media);
+        if (call.callType === "video" && media.getVideoTracks().length === 0) dispatch({ type: "setCamera", off: true });
         setCameraId(media.getVideoTracks()[0]?.getSettings().deviceId ?? "");
         setMicId(media.getAudioTracks()[0]?.getSettings().deviceId ?? "");
       } catch (error) {
@@ -205,7 +214,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       }
       ring();
     },
-    [socket, finish]
+    [socket, finish, onNoCamera]
   );
 
   const startCall = useCallback(
@@ -273,7 +282,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       dispatch({ type: "accepting" });
       try {
         const [media, ice] = await Promise.all([
-          acquireLocalMedia(info.callType),
+          acquireLocalMedia(info.callType, onNoCamera),
           getIceServers(),
         ]);
         if (sessionRef.current !== session) {
@@ -283,6 +292,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         localRef.current = media;
         iceRef.current = ice;
         setLocalStream(media);
+        if (info.callType === "video" && media.getVideoTracks().length === 0) dispatch({ type: "setCamera", off: true });
         setCameraId(media.getVideoTracks()[0]?.getSettings().deviceId ?? "");
         setMicId(media.getAudioTracks()[0]?.getSettings().deviceId ?? "");
       } catch (error) {
@@ -295,7 +305,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       }
       socket.emit("call:answer", { callId, accepted: true });
     },
-    [socket, finish]
+    [socket, finish, onNoCamera]
   );
 
   const acceptCall = useCallback(async () => {
@@ -361,7 +371,6 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
   }, [socket, finish]);
 
   const toggleMute = useCallback(() => dispatch({ type: "toggleMute" }), []);
-  const toggleCamera = useCallback(() => dispatch({ type: "toggleCamera" }), []);
   const setMinimized = useCallback(
     (value: boolean) => dispatch({ type: "setMinimized", value }),
     []
@@ -370,7 +379,9 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
 
   const switchCamera = useCallback(async (deviceId: string) => {
     const local = localRef.current;
-    if (!local || !navigator.mediaDevices?.getUserMedia) return;
+    if (!local || switchingCameraRef.current || !navigator.mediaDevices?.getUserMedia) return;
+    switchingCameraRef.current = true; // a second tap meanwhile would open two
+    const hadCamera = local.getVideoTracks().length > 0;
     const previousId = local.getVideoTracks()[0]?.getSettings().deviceId;
     // Release the old camera first: many phones can't open two at once.
     local.getVideoTracks().forEach((track) => {
@@ -387,7 +398,7 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
       ).getVideoTracks()[0];
     let track: MediaStreamTrack | undefined;
     let failure: unknown;
-    for (const id of [deviceId, previousId]) {
+    for (const id of hadCamera ? [deviceId, previousId] : [deviceId]) {
       try {
         track = await open(id);
         break;
@@ -395,21 +406,31 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
         failure ??= error;
       }
     }
+    switchingCameraRef.current = false;
     if (localRef.current !== local) {
       track?.stop(); // the call ended while we were switching
       return;
     }
     if (!track) {
+      dispatch({ type: "setCamera", off: true });
       toast.error(describeMediaError(failure, "camera").message);
       return;
     }
     if (failure) toast.error("Couldn't switch to that camera.");
-    track.enabled = !stateRef.current.cameraOff;
+    track.enabled = !hadCamera || !stateRef.current.cameraOff;
     local.addTrack(track);
     await Promise.all([...linksRef.current.values()].map((link) => link.replaceTrack(track)));
+    if (!hadCamera) dispatch({ type: "setCamera", off: false });
     setCameraId(track.getSettings().deviceId ?? deviceId);
     setLocalStream(new MediaStream(local.getTracks()));
   }, []);
+
+  const toggleCamera = useCallback(() => {
+    const local = localRef.current;
+    // Joined without a camera: turning it on means opening one now.
+    if (local && stateRef.current.cameraOff && local.getVideoTracks().length === 0) void switchCamera("");
+    else dispatch({ type: "toggleCamera" });
+  }, [switchCamera]);
 
   /** Sound follows the microphone on Android (see `audioOutputs`), so choosing an output there means switching it. */
   const switchMicrophone = useCallback(async (deviceId: string) => {
@@ -482,7 +503,8 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
     }
   }, [state.cameraOff, socket]);
 
-  useCallWindow(state.status !== "idle" && state.status !== "ended");
+  const inCall = state.status !== "idle" && state.status !== "ended";
+  useCallWindow(inCall);
 
   // Ring while an incoming call waits, and play ringback while ours rings (a link alone rings nobody).
   const ringsOut =
@@ -813,6 +835,8 @@ export function CallProvider({ children, socket }: { children: ReactNode; socket
   return (
     <CallContext.Provider value={value}>
       {children}
+      {/* Dragging down must not reload the page: that would end the call, also while it is minimized. */}
+      {inCall && <BlockPullToRefresh />}
       <CallOverlay />
     </CallContext.Provider>
   );

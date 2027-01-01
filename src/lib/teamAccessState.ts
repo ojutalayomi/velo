@@ -5,7 +5,7 @@ import { isTeamRole, mayUseChats, type TeamAccess } from "@/lib/teamRules";
 import { getTeamActorId } from "@/lib/teamSession";
 import { isOrganization } from "@/lib/verificationRules";
 
-/** The longest a removed member or a changed role can go unnoticed on another server instance. */
+/** How long the session check may reuse an answer. What a member may do (`proxy.ts`) is always read fresh. */
 export const TEAM_ACCESS_CACHE_MS = 10_000;
 const MAX_ENTRIES = 5000;
 const cache = new Map<string, { access: TeamAccess | null; at: number }>();
@@ -37,7 +37,7 @@ export async function teamAccess(orgId: string, userId: string, options: { fresh
 /** Whether whoever is signed in may see chats: always, unless they act for an organization in a role without them. */
 export async function mayReadChats(userId: string): Promise<boolean> {
   const actorId = await getTeamActorId();
-  return !actorId || (await teamAccess(userId, actorId))?.chats === true;
+  return !actorId || (await teamAccess(userId, actorId, { fresh: true }))?.chats === true;
 }
 
 export function forgetTeamAccess(orgId?: string) {

@@ -209,7 +209,10 @@ export async function changeRole(orgId: string, asker: Asker, userId: string, ro
   const { members } = await open();
   const { matchedCount, modifiedCount } = await members.updateOne({ orgId, userId }, { $set: { role } });
   if (!matchedCount) return no(404, "That person is no longer in the team.");
-  if (modifiedCount) await refreshConnections(orgId, { actorId: userId });
+  if (modifiedCount) {
+    await refreshConnections(orgId, { actorId: userId });
+    await logTeamAction(orgId, asker.id, `role_${role}`, userId);
+  }
   return { ok: true };
 }
 

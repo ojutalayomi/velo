@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
 
     if (payload.by) {
       const [access, member] = await Promise.all([
-        teamAccess(String(payload._id), payload.by),
+        teamAccess(String(payload._id), payload.by, { fresh: true }),
         userCollection.findOne({ _id: new ObjectId(payload.by) }, { projection: { name: 1, firstname: 1, lastname: 1, username: 1 } }),
       ]);
       if (!access || !member) return NextResponse.json({ message: "login" }, { status: 401 });

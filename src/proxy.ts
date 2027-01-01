@@ -121,7 +121,8 @@ async function gateTeamMember(request: NextRequest): Promise<NextResponse | null
   if (!claims?.actorId || worksWithoutMembership(pathname)) return null;
   const isApi = pathname.startsWith("/api/");
   try {
-    const access = await teamAccess(claims.userId, claims.actorId);
+    // Never from memory: another server instance may have made the change, and the member's page reloads right after it.
+    const access = await teamAccess(claims.userId, claims.actorId, { fresh: true });
     if (!access) {
       return isApi
         ? NextResponse.json({ message: "login", code: "team_ended" }, { status: 401 })

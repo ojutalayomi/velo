@@ -17,6 +17,7 @@ import { hashSecret } from "../accountTokens";
 import { clearSessionCache, isSessionActive, revokeUserSessions } from "../sessions";
 import { logTeamAction, type TeamView } from "../team";
 import { forgetTeamAccess } from "../teamAccessState";
+import { describeTeamAction } from "@/lib/teamRules";
 
 const mockHarness: { db?: Db } = {};
 jest.mock("../mongodb", () => {
@@ -171,6 +172,29 @@ run("teams", () => {
     await call(PATCH, { userId: ADA, role: "admin" });
     member.forEach((value, name) => jar.set(name, value));
     expect(await visit("/api/chats")).toBe(200);
+  });
+
+  it("notes a role change, and someone made an editor keeps the chats while the switch is on", async () => {
+    await join("admin");
+    await switchTo(ORG);
+    const member = new Map(jar);
+    as(await signIn(ORG));
+    await call(PATCH, { userId: ADA, role: "editor" });
+    await call(PATCH, { userId: ADA, role: "editor" }); // no change, so no second line
+    const { team } = (await call(GET as never, {})).body.data as TeamView;
+    expect(team?.activity.map((a) => describeTeamAction(a.action, a.count, a.target))).toEqual([
+      "made @ada an editor",
+      "joined the team",
+      "invited @ada",
+    ]);
+    jar.clear();
+    member.forEach((value, name) => jar.set(name, value));
+    expect(await visit("/chats")).toBe(200);
+    // Changed by another server instance, which can't clear this one's memory.
+    await c("Teams").updateOne({ _id: ORG as never }, { $set: { editorsReadChats: false } }, { upsert: true });
+    expect(await visit("/chats")).toBe("/home");
+    await c("Teams").updateOne({ _id: ORG as never }, { $set: { editorsReadChats: true } });
+    expect(await visit("/chats")).toBe(200);
   });
 
   it("lets an admin look after editors but not other admins", async () => {

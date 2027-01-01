@@ -25,7 +25,7 @@ export const ROLE_LABELS: Record<TeamRole, string> = { admin: "Admin", editor: "
 
 export type TeamAction =
   | "post" | "schedule" | "comment" | "share" | "edit" | "delete" | "status" | "message" | "profile"
-  | "invited" | "joined" | "left" | "removed" | "role" | "chats_on" | "chats_off";
+  | "invited" | "joined" | "left" | "removed" | `role_${TeamRole}` | "chats_on" | "chats_off";
 
 /** "sent 3 messages". The name of the person goes in front of it. */
 export function describeTeamAction(action: string, count = 1, target?: string): string {
@@ -44,7 +44,8 @@ export function describeTeamAction(action: string, count = 1, target?: string): 
     case "joined": return "joined the team";
     case "left": return "left the team";
     case "removed": return `removed ${who}`;
-    case "role": return `changed the role of ${who}`;
+    case "role_admin": return `made ${who} an admin`;
+    case "role_editor": return `made ${who} an editor`;
     case "chats_on": return "let editors use chats";
     case "chats_off": return "stopped editors from using chats";
     default: return "did something";

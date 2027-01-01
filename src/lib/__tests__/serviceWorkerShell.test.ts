@@ -607,3 +607,44 @@ describe("notifications while a call is running", () => {
     expect(page.navigate).toHaveBeenCalledWith("https://app.test/chats/c1");
   });
 });
+
+describe("notifications of an organization", () => {
+  const link = "/accounts/switch?to=o&next=%2Fchats%2Fc1";
+  const win = (url: string, more = {}) => ({ url, visibilityState: "visible", focus: jest.fn(), navigate: jest.fn(), postMessage: jest.fn(), ...more });
+  const run = async (type: string, event: object, client: ReturnType<typeof win>) => {
+    const worker = loadWorker();
+    worker.self.clients.matchAll.mockResolvedValue([client] as never);
+    const waits: Promise<unknown>[] = [];
+    worker.listeners[type].forEach((l) => l({ ...event, waitUntil: (p: Promise<unknown>) => waits.push(p) }));
+    await Promise.all(waits);
+    return worker;
+  };
+  const tap = { notification: { close: jest.fn(), data: { url: link } } };
+  const push = (orgPath: string) => ({ data: { json: () => ({ title: "t", url: link, data: { orgPath } }) } });
+
+  it("leaves a note for the switch page when tapped", async () => {
+    const client = win("https://app.test/home");
+    const { store } = await run("notificationclick", tap, client);
+    expect(client.navigate).toHaveBeenCalledWith(`https://app.test${link}`);
+    expect(store.names("velo-switch-notes")).toEqual([`https://app.test${link}`]);
+  });
+
+  it("never changes the account in the window of a call", async () => {
+    const client = win("https://app.test/home", {
+      postMessage: jest.fn((message: { type: string }, ports?: MessagePort[]) => {
+        if (message.type === "in-call?") ports?.[0].postMessage(true);
+      }),
+    });
+    await run("notificationclick", tap, client);
+    expect(client.focus).toHaveBeenCalled();
+    expect(client.navigate).not.toHaveBeenCalled();
+    expect(client.postMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no banner over the very chat, but does over a page both accounts have", async () => {
+    const chat = await run("push", push("/chats/c1"), win("https://app.test/chats/c1"));
+    expect(chat.self.registration.showNotification).not.toHaveBeenCalled();
+    const list = await run("push", push("/notifications"), win("https://app.test/notifications"));
+    expect(list.self.registration.showNotification).toHaveBeenCalled();
+  });
+});

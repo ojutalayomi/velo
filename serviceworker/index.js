@@ -82,6 +82,19 @@ async function callClient() {
 /** Someone asking to join a call: it is answered on the call itself, whatever page is behind it. */
 const isJoinRequest = (tag) => typeof tag === "string" && tag.startsWith("call-ask:");
 
+/** A notification of an organization opens its account first (src/lib/teamSwitchLink.ts). */
+const isSwitchLink = (url) => safeUrl(url).startsWith("/accounts/switch?");
+
+/** Tells the switch page that this came from a tap, so it needn't ask. */
+async function noteTap(href) {
+  try {
+    const cache = await caches.open("velo-switch-notes");
+    await cache.put(href, new Response(String(Date.now())));
+  } catch {
+    // The page asks instead.
+  }
+}
+
 async function focusOrOpen(url, tag) {
   const targetUrl = new URL(safeUrl(url), self.location.origin).href;
 
@@ -89,16 +102,18 @@ async function focusOrOpen(url, tag) {
   const inCall = await callClient();
   if (inCall) {
     await inCall.focus();
-    if (!isJoinRequest(tag) && inCall.url !== targetUrl) {
+    // Changing the account loads the page again, so that waits until the call is over.
+    if (!isJoinRequest(tag) && !isSwitchLink(url) && inCall.url !== targetUrl) {
       inCall.postMessage({ type: "open-url", url: safeUrl(url) });
     }
     return;
   }
 
+  if (isSwitchLink(url)) await noteTap(targetUrl);
   const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 
   for (const client of clientList) {
-    if (client.url === targetUrl) {
+    if (client.url === targetUrl && !isSwitchLink(url)) {
       await client.focus();
       return;
     }
@@ -161,7 +176,9 @@ self.addEventListener("push", (event) => {
       if (isJoinRequest(payload.tag) && (await callClient())?.visibilityState === "visible") return;
 
       // The in-app UI already shows what the user is looking at, so a system banner is noise.
-      const viewers = await viewingClients(payload.url);
+      // For an organization, only a chat says for certain that it is its account they are looking at.
+      const orgPath = payload.data?.orgPath;
+      const viewers = await viewingClients(/^\/chats\/[^/]/.test(orgPath) ? orgPath : payload.url);
       if (viewers.length > 0) {
         // Still make a sound, since the system would have; the page plays it.
         viewers.forEach((client) => client.postMessage({ type: "push-sound" }));

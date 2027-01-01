@@ -25,7 +25,7 @@ import { accountNames, isOrganization } from "@/lib/verificationRules";
  * so everything that reads "who is signed in" works unchanged, and ends with the membership.
  * What the member may do is enforced in `proxy.ts` (`teamAccess.ts`) and on the socket server.
  */
-type MemberDoc = { _id: ObjectId; orgId: string; userId: string; role: TeamRole; status: "invited" | "active"; at: Date };
+type MemberDoc = { _id: ObjectId; orgId: string; userId: string; role: TeamRole; status: "invited" | "active"; at: Date; notify?: boolean };
 type TeamDoc = { _id: string; editorsReadChats?: boolean };
 type ActivityDoc = { _id?: ObjectId; orgId: string; actorId: string; action: string; at: Date; ref?: string; count?: number; key?: string };
 
@@ -216,6 +216,13 @@ export async function changeRole(orgId: string, asker: Asker, userId: string, ro
   return { ok: true };
 }
 
+/** Whether a member gets the organization's push notifications on their own devices (`teamPush.ts`). Off until they ask. */
+export async function setTeamNotify(orgId: string, userId: string, on: boolean): Promise<Result> {
+  const { members } = await open();
+  const { matchedCount } = await members.updateOne({ orgId, userId, status: "active" }, { $set: { notify: on } });
+  return matchedCount ? { ok: true } : no(404, "You are no longer in this team.");
+}
+
 /** Whether editors may open, read and send chats. */
 export async function setEditorsReadChats(orgId: string, asker: Asker, on: boolean): Promise<Result> {
   if (!mayManageTeam(asker.as)) return no(403, NOT_ALLOWED);
@@ -235,7 +242,7 @@ export type TeamView = {
   /** For a person's own account. */
   invitations: (AffiliatePerson & { role: TeamRole })[];
   /** `open` is false while the organization isn't verified: nobody can switch to it then. */
-  memberOf: (AffiliatePerson & { role: TeamRole; open: boolean })[];
+  memberOf: (AffiliatePerson & { role: TeamRole; open: boolean; notify: boolean })[];
 };
 
 const POST_ACTIONS = new Set<string>(["post", "comment", "share", "edit"] satisfies TeamAction[]);
@@ -288,7 +295,7 @@ export async function getTeamView(accountId: string, acting: TeamAccess | null):
     }),
     memberOf: mine.flatMap((r) => {
       const org = known.get(r.orgId);
-      return r.status === "active" && org ? [{ ...person(org), role: r.role, open: isOrganization(org) }] : [];
+      return r.status === "active" && org ? [{ ...person(org), role: r.role, open: isOrganization(org), notify: r.notify === true }] : [];
     }),
   };
 }

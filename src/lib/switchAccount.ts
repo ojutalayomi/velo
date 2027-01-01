@@ -16,11 +16,11 @@ const readMarker = (): string => {
 };
 
 /**
- * Starts using an organization's account (`orgId`), or goes back to one's own (null). The page is loaded
+ * Starts using an organization's account (`orgId`), or goes back to one's own (null), and opens `next`. The page is loaded
  * again afterwards: nothing of one account may still be in memory when the other one is used.
  * Throws with a message to show when it could not be done.
  */
-export async function switchAccount(orgId: string | null): Promise<void> {
+export async function switchAccount(orgId: string | null, next = "/home"): Promise<void> {
   const res = await fetch("/api/team/switch", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -40,7 +40,7 @@ export async function switchAccount(orgId: string | null): Promise<void> {
   } catch {
     // Without storage other tabs find out on their next request.
   }
-  window.location.replace(res.ok ? "/home" : "/accounts/login");
+  window.location.replace(res.ok ? next : "/accounts/login");
 }
 
 /** Reloads this tab when another one switched: the sign-in is shared, but what is on screen here isn't. */

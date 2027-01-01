@@ -197,6 +197,16 @@ run("teams", () => {
     expect(await visit("/chats")).toBe(200);
   });
 
+  it("sends a member the organization's notifications only once they ask, for themselves", async () => {
+    await join();
+    const mine = async () => ((await call(GET as never, {})).body.data as TeamView).memberOf[0].notify;
+    expect(await mine()).toBe(false);
+    expect((await call(PATCH, { orgId: ORG, notify: true })).status).toBe(200);
+    expect(await mine()).toBe(true);
+    as(await signIn(BOLA));
+    expect((await call(PATCH, { orgId: ORG, notify: true })).status).toBe(404);
+  });
+
   it("lets an admin look after editors but not other admins", async () => {
     await join("admin");
     await c("Team_Members").insertMany([

@@ -10,6 +10,7 @@ import {
   leaveTeam,
   removeMember,
   setEditorsReadChats,
+  setTeamNotify,
   type Asker,
   type Result,
 } from "@/lib/team";
@@ -69,10 +70,13 @@ export const POST = (request: NextRequest) =>
     return inviteMember(accountId, asker, username, role);
   });
 
-/** PATCH { orgId, accept } answers an invitation; { userId, role } changes a role; { editorsReadChats } sets the switch. */
+/** PATCH { orgId, accept } answers an invitation; { orgId, notify } sets the person's own notifications about it; { userId, role } changes a role; { editorsReadChats } sets the switch. */
 export const PATCH = (request: NextRequest) =>
   handle(async ({ accountId, access, asker }) => {
-    const { orgId, accept, userId, role, editorsReadChats } = await readBody(request);
+    const { orgId, accept, userId, role, editorsReadChats, notify } = await readBody(request);
+    if (typeof orgId === "string" && typeof notify === "boolean") {
+      return access ? ownAccountOnly : setTeamNotify(orgId, accountId, notify);
+    }
     if (typeof orgId === "string" && typeof accept === "boolean") {
       return access ? ownAccountOnly : answerTeamInvitation(accountId, orgId, accept);
     }

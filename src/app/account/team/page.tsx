@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { ago } from "@/lib/sessionDisplay";
 import { switchAccount } from "@/lib/switchAccount";
 import type { TeamView } from "@/lib/team";
@@ -108,6 +109,18 @@ export default function TeamPage() {
     } catch (e) {
       toast.error(messageOf(e));
       setBusy(false);
+    }
+  };
+
+  const push = usePushNotifications();
+  const setNotify = async (org: TeamView["memberOf"][number]) => {
+    const on = !org.notify;
+    // Asked for first, while the browser still counts this as the person's own tap.
+    const ready = !on || push.subscribed || (await push.subscribe());
+    const name = org.name || org.username;
+    const done = !on ? `Notifications from ${name} are off` : ready ? `You'll get notifications from ${name}` : "Turned on, but not for this device";
+    if ((await run("PATCH", { orgId: org._id, notify: on }, done)) && !ready) {
+      toast.error("Push notifications are off on this device. Turn them on in Settings > Notifications.");
     }
   };
 
@@ -322,6 +335,22 @@ export default function TeamPage() {
                         Leave
                       </Button>
                     </AffiliateRow>
+                  ))}
+                </ul>
+                <ul className={`${LIST} text-sm`} aria-label="Notifications">
+                  {data.memberOf.map((org) => (
+                    <li key={org._id} className="flex items-center justify-between gap-4 p-4">
+                      <span className="min-w-0">
+                        <span className="block font-medium wrap-break-word">Notifications from {org.name || org.username}</span>
+                        <span className={MUTED}>On your own devices, also while you use your own account.</span>
+                      </span>
+                      <Switch
+                        label={`Notifications from ${org.name || org.username}`}
+                        checked={org.notify}
+                        disabled={busy || push.busy}
+                        onChange={() => void setNotify(org)}
+                      />
+                    </li>
                   ))}
                 </ul>
               </section>

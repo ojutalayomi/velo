@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { isPushConfigured, sendPushToUserIds, type PushPayload } from "@/lib/push";
+import { sendPushToTeams } from "@/lib/teamPush";
 
 const MAX_USER_IDS = 500;
 const MAX_REQUEST_BYTES = 64 * 1024;
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Invalid push request" }, { status: 400 });
   }
 
-  const result = await sendPushToUserIds(userIds, payload);
+  const actorId = typeof body?.actorId === "string" ? body.actorId : undefined;
+  const [result] = await Promise.all([sendPushToUserIds(userIds, payload), sendPushToTeams(userIds, payload, actorId)]);
   return NextResponse.json(result);
 }
